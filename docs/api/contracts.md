@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-11
 
 This guide documents the current FastAPI contract conventions. It complements the generated OpenAPI schema at `apps/api/fastapi/openapi.json` and the generated TypeScript client in `packages/api-client`.
 
@@ -774,8 +774,8 @@ answers like `email-code/start` (the same generic reply for every address) and
 sends a sign-in code. Its success response changed from 201 UserPublic to 200
 Message (breaking change, #958).
 
-Public sites registered for single sign-on (`weather`, `mbia`, `signal`, `docs`,
-`elections`) have no sign-in routes of their own. Since #3081 they join like every
+Public sites registered for single sign-on (`weather`, `mbia`, `signal`, `docs`)
+have no sign-in routes of their own. Since #3081 they join like every
 self-service app: the handoff marks the code and grants their `<key>-member` role
 (`app.<key>.access`) at redeem, instead of returning 409 (see "Joining a
 self-service app"). The exception is `account` (`join_prompt=False`), whose role is
@@ -856,9 +856,9 @@ machine-readable reason that clients match on instead of the wording of `detail`
 | `UPLOAD_DAILY_LIMIT` | 429 | `POST /storage/uploads` (the account's daily upload bytes are used up, #2346) |
 | `UPLOADS_NOT_CONFIGURED` | 503 | `POST /storage/uploads` and `POST /storage/uploads/{upload_id}/complete` |
 
-The generated FastAPI `ValidationError` schema includes optional `input` and
-`ctx` fields alongside required `loc`, `msg` and `type`. Clients must tolerate
-those optional fields; they do not change application route definitions.
+A request-validation 422 is documented as `ValidationErrorResponse`: each error
+carries only `type`, `loc` and `msg`. FastAPI's `input` and `ctx` fields are never
+returned (`src/exceptions.py`), so submitted values do not echo back.
 
 Documented error bodies: every documented 4xx except 422 names a body schema in
 the OpenAPI document. `ApiError` (`detail: string`) covers 400, 401, 403, 404 and
@@ -1480,7 +1480,7 @@ settings. Domain rules: `apps/api/fastapi/src/bookings/AGENTS.md`.
 | `GET /api/v1/bookings/org/providers/{id}/offers`, `PUT` or `DELETE /api/v1/bookings/org/providers/{id}/services/{service_id}/offer` | Read: member or API key `bookings.read`. Write: admin member | A provider's own price and/or length for a service they offer (#2054; a senior and a junior stylist). `BookingProviderOfferUpdate`: `price_minor` (>= 0) and `duration_min` (5 to 720), each null for the service's own value; both null clears, as `DELETE` does. A service the provider does not offer is 404; another organisation's ids 404. Each row is `BookingProviderOffer`: the override (or null) and `effective_price_minor` / `effective_duration_min`, the values bookings use. The GET lists only services with an override. Changes are audited (`booking_provider` entity, actions `offer_set` and `offer_clear`). Editing a provider's service list keeps the offers of the services that stay. Bookings already made keep their price and length; a reschedule keeps both. Buffers and add-on prices stay on the service; a service's own deposit is capped at the offer price |
 | `GET /api/v1/bookings/org/settings` | Member or API key `bookings.read` | Settings screen in one call: `waitlist_enabled` (the waitlist switch, #2054, off by default), profile (null before it exists, with the contact options), services, providers with `service_ids` and `working_hours`, `deposits_available` (false without the `payments` entitlement, where deposits are stored but not collected) and `card_payments_available` (Stripe test-mode card payments are on for the platform) |
 | `PUT /api/v1/bookings/org/services/order`, `PUT /providers/order` | Admin member or API key `bookings.write` | Body `{ids}`: each `sort_order` becomes its position; a foreign or unknown id 404, duplicates or an empty list 422 |
-| `GET/POST /api/v1/bookings/org/providers/{id}/exceptions`, `DELETE /studio/exceptions/{id}` | Same | Dated `time_off` and `extra_hours` |
+| `GET/POST /api/v1/bookings/org/providers/{id}/exceptions`, `DELETE /api/v1/bookings/org/exceptions/{exception_id}` | Same | Dated `time_off` and `extra_hours` |
 | `GET /api/v1/bookings/org/calendar-feed` | Admin member only (no API key) | Whether the business has its private calendar feed, with `created_at` and `rotated_at`. The address is never returned here (only the SHA-256 of its token is stored) |
 | `POST /api/v1/bookings/org/calendar-feed` | Admin member only (no API key) | Creates the feed, one per business (409 when it exists). 201 returns `url` (the https address to subscribe to; webcal:// on iPhone), `created_at` and `rotated_at`: the only time the address is shown |
 | `POST /api/v1/bookings/org/calendar-feed/rotate` | Admin member only (no API key) | Replaces the address and returns the new `url` once; the old address answers 404 at once (404 when no feed exists) |
@@ -1826,7 +1826,7 @@ until approval atomically advances its revision. See [manual attendance](../hr/m
 
 ### Returned forms
 
-`POST /workflow/instances/{instance_id}/actions` with `action: "RETURN"` sends a
+`POST /hr/workflows/instances/{instance_id}/actions` with `action: "RETURN"` sends a
 submitted form back to its author and requires non-empty `comments` (the reason;
 400 otherwise). The form's `status` becomes `RETURNED` (leave, absentee, shift
 exchange, parking, daily status: `RequestStatus`; timesheet: `TimesheetStatus`),
@@ -2200,7 +2200,7 @@ is released. Alerts without `GMS:product` currently validate with a warning.
 
 ## Webhooks
 
-`POST /api/v1/webhooks/resend` receives Resend delivery events. It is excluded from OpenAPI. If `RESEND_WEBHOOK_SECRET` is set, Svix signature headers are required and verified. If the secret is not set, the endpoint accepts events and logs a warning.
+`POST /api/v1/webhooks/resend` receives Resend delivery events. It is excluded from OpenAPI. If `RESEND_WEBHOOK_SECRET` is set, Svix signature headers are required and verified. If the secret is not set, a local stack accepts events and logs a warning; every other environment rejects them (401, fail closed).
 
 - `POST /api/v1/billing/webhooks/stripe` receives Stripe snapshot events and is
   excluded from OpenAPI. It verifies the raw request body against the
@@ -2215,7 +2215,7 @@ These are not implemented as universal API contracts yet:
 
 - Propagating the request ID into ARQ jobs (each enqueue site must pass it; not done yet).
 - RFC 7807 Problem Details.
-- Idempotency keys.
+- Idempotency keys on every write (`Idempotency-Key` is honoured only by the routes that document it, through `src/idempotency.py`).
 - Global response validation middleware.
 - API deprecation headers or a formal deprecation policy.
 - Contract tests against generated clients.
@@ -2399,7 +2399,7 @@ otherwise). The draft records `GMS:likelihood`, `GMS:impact`, `GMS:suggested-col
 `GMS:override-reason`. CAP severity still follows the colour, so consumers that read
 only severity see the same level.
 
-### CAP escalation from a GMS alert (ADR-0051, proposed)
+### CAP escalation from a GMS alert (ADR-0051)
 
 GMS alerts are green only. `POST /api/v1/cap/escalations` with `{product_id,
 revision, awareness_level: yellow|orange|red}` creates a CAP draft pre-filled
@@ -3673,7 +3673,7 @@ Four route zones, all under `/api/v1/ticketing/`.
   organisation member signed in to the `printix` app, with `X-Barrels-Organisation` set,
   holding `ticketing.events.manage` or `ticketing.gates.manage` (either admits a read), an enrolled
   authenticator and a session that passed it (checked on every call, whatever
-  `AUTH_PRIVILEGED_MFA_MODE` says). Read-only so far: `GET /org/events` (paginated, the
+  `AUTH_PRIVILEGED_MFA_MODE` says). Reads: `GET /org/events` (paginated, the
   organisation's events only, newest date first) and `GET /org/events/{id}/summary` (the admin
   summary). Another organisation's event, or one with no organisation, is 404. No superuser
   bypass: a superuser without membership is 404. A non-member is 404, a member without a key
@@ -3716,7 +3716,7 @@ Four route zones, all under `/api/v1/ticketing/`.
   organisation keys implicitly (ADR-0044), so with the `ticketing-member` role they can use these
   routes. Bundle grants need `ticketing.team.manage` (owners and admins hold it). The event's
   organisation foreign key has no `ON DELETE` rule: an organisation that owns events cannot be
-  deleted until they are moved or cleared. A per-user rate limit is planned with the write slices.
+  deleted until they are moved or cleared.
 - **`me/*`** (a `printix` app session that passed the authenticator; no organisation header):
   `GET /me/organisations` lists the organisations where the person is an active member, the
   organisation is entitled to `printix`, and they hold `ticketing.events.manage` or
