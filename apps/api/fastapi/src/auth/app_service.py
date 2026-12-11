@@ -21,7 +21,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 
-from src.auth import modern_service, otp, placeholders, service, usernames
+from src.auth import modern_service, otp, placeholders, service, terms, usernames
 from src.auth.account_security import (
     record_factor_failure,
     record_security,
@@ -29,6 +29,7 @@ from src.auth.account_security import (
 )
 from src.auth.app_schemas import (
     AccountAppPublic,
+    AccountEmailCodeStart,
     AppEmailCodeStart,
     AppEmailCodeVerify,
     AppHandoffCode,
@@ -599,6 +600,7 @@ async def email_code_start(
     app: AppDefinition,
     body: AppEmailCodeStart,
     client_ip: str | None = None,
+    agreement: terms.Agreement | None = None,
 ) -> Message:
     """Send a code. New addresses get an account only after verifying it."""
     require_method(app, "email_code")
@@ -620,6 +622,20 @@ async def email_code_start(
         extra={
             "first_name": (body.first_name or "").strip()[:100],
             "last_name": (body.last_name or "").strip()[:100],
+            # What the person agreed to on the button (#3419); read again when the
+            # code creates the account.
+            **(
+                {
+                    "terms_version": (agreement.terms_version or "")
+                    if agreement.is_given()
+                    else "",
+                    "privacy_version": (agreement.privacy_version or "")
+                    if agreement.is_given()
+                    else "",
+                }
+                if agreement
+                else {}
+            ),
         },
     )
     await session.commit()
@@ -1213,10 +1229,14 @@ def _account() -> AppDefinition:
 
 
 async def account_email_code_start(
-    *, session: AsyncSession, body: AppEmailCodeStart, client_ip: str | None = None
+    *, session: AsyncSession, body: AccountEmailCodeStart, client_ip: str | None = None
 ) -> Message:
     return await email_code_start(
-        session=session, app=_account(), body=body, client_ip=client_ip
+        session=session,
+        app=_account(),
+        body=body,
+        client_ip=client_ip,
+        agreement=terms.Agreement(body.terms_version, body.privacy_version),
     )
 
 
@@ -1227,20 +1247,31 @@ async def account_email_code_verify(
     account = _account()
     email = str(body.email).lower()
     challenge = await _verify_sign_in_code(session, account, email, body.code)
+    agreement = terms.Agreement(
+        challenge.data.get("terms_version") or None,
+        challenge.data.get("privacy_version") or None,
+    )
     user = await service.get_user_by_email(session=session, email=email)
+    created = False
     if user is None:
         if not account.self_signup:
             raise AppException("Registration is currently closed", 403)
+        # The code is still unspent when this refuses (#3419): no account, no
+        # spent code, and the person can agree and try again.
+        terms.require_given(agreement)
         user = await _create_member(
             session,
             email=email,
             first_name=challenge.data.get("first_name") or None,
             last_name=challenge.data.get("last_name") or None,
         )
+        created = True
     if not user.is_active:
         raise AppException("That code is wrong or has expired. Request a new one.", 400)
     await _retire_unverified_password(session, user)
     await _require_totp(session, user, body.totp_code)
+    # Only now is the sign-in complete (second factor passed): record the agreement.
+    await terms.record_given(session, user.id, agreement, created=created)
     await session.delete(challenge)
     if user.email_verified_at is None:
         user.email_verified_at = utc_now()
