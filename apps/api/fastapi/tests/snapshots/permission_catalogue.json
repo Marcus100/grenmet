@@ -328,6 +328,14 @@
       "audit_reads": false,
       "description": "Edit CAP alerts"
     },
+    "cap.alert.escalate": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Raise a saved GMS alert revision to a CAP warning draft"
+    },
     "cap.alert.expire": {
       "binding": "global",
       "entitlement": "cap",
@@ -335,6 +343,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Expire a published CAP alert by hand before its expiry time"
+    },
+    "cap.alert.import": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Import a CAP alert from XML or a URL"
     },
     "cap.alert.publish": {
       "binding": "global",
@@ -360,6 +376,14 @@
       "audit_reads": false,
       "description": "Read CAP alerts"
     },
+    "cap.alert.review": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Record a review of a CAP alert (split from cap.alert.approve, #3424)"
+    },
     "cap.alert.submit": {
       "binding": "global",
       "entitlement": "cap",
@@ -367,6 +391,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Submit CAP alerts for approval"
+    },
+    "cap.areas.manage": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Manage the saved CAP predefined areas"
+    },
+    "cap.feed.delete": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Delete an external CAP feed source"
     },
     "cap.feed.manage": {
       "binding": "global",
@@ -384,6 +424,14 @@
       "audit_reads": false,
       "description": "Manage CAP integrations"
     },
+    "cap.integrations.read": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read the CAP integrations status page"
+    },
     "cap.library.manage": {
       "binding": "global",
       "entitlement": "cap",
@@ -399,6 +447,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Manage CAP settings"
+    },
+    "cap.webhooks.manage": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Register, change and disable CAP webhooks"
     },
     "cms.article.create": {
       "binding": "global",
@@ -1797,21 +1853,29 @@
         "cap.alert.cancel",
         "cap.alert.create",
         "cap.alert.edit",
+        "cap.alert.escalate",
         "cap.alert.expire",
+        "cap.alert.import",
         "cap.alert.publish",
         "cap.alert.read",
+        "cap.alert.review",
         "cap.alert.submit",
+        "cap.areas.manage",
+        "cap.feed.delete",
         "cap.feed.manage",
         "cap.integrations.manage",
+        "cap.integrations.read",
         "cap.library.manage",
-        "cap.settings.manage"
+        "cap.settings.manage",
+        "cap.webhooks.manage"
       ]
     },
     "cap-approver": {
       "description": "CAP approver: approve submitted alerts",
       "keys": [
         "cap.alert.approve",
-        "cap.alert.read"
+        "cap.alert.read",
+        "cap.alert.review"
       ]
     },
     "cap-author": {
@@ -1819,6 +1883,8 @@
       "keys": [
         "cap.alert.create",
         "cap.alert.edit",
+        "cap.alert.escalate",
+        "cap.alert.import",
         "cap.alert.read",
         "cap.alert.submit"
       ]
@@ -1829,7 +1895,9 @@
         "cap.alert.cancel",
         "cap.alert.create",
         "cap.alert.edit",
+        "cap.alert.escalate",
         "cap.alert.expire",
+        "cap.alert.import",
         "cap.alert.publish",
         "cap.alert.publish_emergency",
         "cap.alert.read",
@@ -2033,6 +2101,7 @@
       "keys": [
         "cap.alert.approve",
         "cap.alert.read",
+        "cap.alert.review",
         "cap.library.manage",
         "eregister.observations.export",
         "wxproducts.products.export",

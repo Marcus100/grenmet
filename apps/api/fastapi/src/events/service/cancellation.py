@@ -65,13 +65,14 @@ async def cancel_event_for_organisation(
     organisation_id: str,
     listing_id: uuid.UUID,
     refund: str,
-    refund_gate: Callable[[], Awaitable[None]] | None = None,
+    *,
+    refund_gate: Callable[[], Awaitable[None]],
 ) -> schemas.CancelResult:
     """Org-zone cancel: the event must belong to the organiser of ``organisation_id``.
 
     ``refund_gate`` runs after the listing lock, in this transaction, when the event
     holds paid money (a cancelled event is refunded in full whatever ``refund``
-    says); it raises to refuse. A payment that commits while the cancel waits for
+    says); it raises to refuse. It is required so no caller can skip it. A payment that commits while the cancel waits for
     the lock is therefore covered (#3505)."""
     listing = await db.scalar(
         select(Listing)
@@ -81,9 +82,7 @@ async def cancel_event_for_organisation(
     if listing is None:
         raise EventsNotFound("Event not found")
     await db.refresh(listing, with_for_update=True)
-    if refund_gate is not None and await event_holds_paid_money(
-        db, organisation_id, listing_id
-    ):
+    if await event_holds_paid_money(db, organisation_id, listing_id):
         await refund_gate()
     return await cancel_locked_event(db, user, listing, refund)
 

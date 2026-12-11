@@ -166,10 +166,10 @@ export function AlertWorkflow({ alertId }: { alertId: string }) {
     accessQuery.data?.permission_keys.includes(
       "cap.alert.publish_emergency"
     ) === true;
-  // The API also refuses a review from the alert's author.
+  // Needs cap.alert.review (split from approve, #3424); the API also refuses a review from the alert's author.
   const canReview =
     accessQuery.data?.is_superuser === true ||
-    accessQuery.data?.permission_keys.includes("cap.alert.approve") === true;
+    accessQuery.data?.permission_keys.includes("cap.alert.review") === true;
   // The API re-checks cap.alert.cancel and cap.alert.expire (split from publish, #3424).
   const holds = (key: string) =>
     accessQuery.data?.is_superuser === true ||
