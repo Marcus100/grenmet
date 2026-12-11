@@ -1156,7 +1156,7 @@ admitted. The settlement report lists `refunds` and per-channel `refunded`/`refu
 session, `events` entitlement). Each route needs an organisation-bound Events key (ADR-0044),
 held by owners and admins and by members through a grant: orders `events.settlement.view`,
 attendees `events.door.scan`, manual payment `events.tickets.sell`, refund
-`events.refunds.issue`, order cancel `events.orders.cancel`, event cancel `events.listings.cancel`. Another organisation's event or
+`events.refunds.issue`, order cancel `events.orders.cancel`, event cancel `events.listings.cancel` (plus `events.listings.cancel_refund` for members, or `events.ops.refunds` for staff, when the event has paid online sales, whatever `refund` says; #3505). Another organisation's event or
 order is 404. The order detail carries the buyer's account email (owner-approved); lists carry none and use `PaginatedResponse`.
 `GET /events/org/events/{id}/orders` (`status`, `page`, `size`), `GET .../attendees` (`status`,
 `tier_id`) and `GET /events/org/orders/{id}` (with `refund_status`) read the desk.

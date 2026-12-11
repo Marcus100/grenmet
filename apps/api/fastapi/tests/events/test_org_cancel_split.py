@@ -2,10 +2,12 @@
 listings (#3424). Organisation keys: no migration, bundles carry both."""
 
 from types import MappingProxyType
+from typing import Any
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.events.service import cancellation
 from src.organisations import role_bundles
 from tests.events.support import SessionFactory
 from tests.events.test_org_orders import (
@@ -166,3 +168,46 @@ def test_default_manager_keeps_paid_cancel_and_gains_no_refund_key() -> None:
     holders = [k for k, v in bundles.items() if "events.listings.cancel_refund" in v]
     assert holders == ["events-manager"]
     assert "events.listings.cancel" in bundles["events-manager"]
+
+
+@pytest.mark.asyncio
+async def test_paid_money_is_read_after_the_listing_lock(
+    db_async: AsyncSession,
+    events_db: SessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A payment that commits while the cancel waits for the lock must be seen, so
+    the paid-money check runs after the listing is locked, in the same transaction."""
+    _bundles(monkeypatch)
+    shop = await _shop_with_events(db_async, events_db, allocation=10)
+    cancel_only = await _member(db_async, shop, "test-event-cancel-only")
+    calls: list[str] = []
+    real_refresh = AsyncSession.refresh
+    real_check = cancellation.event_holds_paid_money
+
+    async def refresh(
+        self: AsyncSession,
+        instance: object,
+        attribute_names: Any = None,
+        with_for_update: Any = None,
+    ) -> None:
+        if with_for_update:
+            calls.append("lock")
+        await real_refresh(
+            self, instance, attribute_names, with_for_update=with_for_update
+        )
+
+    async def check(db: AsyncSession, organisation_id: str, listing_id: Any) -> bool:
+        calls.append("check")
+        return await real_check(db, organisation_id, listing_id)
+
+    monkeypatch.setattr(AsyncSession, "refresh", refresh)
+    monkeypatch.setattr(cancellation, "event_holds_paid_money", check)
+    async with await _desk() as client:
+        response = await client.post(
+            f"{ORG}/events/{shop.listing_id}/cancel",
+            headers=headers_for(cancel_only, shop.organisation_id),
+            json={"confirm": True, "refund": "full"},
+        )
+    assert response.status_code == 200, response.text
+    assert calls.index("lock") < calls.index("check")
