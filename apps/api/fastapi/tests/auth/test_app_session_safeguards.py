@@ -803,7 +803,6 @@ def test_salesbus_is_a_public_client_with_everyday_session_lengths():
     assert salesbus.max_session_hours is None
     assert salesbus.scope == "app"
     assert "https://salesbus.barrels.gd/" in salesbus.redirect_uris
-    assert "https://salesbus.staging.barrels.gd/" in salesbus.redirect_uris
     assert "http://localhost:3030/" in salesbus.redirect_uris
     assert session_policy("salesbus").absolute == timedelta(days=30)
     assert session_policy("salesbus").idle == timedelta(days=14)
@@ -813,10 +812,15 @@ def test_salesbus_is_a_public_client_with_everyday_session_lengths():
         assert apps.get_app(key).max_session_hours == 12
 
 
-def test_salesbus_local_return_address_is_not_registered_in_production(monkeypatch):
+def test_salesbus_return_address_follows_its_own_url_and_local_is_dev_only(
+    monkeypatch,
+):
     from src.auth.config import auth_settings
 
-    monkeypatch.setattr(auth_settings, "ENVIRONMENT", "production")
-    assert not any(
-        uri.startswith("http://") for uri in apps.get_app("salesbus").redirect_uris
+    monkeypatch.setattr(auth_settings, "ENVIRONMENT", "staging")
+    monkeypatch.setattr(
+        auth_settings, "SALESBUS_APP_URL", "https://salesbus.staging.barrels.gd"
+    )
+    assert apps.get_app("salesbus").redirect_uris == (
+        "https://salesbus.staging.barrels.gd/",
     )

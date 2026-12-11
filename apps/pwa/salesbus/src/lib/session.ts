@@ -2,11 +2,13 @@
 // Printix organiser does it: docs/adr/0060).
 //
 // - The access token lives in memory only and is renewed before it ends.
-// - The session token lives in this tab's sessionStorage under one key, so a
-//   reload keeps the person signed in and closing the tab ends it.
+// - The session token lives in localStorage under one key (ADR-0086, owner
+//   decision 11 Dec 2026: 30 days, 14 idle, not tab-close), so a reload or a
+//   restart of the home-screen app keeps the person signed in. The server ends
+//   it at either limit, and every refresh replaces it.
 // - Each refresh returns a NEW session token that replaces the stored one.
 // - Refreshes are serialised: concurrent callers share one request.
-// - Nothing goes in localStorage, IndexedDB, a cache or a URL.
+// - Nothing else goes in localStorage, and nothing in IndexedDB, a cache or a URL.
 
 import {
   authLogoutSession,
@@ -18,9 +20,9 @@ import {
 import { invalidResponse, isHttpError, sessionEnded } from "@/lib/problems";
 import { reportError } from "@/lib/report-error";
 
-/** The only sessionStorage key for the session token. */
+/** The only localStorage key for the session token. */
 export const SESSION_STORAGE_KEY = "salesbus.session";
-/** The business the person chose in this tab. An id, never a secret. */
+/** The business the person chose on this phone. An id, never a secret. */
 export const BUSINESS_STORAGE_KEY = "salesbus.business";
 
 /** Renew this long before the access token ends. */
@@ -35,10 +37,10 @@ export interface SessionStorageLike {
   setItem: (key: string, value: string) => void;
 }
 
-/** This tab's sessionStorage, or null where the browser blocks it. */
-export function browserSessionStorage(): SessionStorageLike | null {
+/** This browser's localStorage, or null where it blocks it. */
+export function browserLocalStorage(): SessionStorageLike | null {
   try {
-    return typeof window === "undefined" ? null : window.sessionStorage;
+    return typeof window === "undefined" ? null : window.localStorage;
   } catch {
     return null;
   }
@@ -137,7 +139,7 @@ export class VanSession {
     }
   }
 
-  /** Stores a sign-in: the session token in sessionStorage, the rest in memory. */
+  /** Stores a sign-in: the session token in localStorage, the rest in memory. */
   adopt(login: SessionLoginResponse): void {
     this.token = login.session_token;
     this.access = {

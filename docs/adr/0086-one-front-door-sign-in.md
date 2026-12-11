@@ -3,8 +3,9 @@
 ## Status
 
 Accepted 11 Dec 2026 (owner decision, #3611). Step 1 built: public clients and
-PKCE in the handoff, and the shared sign-in client in `packages/pwa-kit`. No
-phone app has switched yet (step 2). Amends
+PKCE in the handoff, and the shared sign-in client in `packages/pwa-kit`. Step 2
+built for Salesbus (#3611): it is the first public client and keeps everyday
+session lengths; Shop Keeper, Janitor and the Events Scanner have not switched. Amends
 [ADR-0016](0016-app-scoped-accounts-and-sessions.md) (an app can be a public
 client), [ADR-0017](0017-single-sign-on-handoff.md) (decision 3: "Apps without a
 secret don't take part") and
@@ -91,6 +92,32 @@ decided that one front door is worth it.
 - **Redeem reply.** The same `SessionLoginResponse` the email-code verify
   returns, so each app's session handling (ADR-0061 decision 2) stays as it is
   until a later step changes lifetimes.
+
+## Session token storage in the phone apps (step 2, Salesbus)
+
+Decision 3 asks for 30 days absolute and 14 idle. ADR-0061 kept the session
+token in `sessionStorage` so closing the tab ended it, and the longer lifetime
+means nothing if a phone that kills the home-screen app each day loses the
+token, so a switched app keeps the **session token in `localStorage`**. The
+**access token stays in memory** (15 minutes) and nothing goes in a URL,
+IndexedDB or a cache. The reasoning:
+
+- The server owns the lifetime: absolute 30 days, idle 14 days, ended on
+  revocation or sign-out everywhere, and carried through every refresh.
+- The token rotates on every refresh and a replay of an old one ends the session
+  (#3047), so a copy taken from storage stops working the first time the real app
+  refreshes, and the thief is not silently kept.
+- The exposure is script reading `localStorage`: the app is static with no
+  third-party scripts and a strict CSP without `unsafe-inline`
+  (`pwa-kit-pages-headers`), and the return address is cleaned so no code is
+  left to read.
+- A person who loses a phone ends the session from `account.barrels.gd`
+  ("Sign out everywhere"), as for any other app.
+
+The sign-in attempt (verifier, state) stays in `sessionStorage` for the round
+trip and is removed on the first read of any return. Shop Keeper, Janitor and
+the Events Scanner follow the same rule when they switch, except the Events
+Scanner, which stays at 12 hours (privileged) and keeps `sessionStorage`.
 
 ## Consequences
 

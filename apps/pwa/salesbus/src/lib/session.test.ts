@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   BUSINESS_STORAGE_KEY,
-  browserSessionStorage,
+  browserLocalStorage,
   type EndReason,
   parseLogin,
   SESSION_STORAGE_KEY,
@@ -47,7 +47,7 @@ afterEach(() => {
 });
 
 describe("VanSession storage", () => {
-  it("keeps the session token in sessionStorage and writes nothing to localStorage", () => {
+  it("keeps the session token in the injected storage (localStorage in the browser)", () => {
     const storage = fakeStorage();
     const session = sessionWith(storage);
 
@@ -57,7 +57,7 @@ describe("VanSession storage", () => {
     expect(storage.map.get(SESSION_STORAGE_KEY)).toBe("s-1");
     expect(storage.map.get(BUSINESS_STORAGE_KEY)).toBe("biz-1");
     expect(session.personEmail()).toBe("organiser@example.test");
-    expect(window.localStorage.length).toBe(0);
+    expect(window.sessionStorage.length).toBe(0);
   });
 
   it("reads a session token left by an earlier load of this tab", () => {
@@ -68,8 +68,8 @@ describe("VanSession storage", () => {
     expect(sessionWith(null).hasSession()).toBe(false);
   });
 
-  it("uses this tab's sessionStorage in the browser", () => {
-    expect(browserSessionStorage()).toBe(window.sessionStorage);
+  it("uses the browser's localStorage, so the session outlives the tab (ADR-0086)", () => {
+    expect(browserLocalStorage()).toBe(window.localStorage);
   });
 });
 

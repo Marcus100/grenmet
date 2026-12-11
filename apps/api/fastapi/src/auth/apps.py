@@ -187,16 +187,13 @@ def _lookup(key: str | None) -> AppDefinition | None:
 
 
 def _salesbus_redirect_uris() -> tuple[str, ...]:
-    """Salesbus's exact return addresses: its own address, staging, and local dev
-    only when the API itself runs locally. The app has one page, so the path is /."""
-    uris = [
-        f"{auth_settings.SALESBUS_APP_URL.rstrip('/')}/",
-        "https://salesbus.barrels.gd/",
-        "https://salesbus.staging.barrels.gd/",
-    ]
+    """Salesbus's exact return addresses: its own address (``SALESBUS_APP_URL``, so
+    staging's API names the staging app) and, only when the API runs locally, the
+    dev server. The app has one page, so the path is ``/``."""
+    uris = [f"{auth_settings.SALESBUS_APP_URL.rstrip('/')}/"]
     if auth_settings.ENVIRONMENT == "local":
         uris.append("http://localhost:3030/")
-    return tuple(dict.fromkeys(uris))
+    return tuple(uris)
 
 
 def _apps() -> dict[str, AppDefinition]:
