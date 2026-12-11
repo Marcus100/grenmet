@@ -1,5 +1,6 @@
 """Sites belong to a client organisation; contractors serve sites (#2926 slice 2)."""
 
+import logging
 from collections.abc import Callable
 
 import httpx
@@ -246,3 +247,20 @@ async def test_an_inactive_contractor_link_can_still_be_ended(
     assert ended.status_code == 200
     assert ended.json()["contractors"][0]["endsOn"] == "2026-12-15"
     assert new.status_code == 404  # a new link needs an active contractor
+
+
+@pytest.mark.usefixtures("orgs")
+async def test_a_denied_site_link_is_logged(
+    api: Callable[..., httpx.AsyncClient], caplog: pytest.LogCaptureFixture
+) -> None:
+    async with api(*MANAGER) as client:
+        site = await _site(client)
+    body = {"organisationSlug": "cleanco", "expectedRevision": site["revision"]}
+    caplog.set_level(logging.WARNING)
+    async with api(*STAFF_ONLY) as client:
+        denied = await client.put(f"{BASE}/sites/{site['siteId']}/client", json=body)
+    assert denied.status_code == 403
+    records = [r for r in caplog.records if r.message == "Permission denied"]
+    assert [getattr(r, "permission_key", None) for r in records] == [
+        "janitorial.scope.manage"
+    ]
