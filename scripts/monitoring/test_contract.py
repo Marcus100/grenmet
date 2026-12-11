@@ -911,6 +911,201 @@ class RequiredRolesTests(unittest.TestCase):
             )
 
 
+class ProductionSweepTests(unittest.TestCase):
+    """Production gets a short read-only sweep as the member account only (#2927)."""
+
+    PRODUCTION = "https://api.barrels.gd"
+    ENVIRON = {
+        **MEMBER,
+        "CONTRACT_STAFF_EMAIL": "contract-staff@example.test",
+        "CONTRACT_STAFF_PASSWORD": "contract-test-password-02",
+        "CONTRACT_ADMIN_EMAIL": "contract-admin@example.test",
+        "CONTRACT_ADMIN_PASSWORD": "contract-test-password-03",
+    }
+
+    def run_production(self, api, environ=None):
+        return run_sweep(
+            SPEC,
+            CONFIG,
+            self.PRODUCTION,
+            api,
+            self.ENVIRON if environ is None else environ,
+            sleep=lambda _: None,
+            scope=contract.production_scope(CONFIG),
+        )
+
+    def test_the_list_is_reviewed_plain_and_free_of_app_routes(self):
+        scope = contract.production_scope(CONFIG)
+        approved = set(CONFIG["sweep"]["approved"])
+        planned = {c["path"] for c in sweep_plan(SPEC, CONFIG)[0]}
+        app_routes = contract.app_session_routes(CONFIG)
+        for path in scope["paths"]:
+            self.assertIn(path, approved)
+            self.assertIn(path, planned, f"{path} would not be called")
+            self.assertNotIn(path, app_routes)
+            self.assertNotIn("/admin", path)
+            self.assertNotIn("export", path)
+        self.assertEqual(scope["roles"], ["member"])
+
+    def test_only_listed_paths_are_called_and_only_by_the_member(self):
+        api = FakeApi()
+        report = self.run_production(api)
+        self.assertEqual(sweep_failures(report), [])
+        listed = set(CONFIG["sweep"]["production"]["paths"])
+        self.assertEqual(report["planned"], len(listed))
+        self.assertEqual({urlsplit(c[1]).path for c in api.gets()}, listed)
+        self.assertTrue(all(c[1].startswith(self.PRODUCTION) for c in api.calls))
+        self.assertEqual({c[0] for c in api.calls}, {"GET", "POST"})
+        posts = {urlsplit(c[1]).path for c in api.calls if c[0] == "POST"}
+        self.assertEqual(posts, {SIGN_IN_PATH, SIGN_OUT_PATH})
+        roles = {e["role"]: e for e in report["roles"]}
+        self.assertEqual(set(roles), {"anonymous", "member"})
+        self.assertEqual(len(roles["member"]["results"]), len(listed))
+        self.assertTrue(
+            any(i["reason"] == "not on the production list" for i in report["leftOut"])
+        )
+
+    def test_a_broken_shape_names_the_endpoint(self):
+        api = FakeApi(broken={"/api/v1/auth/users/me"})
+        report = self.run_production(api)
+        self.assertEqual(
+            [(role, name) for role, name, _ in sweep_failures(report)],
+            [("member", "GET /api/v1/auth/users/me")],
+        )
+
+    def test_no_secret_reaches_the_summary(self):
+        report = self.run_production(FakeApi())
+        summary = render_sweep(report, environment="production")
+        self.assertIn("## Live API contract (production): passed", summary)
+        for secret in (EMAIL, PASSWORD, TOKEN, SECRET):
+            self.assertNotIn(secret, summary)
+
+    def test_any_role_but_member_is_refused_at_runtime(self):
+        for roles in (["member", "staff"], ["admin"], [], ["staff"]):
+            config = copy.deepcopy(CONFIG)
+            config["sweep"]["production"]["roles"] = roles
+            with self.assertRaises(ValueError):
+                contract.production_scope(config)
+
+    def test_staff_and_admin_accounts_in_the_environment_are_never_used(self):
+        api = FakeApi()
+        report = self.run_production(api)
+        self.assertEqual({e["role"] for e in report["roles"]}, {"anonymous", "member"})
+        sent = {json.loads(c[3])["email"] for c in api.calls if c[0] == "POST" and c[3] and "email" in json.loads(c[3])}
+        self.assertEqual(sent, {EMAIL})
+
+    def test_a_listed_path_missing_from_the_contract_is_warned_about(self):
+        spec = copy.deepcopy(SPEC)
+        del spec["paths"]["/api/v1/push/vapid-public-key"]
+        report = run_sweep(
+            spec,
+            CONFIG,
+            self.PRODUCTION,
+            FakeApi(spec=spec),
+            self.ENVIRON,
+            sleep=lambda _: None,
+            scope=contract.production_scope(CONFIG),
+        )
+        self.assertEqual(
+            report["warnings"],
+            ["/api/v1/push/vapid-public-key is on the production list but not in the contract"],
+        )
+        summary = render_sweep(report, environment="production")
+        self.assertIn("Warning (not failing)", summary)
+        self.assertIn("vapid-public-key", summary)
+        self.assertIn("passed", summary)
+        self.assertEqual(self.run_production(FakeApi())["warnings"], [])
+
+    def test_an_empty_list_is_refused(self):
+        config = copy.deepcopy(CONFIG)
+        config["sweep"]["production"]["paths"] = []
+        with self.assertRaises(ValueError):
+            contract.production_scope(config)
+        del config["sweep"]["production"]
+        with self.assertRaises(ValueError):
+            contract.production_scope(config)
+
+    def test_main_scopes_production_and_requires_the_member(self):
+        report = {
+            "roles": [
+                {"role": "anonymous", "configured": True},
+                {"role": "member", "configured": False},
+            ],
+            "leftOut": [],
+            "planned": 0,
+        }
+        with (
+            patch.object(contract, "run_sweep", return_value=report) as sweep,
+            patch.object(contract, "sweep_failures", return_value=[]),
+            patch.object(contract, "render_sweep", return_value="summary"),
+        ):
+            code = contract.main(
+                ["--environment", "production", "--require-roles", "member"]
+            )
+            self.assertEqual(code, 1)
+            self.assertEqual(
+                sweep.call_args.kwargs["scope"],
+                contract.production_scope(CONFIG),
+            )
+            contract.main(["--environment", "staging"])
+            self.assertIsNone(sweep.call_args.kwargs["scope"])
+
+
+class SignOutAlwaysTests(unittest.TestCase):
+    """A 200 sign-in is revoked even when the contract cannot judge it (#2927)."""
+
+    @staticmethod
+    def transport(calls, body):
+        def send(method, url, headers, data=None):
+            calls.append((method, urlsplit(url).path, data))
+            if urlsplit(url).path == SIGN_IN_PATH:
+                return Reply(200, "application/json", json.dumps(body).encode(), 5)
+            return Reply(204, "", b"", 5)
+
+        return send
+
+    def signed_out(self, calls):
+        return [
+            json.loads(data)
+            for method, path, data in calls
+            if method == "POST" and path == SIGN_OUT_PATH
+        ]
+
+    def test_a_sign_in_that_breaks_the_contract_is_signed_out(self):
+        calls = []
+        # Wrong shape: no access_token, but a session token is present.
+        send = self.transport(calls, {"session_token": SECRET})
+        report = run_sweep(
+            SPEC, CONFIG, STAGING, send, MEMBER, sleep=lambda _: None
+        )
+        member = next(e for e in report["roles"] if e["role"] == "member")
+        self.assertTrue(member["signIn"])
+        self.assertEqual(self.signed_out(calls), [{"session_token": SECRET}])
+
+    def test_a_contract_without_the_sign_in_path_still_signs_out(self):
+        calls = []
+        spec = copy.deepcopy(SPEC)
+        del spec["paths"][SIGN_IN_PATH]
+        send = self.transport(
+            calls, {"access_token": TOKEN, "session_token": SECRET}
+        )
+        session = contract.sign_in(spec, STAGING, contract.account("member", MEMBER), send)
+        self.assertTrue(session.problems)
+        self.assertEqual(session.secret, SECRET)
+        report = run_sweep(spec, CONFIG, STAGING, send, MEMBER, sleep=lambda _: None)
+        self.assertTrue(
+            next(e for e in report["roles"] if e["role"] == "member")["signIn"]
+        )
+        self.assertEqual(self.signed_out(calls)[-1], {"session_token": SECRET})
+
+    def test_the_subset_signs_out_a_broken_sign_in(self):
+        calls = []
+        send = self.transport(calls, {"session_token": SECRET})
+        results = run_subset(SPEC, CONFIG, STAGING, send, MEMBER)
+        self.assertFalse(results[0]["ok"])
+        self.assertEqual(self.signed_out(calls), [{"session_token": SECRET}])
+
+
 class SubsetTests(unittest.TestCase):
     def test_not_configured_means_no_targets(self):
         api = FakeApi()

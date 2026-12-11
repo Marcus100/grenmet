@@ -20,6 +20,7 @@ from src.auth import (
     app_service,
     breached_passwords,
     confirm_identity,
+    dob,
     email_change,
     password_add,
     service,
@@ -229,6 +230,9 @@ def _account_profile(user: User) -> AccountProfilePublic:
         phone=user.contact_phone,
         title=user.title,
         middle_name=user.middle_name,
+        date_of_birth=user.date_of_birth,
+        kid_safe_defaults=dob.kid_safe_defaults(user),
+        date_of_birth_ever_set=user.date_of_birth_ever_set,
     )
 
 
@@ -256,16 +260,23 @@ async def read_my_profile(*, current_user: OwnAccountUser) -> Any:
     summary="Update my profile",
     description=(
         "Save the signed-in person's own title, first name, middle name, last name and "
-        "phone number. A field left out is not changed. The title is one of the HR "
+        "phone number and optional date of birth. A field left out is not changed. The title is one of the HR "
         "profile's honorifics (MR, MRS, MS, MISS, DR); the middle name is at most 100 "
         "characters. The phone number is a contact detail: it is "
         "normalised to E.164, nothing is sent, and it is not a sign-in factor; a "
-        "blank or null phone removes it. "
+        "blank or null phone removes it. The date of birth is optional: once set it "
+        "can only be moved later or removed; an earlier date, or adding one again "
+        "after removal, is refused with 403 (Barrels support can do both). Null "
+        "removes it. "
         "Accepts an account token or the account app's session."
     ),
     responses={
         **AUTHENTICATED,
         status.HTTP_200_OK: {"description": "Profile saved"},
+        status.HTTP_403_FORBIDDEN: {
+            "model": ApiError,
+            "description": "Date of birth moved earlier, or added again after removal",
+        },
         status.HTTP_409_CONFLICT: {
             "model": ApiError,
             "description": "The account has been deleted",

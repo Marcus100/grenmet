@@ -57,10 +57,10 @@ Supported actions:
 | Validate | `POST /api/v1/cap/alerts/{alert_id}/validate` | any readable alert | unchanged | `cap.alert.read` |
 | Submit for approval | `POST /api/v1/cap/alerts/{alert_id}/submit` | `DRAFT` | `SUBMITTED` | `cap.alert.submit` |
 | Approve | `POST /api/v1/cap/alerts/{alert_id}/approve` | `SUBMITTED` | `APPROVED` (the author may approve their own alert) | `cap.alert.approve` |
-| Publish | `POST /api/v1/cap/alerts/{alert_id}/publish` | `APPROVED` with an approval on record | `PUBLISHED` or `CANCELLED` for cancel messages | `cap.alert.publish` |
+| Publish | `POST /api/v1/cap/alerts/{alert_id}/publish` | `APPROVED` with an approval on record | `PUBLISHED` or `CANCELLED` for cancel messages | `cap.alert.publish` (a Cancel message also needs `cap.alert.cancel`) |
 | Emergency publish | `POST /api/v1/cap/alerts/{alert_id}/emergency-publish` (body `reason`, required) | `DRAFT`, `SUBMITTED`, or `APPROVED` | `PUBLISHED`; audited as `emergency_publish` | `cap.alert.publish_emergency` (duty supervisor) |
-| Cancel | `POST /api/v1/cap/alerts/{alert_id}/cancel` | `PUBLISHED` | `CANCELLED` | `cap.alert.publish` |
-| Expire | `POST /api/v1/cap/alerts/{alert_id}/expire` | `PUBLISHED` | `EXPIRED` | `cap.alert.publish` |
+| Cancel | `POST /api/v1/cap/alerts/{alert_id}/cancel` | `PUBLISHED` | `CANCELLED` | `cap.alert.cancel` |
+| Expire | `POST /api/v1/cap/alerts/{alert_id}/expire` | `PUBLISHED` | `EXPIRED` | `cap.alert.expire` |
 
 Publishing validates the alert, generates CAP XML, stores a snapshot, queues publish side-effect records, and writes an audit event.
 

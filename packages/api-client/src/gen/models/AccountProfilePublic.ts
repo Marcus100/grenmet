@@ -17,4 +17,15 @@ export type AccountProfilePublic = {
   phone?: string | null;
   title?: Title | null;
   middle_name?: string | null;
+  date_of_birth?: string | null;
+  /**
+   * @default true
+   * @type boolean | undefined
+   */
+  kid_safe_defaults?: boolean;
+  /**
+   * @default false
+   * @type boolean | undefined
+   */
+  date_of_birth_ever_set?: boolean;
 };

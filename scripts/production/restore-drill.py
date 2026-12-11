@@ -51,6 +51,17 @@ DEFAULT_API_TIMEOUT = 300
 API_PORT = 8000
 API_PYTHON = "/app/.venv/bin/python"
 DEFAULT_MAIN_DATABASE = "app_prod"
+# The only images the drill may run: the core PostgreSQL 18 and PostGIS 18 images the
+# repo already pins by digest (ci-api.yml, ci-web.yml, docker-compose*.yml). Keep in
+# step with the options of postgres_image in .github/workflows/restore-drill.yml.
+DEFAULT_IMAGE = "postgres:18@sha256:b9f6b8ff03b62f3cfd9d9ba3fe56226a9991c79d3fb46fd46536263bf02be553"
+ALLOWED_POSTGRES_IMAGES = frozenset(
+    {
+        DEFAULT_IMAGE,
+        "postgis/postgis:18-3.7@sha256:c5d1ba4292ff7b4471ff41cd515c677633797b72cdd2a7bb691cadaab91f1a1f",
+    }
+)
+
 # The API's variable for each separate-database domain (docker-compose.deploy.yml)
 # and the restored database it reads.
 API_DATABASE_VARIABLES = {
@@ -574,7 +585,14 @@ class ThrowawayPostgres:
         production data would land on the runner's disk, or 18 would refuse to start.
         """
         inspected = subprocess.run(
-            ["docker", "image", "inspect", "--format", "{{json .Config.Volumes}}", self.image],
+            [
+                "docker",
+                "image",
+                "inspect",
+                "--format",
+                "{{json .Config.Volumes}}",
+                self.image,
+            ],
             capture_output=True,
             check=False,
             text=True,
@@ -582,7 +600,14 @@ class ThrowawayPostgres:
         if inspected.returncode != 0:
             run(["docker", "pull", "--quiet", self.image], stdout=subprocess.DEVNULL)
             inspected = run(
-                ["docker", "image", "inspect", "--format", "{{json .Config.Volumes}}", self.image],
+                [
+                    "docker",
+                    "image",
+                    "inspect",
+                    "--format",
+                    "{{json .Config.Volumes}}",
+                    self.image,
+                ],
                 capture_output=True,
                 text=True,
             )
@@ -602,7 +627,9 @@ class ThrowawayPostgres:
             text=True,
         )
         mounts = json.loads(inspected.stdout.strip() or "[]") or []
-        on_disk = [m.get("Destination", "?") for m in mounts if m.get("Type") != "tmpfs"]
+        on_disk = [
+            m.get("Destination", "?") for m in mounts if m.get("Type") != "tmpfs"
+        ]
         if on_disk:
             raise RuntimeError(
                 "The throwaway PostgreSQL has disk-backed storage at "
@@ -944,7 +971,7 @@ class ApiUnderTest:
             try:
                 item = json.loads(line)
                 statuses[str(item["path"])] = int(item["status"])
-            except (ValueError, KeyError, TypeError):
+            except (ValueError, KeyError, TypeError):  # fmt: skip
                 continue
         return statuses
 
@@ -1196,7 +1223,7 @@ def main(argv=None):
         "--result-file", help="Write counts and timings as JSON (no row contents)"
     )
     parser.add_argument(
-        "--image", default=os.environ.get("CORE_POSTGRES_IMAGE", "postgres:18")
+        "--image", default=os.environ.get("CORE_POSTGRES_IMAGE", DEFAULT_IMAGE)
     )
     parser.add_argument("--tmpfs-size", default="4g")
     parser.add_argument("--max-seconds", type=int, default=DEFAULT_MAX_SECONDS)
@@ -1218,6 +1245,13 @@ def main(argv=None):
     parser.add_argument("--api-timeout", type=int, default=DEFAULT_API_TIMEOUT)
     parser.add_argument("--main-database", default=DEFAULT_MAIN_DATABASE)
     args = parser.parse_args(argv)
+    if args.image not in ALLOWED_POSTGRES_IMAGES:
+        # The drill holds the production backup, so it only ever runs a reviewed
+        # image (#3426). Checked before any docker command.
+        parser.error(
+            "--image must be one of the pinned PostgreSQL images: "
+            + ", ".join(sorted(ALLOWED_POSTGRES_IMAGES))
+        )
     if args.api_check and not args.api_image:
         parser.error("--api-check requires --api-image")
     if args.api_check and args.pick == "oldest":

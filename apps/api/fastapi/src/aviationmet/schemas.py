@@ -186,3 +186,9 @@ class WarningPage(BaseModel):
     page: int
     size: int
     total_pages: int
+
+
+class AviationAccess(BaseModel):
+    """The ``aviationmet.*`` keys the caller holds in the organisation (sorted)."""
+
+    permission_keys: list[str] = Field(description="Effective aviationmet.* keys.")

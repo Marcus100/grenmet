@@ -304,6 +304,14 @@
       "audit_reads": false,
       "description": "Approve CAP alerts"
     },
+    "cap.alert.cancel": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Cancel a published CAP alert (withdraw a false or superseded warning)"
+    },
     "cap.alert.create": {
       "binding": "global",
       "entitlement": "cap",
@@ -319,6 +327,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Edit CAP alerts"
+    },
+    "cap.alert.expire": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Expire a published CAP alert by hand before its expiry time"
     },
     "cap.alert.publish": {
       "binding": "global",
@@ -1576,6 +1592,22 @@
       "audit_reads": false,
       "description": "View the bus admin portal"
     },
+    "user.date_of_birth.override": {
+      "binding": "global",
+      "entitlement": "user",
+      "risk": "privileged",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Set an earlier date of birth, or add one again after removal, for a person (audited, without the date)"
+    },
+    "user.date_of_birth.read": {
+      "binding": "global",
+      "entitlement": "user",
+      "risk": "privileged",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "View a person's date of birth (each view is audited, without the date; needs a fresh step-up sign-in)"
+    },
     "user.manage": {
       "binding": "global",
       "entitlement": "user",
@@ -1690,8 +1722,10 @@
       "description": "CAP administrator: full alert lifecycle + settings",
       "keys": [
         "cap.alert.approve",
+        "cap.alert.cancel",
         "cap.alert.create",
         "cap.alert.edit",
+        "cap.alert.expire",
         "cap.alert.publish",
         "cap.alert.read",
         "cap.alert.submit",
@@ -1720,8 +1754,10 @@
     "cap-duty-supervisor": {
       "description": "CAP duty supervisor: may emergency-publish without approval (reason required, always audited)",
       "keys": [
+        "cap.alert.cancel",
         "cap.alert.create",
         "cap.alert.edit",
+        "cap.alert.expire",
         "cap.alert.publish",
         "cap.alert.publish_emergency",
         "cap.alert.read",
@@ -1731,6 +1767,8 @@
     "cap-publisher": {
       "description": "CAP publisher: publish approved alerts",
       "keys": [
+        "cap.alert.cancel",
+        "cap.alert.expire",
         "cap.alert.publish",
         "cap.alert.read"
       ]

@@ -1178,7 +1178,7 @@
           "users"
         ],
         "summary": "Update my profile",
-        "description": "Save the signed-in person's own title, first name, middle name, last name and phone number. A field left out is not changed. The title is one of the HR profile's honorifics (MR, MRS, MS, MISS, DR); the middle name is at most 100 characters. The phone number is a contact detail: it is normalised to E.164, nothing is sent, and it is not a sign-in factor; a blank or null phone removes it. Accepts an account token or the account app's session.",
+        "description": "Save the signed-in person's own title, first name, middle name, last name and phone number and optional date of birth. A field left out is not changed. The title is one of the HR profile's honorifics (MR, MRS, MS, MISS, DR); the middle name is at most 100 characters. The phone number is a contact detail: it is normalised to E.164, nothing is sent, and it is not a sign-in factor; a blank or null phone removes it. The date of birth is optional: once set it can only be moved later or removed; an earlier date, or adding one again after removal, is refused with 403 (Barrels support can do both). Null removes it. Accepts an account token or the account app's session.",
         "operationId": "authUpdateMyProfile",
         "requestBody": {
           "content": {
@@ -1222,7 +1222,7 @@
             }
           },
           "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "description": "Date of birth moved earlier, or added again after removal",
             "content": {
               "application/json": {
                 "schema": {
@@ -4916,6 +4916,208 @@
           },
           "409": {
             "description": "The name is taken or held, or unchanged",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/admin/people/{user_id}/date-of-birth": {
+      "get": {
+        "tags": [
+          "admin-roles"
+        ],
+        "summary": "View a person's date of birth (support)",
+        "description": "Needs the `user.date_of_birth.read` permission and a fresh step-up sign-in. Each view is audited, without the date. Not available for the caller's own account, an erased account or a superuser (unless the caller is one). At most 20 a minute (429).",
+        "operationId": "authAdminReadDateOfBirth",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DateOfBirthStaffView"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing user.date_of_birth.read, or the caller's own account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authadminreaddateofbirth"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin-roles"
+        ],
+        "summary": "Set a person's date of birth (support)",
+        "description": "Sets any date of birth, including an earlier one or one added again after removal. Needs the `user.date_of_birth.override` permission and a fresh step-up sign-in. A reason (3 to 500 characters) is required and goes in the audit entry only; the date is never audited. Not available for the caller's own account.",
+        "operationId": "authAdminSetDateOfBirth",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DateOfBirthStaffSet"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DateOfBirthStaffView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Not a real date of birth, or no reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing user.date_of_birth.override, or the caller's own account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authadminsetdateofbirth"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -99353,6 +99555,103 @@
         }
       }
     },
+    "/api/v1/aviationmet/org/access/me": {
+      "get": {
+        "tags": [
+          "aviationmet"
+        ],
+        "summary": "My aviation met keys",
+        "description": "The `aviationmet.*` keys the caller holds in the organisation named in `X-Barrels-Organisation` (role bundle plus live grants), for example issue and cancel. Other modules' keys are never listed. The desk uses it to show only the actions the caller may take; the server still checks every call.",
+        "operationId": "aviationmetGetMyAccess",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AviationAccess"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/aviationmet/org/warnings": {
       "get": {
         "tags": [
@@ -100983,6 +101282,28 @@
               }
             ],
             "title": "Middle Name"
+          },
+          "date_of_birth": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Of Birth"
+          },
+          "kid_safe_defaults": {
+            "type": "boolean",
+            "title": "Kid Safe Defaults",
+            "default": true
+          },
+          "date_of_birth_ever_set": {
+            "type": "boolean",
+            "title": "Date Of Birth Ever Set",
+            "default": false
           }
         },
         "type": "object",
@@ -101055,6 +101376,19 @@
             ],
             "title": "Phone",
             "description": "With the country code, e.g. +1 473 440 1234. Stored as E.164."
+          },
+          "date_of_birth": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Of Birth",
+            "description": "Optional, never asked at sign-up. Once set it can only be moved later; an earlier date, or a re-add after removal, is refused (403). Null removes it and returns the account to the kid-safe defaults."
           }
         },
         "additionalProperties": false,
@@ -104925,6 +105259,24 @@
           "detail"
         ],
         "title": "AuthoringError"
+      },
+      "AviationAccess": {
+        "properties": {
+          "permission_keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Permission Keys",
+            "description": "Effective aviationmet.* keys."
+          }
+        },
+        "type": "object",
+        "required": [
+          "permission_keys"
+        ],
+        "title": "AviationAccess",
+        "description": "The ``aviationmet.*`` keys the caller holds in the organisation (sorted)."
       },
       "AviationDraftList": {
         "properties": {
@@ -120375,6 +120727,65 @@
           "consent"
         ],
         "title": "DataRequestCreate"
+      },
+      "DateOfBirthStaffSet": {
+        "properties": {
+          "date_of_birth": {
+            "type": "string",
+            "format": "date",
+            "title": "Date Of Birth"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date_of_birth",
+          "reason"
+        ],
+        "title": "DateOfBirthStaffSet",
+        "description": "Staff set a date on someone's behalf (earlier date or re-add)."
+      },
+      "DateOfBirthStaffView": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "date_of_birth": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Of Birth"
+          },
+          "kid_safe_defaults": {
+            "type": "boolean",
+            "title": "Kid Safe Defaults"
+          },
+          "date_of_birth_ever_set": {
+            "type": "boolean",
+            "title": "Date Of Birth Ever Set"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "date_of_birth",
+          "kid_safe_defaults",
+          "date_of_birth_ever_set"
+        ],
+        "title": "DateOfBirthStaffView"
       },
       "DeductionCategory": {
         "type": "string",
