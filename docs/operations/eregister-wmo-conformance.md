@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** GMS (operational content); maintained by Barrels Grenada  
-**Last updated:** 2026-10-25 (weather links, hour-to-hour warnings, METAR cross-check, 908 and 909 unconfirmed)
+**Last updated:** 2026-12-11
 
 What the eRegister (SYNOP workbook) and the aviation composer (METAR, SPECI,
 TAF) check against WMO-No. 306 (Manual on Codes, Vol. I.1 and I.2) and ICAO
@@ -266,13 +266,13 @@ QNH is still taken from the MSL pressure group (an approximation).
 
 ## QC accept step, `src/eregister/qc.py`
 
-Owner decision (Barrels foundations plan): a duty or senior forecaster accepts
-each observation. `POST /api/v1/eregister/observations/{id}/accept`, `/reject`
-and `/reopen`, permission `eregister.qc` (role `eregister-qc`). The observer
-who saved an observation can never accept it, superusers included; with no
-other QC holder the observation waits rather than being waved through. Reject
-and reopen need a reason; accept needs a workbook that validates; reopen is
-refused once the observation is queued for WIS2. Every decision is audited
+`POST /api/v1/eregister/observations/{id}/accept`, `/review`, `/reject` and
+`/reopen` follow the owner decisions of 23 Oct 2026 (above): the observer who keyed a
+SYNOP may accept it alone, and any register staff member (`eregister.observe`,
+`eregister.qc` or `eregister.send`) may too. An earlier plan that required a second
+forecaster and barred the observer was replaced by that decision. Review is optional
+and never holds a report back. Reject and reopen need a reason; accept needs a
+workbook that validates; reject and reopen are refused once the observation is queued or sent to WIS2. Every decision is audited
 (`eregister_observation`). WIS2 publication always requires `accepted`; email
 requires it too by default (`EREGISTER_SEND_REQUIRE_ACCEPTED` defaults to true;
 set it to false to email validated, unaccepted observations for internal use,
