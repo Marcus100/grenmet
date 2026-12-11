@@ -14,7 +14,27 @@ const PUBLIC_PATHS = [
   "/api/health",
   "/auth/start",
   "/auth/callback",
+  // Browsers post CSP violation reports here without a session (#3462).
+  "/csp-report",
 ];
+
+/**
+ * Route handlers that set their own caching or redirect: the proxy keeps out
+ * of their Cache-Control. The `/auth/` and `/api/` routes and the report
+ * intake are listed explicitly, never guessed from the path shape.
+ */
+const HANDLER_PATHS: ReadonlySet<string> = new Set([
+  "/csp-report",
+  "/api/health",
+]);
+const HANDLER_PREFIXES = ["/auth/", "/api/"] as const;
+
+function isHandlerPath(pathname: string): boolean {
+  return (
+    HANDLER_PATHS.has(pathname) ||
+    HANDLER_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+  );
+}
 
 function isPublicPath(pathname: string): boolean {
   // The home page explains the service to visitors who have not signed in.
@@ -54,7 +74,8 @@ export function proxy(request: NextRequest) {
     for (const { key, value } of csp) {
       response.headers.set(key, value);
     }
-    if (csp.length > 0) {
+    // Route handlers keep the Cache-Control they set (see isHandlerPath).
+    if (csp.length > 0 && !isHandlerPath(request.nextUrl.pathname)) {
       // Stop Cloudflare's HTML rewrites, whose scripts carry no nonce.
       response.headers.set(
         "Cache-Control",

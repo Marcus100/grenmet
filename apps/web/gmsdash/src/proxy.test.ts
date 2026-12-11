@@ -171,6 +171,20 @@ describe("proxy content security policy (nonce, Report-Only)", () => {
     expect(scriptNonceFromHeaders(scripts)).toBe(nonce);
   });
 
+  it("lets browsers post reports to /csp-report without a session, not redirected", () => {
+    const response = call("/csp-report", undefined, true);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+  });
+
+  it("keeps the Cache-Control that route handlers set", () => {
+    for (const path of ["/csp-report", "/api/health", "/auth/start"]) {
+      const response = call(path, undefined, true);
+      expect(response.headers.get("cache-control"), path).toBeNull();
+      expect(response.headers.get(POLICY_HEADER), path).toContain("'nonce-");
+    }
+  });
+
   it("sends no policy outside production", () => {
     expect(call("/", SESSION).headers.get(POLICY_HEADER)).toBeNull();
   });
