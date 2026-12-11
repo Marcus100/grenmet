@@ -34,8 +34,9 @@ jobs:
 
   risk:
     name: Apply risk tier
-    # Title and body edits do not change the files; a base change does.
-    if: github.event.action != 'edited' || github.event.changes.base
+    # Runs on every event, title and body edits included: a skipped run on
+    # the same head would otherwise be the newest "Apply risk tier" result and
+    # could shadow a failed one (#3449 review). The tier is cheap to redo.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     concurrency:
