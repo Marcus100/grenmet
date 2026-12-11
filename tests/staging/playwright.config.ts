@@ -71,13 +71,18 @@ if (!isStagingDomain(stagingDomain)) {
   );
 }
 
-/** Signed-in specs, decided by their own source (journey-policy.ts). */
+/**
+ * Signed-in specs, decided by their own source (journey-policy.ts). The
+ * scripts run from the repository root, so the spec folder is taken from there
+ * (the config loads as CommonJS, where import.meta is not available).
+ */
+const SPEC_DIR = join(process.cwd(), "tests/staging");
 const signedInSpecs = signedInSpecMatchers(
-  readdirSync(import.meta.dirname)
+  readdirSync(SPEC_DIR)
     .filter((name) => name.endsWith(".spec.ts"))
     .map((name) => ({
       name,
-      source: readFileSync(join(import.meta.dirname, name), "utf8"),
+      source: readFileSync(join(SPEC_DIR, name), "utf8"),
     }))
 );
 
