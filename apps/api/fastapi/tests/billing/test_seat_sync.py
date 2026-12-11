@@ -570,6 +570,9 @@ async def test_no_organisation_tag_is_left_on_the_sentry_scope(
     gateway.fail_next = 1
 
     with sentry_sdk.isolation_scope() as outer:
+        # The fork inherits tags left by earlier tests in this worker; start clean
+        # so only what the sync itself leaves behind is asserted.
+        outer.clear()
         result = await seat_sync.reconcile_bookings_seats(db_async, gateway)
         assert (result.changed, result.failed) == (1, 1)
         assert "org_id" not in outer._tags
