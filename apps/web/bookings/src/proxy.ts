@@ -1,3 +1,8 @@
+import {
+  contentSecurityPolicyNonceHeaders,
+  generateNonce,
+  noTransformCacheControl,
+} from "@barrelsgd/ui/lib/content-security-policy";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { env } from "@/env";
@@ -83,11 +88,39 @@ async function missingAddress(
  * Who may see which organisation's data is decided by FastAPI on every call.
  */
 export async function proxy(request: NextRequest) {
-  const response = await route(request);
+  const csp = contentSecurityPolicyNonceHeaders({
+    app: "bookings",
+    dsn: env.NEXT_PUBLIC_SENTRY_DSN,
+    environment: env.NEXT_PUBLIC_SENTRY_ENVIRONMENT,
+    isProduction: env.NODE_ENV === "production",
+    nonce: generateNonce(),
+  });
+  const requestHeaders = new Headers(request.headers);
+  // A client-sent CSP request header must never reach Next or pick the nonce.
+  requestHeaders.delete("content-security-policy");
+  requestHeaders.delete("content-security-policy-report-only");
+  // Next reads the nonce from the request's CSP header (enforcing, or
+  // Report-Only while the app is not enforced) and puts it on its own
+  // scripts; the studio layout reads it for the theme boot script.
+  const forwarded = csp[0];
+  if (forwarded) {
+    requestHeaders.set(forwarded.key, forwarded.value);
+  }
+  const response = await route(request, requestHeaders);
+  for (const { key, value } of csp) {
+    response.headers.set(key, value);
+  }
   // A signed-in person's page holds their name, email and phone: no shared
   // cache or back-forward cache may keep it for someone else.
   if (request.cookies.get(env.BOOKINGS_SESSION_COOKIE_NAME)?.value) {
     response.headers.set("Cache-Control", PRIVATE_NO_STORE);
+  }
+  if (csp.length > 0 && !response.headers.has("location")) {
+    // Stop Cloudflare's HTML rewrites, whose scripts carry no nonce.
+    response.headers.set(
+      "Cache-Control",
+      noTransformCacheControl(response.headers.get("Cache-Control"))
+    );
   }
   return response;
 }
@@ -128,7 +161,11 @@ function fullPageOnly(request: NextRequest): NextResponse | null {
   });
 }
 
-async function route(request: NextRequest): Promise<NextResponse> {
+async function route(
+  request: NextRequest,
+  requestHeaders: Headers
+): Promise<NextResponse> {
+  const forward = { request: { headers: requestHeaders } };
   const fullPage = fullPageOnly(request);
   if (fullPage) {
     return fullPage;
@@ -138,22 +175,23 @@ async function route(request: NextRequest): Promise<NextResponse> {
     const missing = await missingAddress(request);
     if (missing === "not-a-page") {
       return NextResponse.rewrite(new URL(NOT_FOUND_PATH, request.url), {
+        ...forward,
         status: 404,
       });
     }
     if (missing === "booking-link") {
       // The manage page words a dead link itself, because it can name the
       // business; only the status is set here.
-      return NextResponse.rewrite(request.nextUrl, { status: 404 });
+      return NextResponse.rewrite(request.nextUrl, { ...forward, status: 404 });
     }
-    return NextResponse.next();
+    return NextResponse.next(forward);
   }
   if (!request.cookies.get(env.BOOKINGS_SESSION_COOKIE_NAME)?.value) {
     const signInUrl = new URL("/signin", request.url);
     signInUrl.searchParams.set("returnTo", `${pathname}${search}`);
     return NextResponse.redirect(signInUrl);
   }
-  return NextResponse.next();
+  return NextResponse.next(forward);
 }
 
 /** Skip static assets so JS/CSS chunks are not redirected to /signin. */

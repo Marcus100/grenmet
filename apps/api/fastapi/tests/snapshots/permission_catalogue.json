@@ -144,6 +144,14 @@
       "audit_reads": false,
       "description": "Give organisation members aviation met roles you hold yourself"
     },
+    "aviationmet.warnings.cancel": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: cancel issued warnings"
+    },
     "aviationmet.warnings.check": {
       "binding": "organisation",
       "entitlement": "aviationmet",
@@ -158,7 +166,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Aviation met: issue checked warnings and cancel issued ones"
+      "description": "Aviation met: issue checked warnings"
     },
     "aviationmet.warnings.read": {
       "binding": "organisation",
@@ -592,6 +600,14 @@
       "audit_reads": false,
       "description": "API key: change Barrels Contacts data"
     },
+    "eregister.observations.export": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Download register observations as CSV or JSON for a date range (no observer initials)"
+    },
     "eregister.observe": {
       "binding": "global",
       "entitlement": "eregister",
@@ -974,7 +990,7 @@
       "risk": "elevated",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Grant buildings to supervisors; act on every building"
+      "description": "Grant buildings to supervisors; act on every building; link contractors to organisations and set a site's client organisation and contractor links"
     },
     "janitorial.shifts.manage": {
       "binding": "global",
@@ -1576,6 +1592,22 @@
       "audit_reads": false,
       "description": "View the bus admin portal"
     },
+    "user.date_of_birth.override": {
+      "binding": "global",
+      "entitlement": "user",
+      "risk": "privileged",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Set an earlier date of birth, or add one again after removal, for a person (audited, without the date)"
+    },
+    "user.date_of_birth.read": {
+      "binding": "global",
+      "entitlement": "user",
+      "risk": "privileged",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "View a person's date of birth (each view is audited, without the date; needs a fresh step-up sign-in)"
+    },
     "user.manage": {
       "binding": "global",
       "entitlement": "user",
@@ -1655,6 +1687,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "View workflow templates"
+    },
+    "wxproducts.products.export": {
+      "binding": "global",
+      "entitlement": "wxproducts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Download published weather products as CSV or JSON for a date range (names the forecasters)"
     },
     "wxproducts.systems.manage": {
       "binding": "global",
@@ -1922,6 +1962,8 @@
         "cap.alert.approve",
         "cap.alert.read",
         "cap.library.manage",
+        "eregister.observations.export",
+        "wxproducts.products.export",
         "wxproducts.systems.manage"
       ]
     },
@@ -2212,6 +2254,14 @@
     [
       "gms-lead",
       "wxproducts.systems.manage"
+    ],
+    [
+      "gms-lead",
+      "wxproducts.products.export"
+    ],
+    [
+      "gms-lead",
+      "eregister.observations.export"
     ]
   ],
   "events_ops_keys": [

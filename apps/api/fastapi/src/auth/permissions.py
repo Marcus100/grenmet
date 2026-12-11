@@ -488,6 +488,9 @@ LATE_BUNDLE_KEYS: tuple[tuple[str, str], ...] = (
     ("hr-admin", "hr.setup.manage"),
     # Tropical system edits: GMS leads hold it; everyone else needs a grant.
     ("gms-lead", "wxproducts.systems.manage"),
+    # Data exports (#2906): GMS leads only; everyone else needs a grant.
+    ("gms-lead", "wxproducts.products.export"),
+    ("gms-lead", "eregister.observations.export"),
 )
 
 

@@ -642,11 +642,11 @@ def test_the_migration_downgrades_by_dropping_only_the_index(
     )
     with fresh_weather_engine.begin() as connection:
         config.attributes["connection"] = connection
-        command.upgrade(config, "head")
+        command.upgrade(config, "janitorial_0005")
         assert connection.scalar(probe) == 1
         command.downgrade(config, "janitorial_0004")
         assert connection.scalar(probe) == 0
-        command.upgrade(config, "head")
+        command.upgrade(config, "janitorial_0005")
         assert connection.scalar(probe) == 1
 
 

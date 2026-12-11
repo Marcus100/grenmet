@@ -88,13 +88,15 @@ The mirror must hold an image before anything builds from it. Merge in this orde
 
 Rollback at any step: revert the pull request. Docker Hub references still work.
 
+**Residual risk.** A workflow dispatched from an old ref runs that ref's copy, which may still hold the earlier unchecked `extra_ref`; the owner's fix is to move repository secrets into branch-locked environments, tracked in #3436.
+
 ## Adding or changing an image
 
 1. Write the reference as `ghcr.io/barrels-grenada/base/<name>:<tag>@sha256:<digest>` (the
    digest is the one Docker Hub serves for `<tag>`: `docker buildx imagetools inspect
    <name>:<tag> --format '{{.Manifest.Digest}}'`).
 2. Get it into the mirror **before** the pull request builds: run **Mirror base images**
-   with the `extra_ref` input set to your branch name (dispatch works once the workflow
+   with the `extra_ref` input set to your branch name (a plain branch on this repository; it may add tags and digests of repositories `main`, `staging` or `dev` already mirror, not a new source repository; dispatch works once the workflow
    is on `main`). A push to `dev`, `staging` or `main` that touches a Dockerfile, compose
    file or workflow runs it automatically, which covers merged changes but not a pull
    request that is still open. A new image name is a new package: make it public

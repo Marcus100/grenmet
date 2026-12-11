@@ -221,7 +221,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `NEXT_PUBLIC_SITE_URL` | web: bookings, cap, docs, elections, events, gms, mbia, signal | no | no | web bookings: unset; web cap: `"http://localhost:3010"`; web docs: `"http://localhost:3002"`; web elections: `"http://localhost:3007"`; web events: `"http://localhost:3009"`; web gms: `"http://localhost:3003"`; web mbia: `"http://localhost:3005"`; web signal: `"http://localhost:3004"` |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | web: bookings, docs, events, gms, mbia, signal | no | no | `""` |
 | `NEXT_PUBLIC_WXWATCH_OBJECT_STORAGE` | web: gaa-admin | no | no | `"false"` |
-| `NODE_ENV` | web: account, admin, auth | no | no | `"development"` |
+| `NODE_ENV` | web: account, admin, auth, bookings | no | no | `"development"` |
 | `NOTIFICATIONS_BATCH_SIZE` | api: notifications | no | no | `50` |
 | `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` | api: notifications | no | no | `""` |
 | `NOTIFICATIONS_GMS_ORGANISATION_ID` | api: notifications | no | no | `"gaa"` |
@@ -326,11 +326,11 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `TICKETING_APP_URL` | api: auth | no | no | `""` |
 | `TRANSPORT_DATABASE_URL` | api: transport | yes | no | hidden (secret) |
 | `TRANSPORT_DB_NAME` | api: transport/migrations/env | no | no | computed |
-| `TRUSTED_WEB_SECRET` | api: settings; web: account, auth, bookings, events, gms, gmsdash | yes | deploy (render-env.py) | hidden (secret) |
+| `TRUSTED_WEB_SECRET` | api: settings; web: account, auth, bookings, events, gaa-admin, gms, gmsdash | yes | deploy (render-env.py) | hidden (secret) |
 | `TURNSTILE_EMERGENCY_OFF` | api: turnstile | no | no | `false` |
 | `TURNSTILE_ENABLED` | api: turnstile | no | no | `false` |
 | `TURNSTILE_SECRET_KEY` | api: turnstile | yes | no | hidden (secret) |
-| `VISITOR_IP_PROXY_HOPS` | api: settings; web: account, bookings, events, gms, gmsdash | no | no | `1` |
+| `VISITOR_IP_PROXY_HOPS` | api: settings; web: account, bookings, events, gaa-admin, gms, gmsdash | no | no | `1` |
 | `VITE_API_URL` | pwa: printix | no | no | see `apps/pwa/printix/src/env.ts` |
 | `WEATHER_APP_URL` | api: auth | no | no | `"http://localhost:3003"` |
 | `WEATHER_SSO_CLIENT_SECRET` | api: auth | yes | no | hidden (secret) |

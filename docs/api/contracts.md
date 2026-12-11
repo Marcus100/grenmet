@@ -1660,9 +1660,20 @@ Reminder emails (7 days before due, on the due date, 7 days overdue) are sent by
 the worker once per invoice and stage. The legal entity name, VAT rate and number
 format are provisional settings (`docs/env.md`).
 
+### Bookings price list (#2898)
+
+`GET /api/v1/billing/public/plans/bookings` (`billingGetBookingsPricing`, public, 60 a
+minute per address) is the one source of the Bookings price, in XCD minor units:
+`base_monthly_minor` (2000), `extra_login_monthly_minor` (1000, for every staff login
+beyond the first, front-desk logins included), `premium_monthly_minor` (3000, flat),
+`premium_messages_included` (200 a month) and `premium_features` (new features only: `text_whatsapp_reminders`, `full_branding`, `locations`, `marketing`). Cacheable (`Cache-Control` public, 5 minutes in the browser, an hour at the edge). With
+`staff_logins` (1 to 100, else 422) and optionally `premium` (422 without `staff_logins`), `quote` holds the worked
+monthly total; otherwise it is null. Clients render these values and never hard-code a
+price. Premium features and keys may be added (additive).
+
 ### Barrels app subscriptions (ADR-0065)
 
-Barrels sells its own app plans (first plan: `bookings-monthly`, XCD 30.00 a month)
+Barrels sells its own app plans (first plan: `bookings-monthly`, flat XCD 30.00 a month until the new price list is wired to Stripe, #2898)
 through Stripe Billing. Test mode only: a live Stripe key is refused with 503
 before any request is sent. Access is gated by the organisation role alone: an
 organisation admin or owner passes whether or not they are a superuser, and no
@@ -1680,7 +1691,7 @@ days), once per organisation and plan.
 | Endpoint | Operation id | Contract |
 | --- | --- | --- |
 | `GET /api/v1/billing/org/subscriptions` | `billingListAppSubscriptions` | `{"data": [...]}`, newest first. Each item: `id`, `app_key`, `plan_key`, `channel` (`stripe`), `status` (`incomplete`, `active`, `past_due`, `canceled`, `unpaid`), `currency`, `amount_minor`, `current_period_end`, `cancel_at_period_end`, `trial_end`, `created_at`. Also `purchasable`: the `plan_key:currency` keys a checkout can start for now (Stripe key and price configured); empty while billing is not set up |
-| `POST /api/v1/billing/org/subscriptions/checkout` | `billingCreateAppSubscriptionCheckout` | Body `{"plan_key": "bookings-monthly", "currency": "XCD"}`. 201 with `{"id": "<subscription id>", "url": "https://checkout.stripe.com/..."}`. A repeat call while the pending Checkout is still open returns the same `id` and `url` (201, no second Stripe session). Once that Checkout has expired, the pending row is canceled and a new one is created (new `id`). 404 unknown plan, 409 the app already has a live subscription, or the first Checkout is paid and Stripe has not reported it yet, 422 no price in that currency, 503 no Stripe price configured, or a Stripe key that does not match `BILLING_STRIPE_LIVE_ENABLED` |
+| `POST /api/v1/billing/org/subscriptions/checkout` | `billingCreateAppSubscriptionCheckout` | Body `{"plan_key": "bookings-monthly", "currency": "XCD", "staff_logins": 1, "premium": false}` (`staff_logins` 1 to 100 and `premium` are Bookings only, #2898: Stripe is sent the base price at quantity 1, the per-login price at quantity `staff_logins - 1` (left out at 0) and the Premium price at quantity 1; another plan with anything but the defaults is 422; a requested item whose Stripe price id is not configured is 503 before Stripe is called; a repeat call whose options differ from the open session's expires that session and returns a new `id` and `url`). 201 with `{"id": "<subscription id>", "url": "https://checkout.stripe.com/..."}`. A repeat call while the pending Checkout is still open returns the same `id` and `url` (201, no second Stripe session). Once that Checkout has expired, the pending row is canceled and a new one is created (new `id`). 404 unknown plan, 409 the app already has a live subscription, or the first Checkout is paid and Stripe has not reported it yet, 422 no price in that currency, 503 no Stripe price configured, or a Stripe key that does not match `BILLING_STRIPE_LIVE_ENABLED` |
 
 The Checkout Session carries `client_reference_id` and metadata
 (`organisation_id`, `app_subscription_id`, `plan_key`, `app_key`) on the Session and
@@ -2332,7 +2343,7 @@ department; transfers and supervisors across organisations are rejected.
 
 `approval_authority` (the `can_approve_*` flags) on `UserProfilePublic` and on the body of `PATCH /api/v1/hr/employment/{user_id}` is **deprecated** (#3244): no approval reads it, permission keys and named approvers decide. Responses still carry the stored values; the PATCH accepts the field and ignores it. It is removed, with its column, one release later.
 
-`PATCH /api/v1/hr/employment/{user_id}` (a department transfer, any status change, or setting an end date on any day; clearing one is not checked; a status change checks organisation-wide roles too) and `POST /api/v1/hr/setup/staff/{user_id}/offboard` end the person's roles; when an ended role is a console role they answer 403 unless the session passed console step-up (no GMS portal exception), checked before any write (#3344). The same holds for `POST /api/v1/hr/org/staff` and `PUT /api/v1/hr/setup/staff/{user_id}` on a department transfer (#3307).
+`PATCH /api/v1/hr/employment/{user_id}` (a department transfer, any status change, or setting an end date on any day; a change that makes the record live again, by clearing or moving a past end date forward or setting status back to ACTIVE, is checked too when a console role would come back into effect (#3347); a status change checks organisation-wide roles too) and `POST /api/v1/hr/setup/staff/{user_id}/offboard` end the person's roles; when an ended role is a console role they answer 403 unless the session passed console step-up (no GMS portal exception), checked before any write (#3344). The same holds for `POST /api/v1/hr/org/staff` and `PUT /api/v1/hr/setup/staff/{user_id}` on a department transfer (#3307).
 
 ### CAP hazard profiles
 
@@ -3186,6 +3197,9 @@ anyone else only on granted buildings (none by default).
 | --- | --- | --- |
 | `GET /janitorial/access` | signed in | Portal flags plus `buildingIds` (null = every building); UI hint only |
 | `GET /janitorial/catalogue?site=` | `janitorial.view` | Sites, then buildings in scope with sections, areas (`code`, `spaceType`, `cleanlinessLevel`, `quantity`), tasks and bundles; inactive rows included |
+| `GET /janitorial/sites/{id}/links` | superuser or `janitorial.scope.manage` | A site's client organisation and serving contractors with dates (#2926) |
+| `PUT /janitorial/sites/{id}/client` | superuser or `janitorial.scope.manage` | Sets or clears the site's client organisation (`organisationSlug`, `expectedRevision`); unknown or inactive slug 422, history row written |
+| `PUT /janitorial/sites/{id}/contractors/{contractorId}` | superuser or `janitorial.scope.manage` | Links a contractor to a site from `startsOn` to `endsOn`; repeat to change dates (one row per pair) |
 | `POST /janitorial/buildings` | `janitorial.catalogue.manage` + all-building scope | New building at a site |
 | `PATCH /janitorial/buildings/{id}`, `POST/PATCH /janitorial/sections[/{id}]` | `janitorial.catalogue.manage` + building in scope | |
 | `POST/PATCH /janitorial/areas[/{id}]` | `janitorial.catalogue.manage` + building in scope | Code assigned on create (`GND-A0010`); omitted space type and level inferred from the name |
@@ -3201,6 +3215,7 @@ anyone else only on granted buildings (none by default).
 | `GET /janitorial/me/shift-assignments?from&to` | `janitorial.work` + own active staff record | The caller's own scheduled shifts with zone and areas (default today + 6 days, range ≤ 31); identity comes from the session only |
 | `POST /janitorial/me/visits` | `janitorial.work` + own active staff record | Body `qrToken` only; server time is the record. 422 for an unsigned or altered code, 403 when the area is not in a zone on a shift that is on now (15 min before start to 30 min after end, Grenada time), 409 for a second open visit at the area |
 | `GET /janitorial/me/visits`, `POST /janitorial/me/visits/{id}/complete` | `janitorial.work` + own active staff record | Own visits since local midnight; completing is idempotent; another cleaner's visit is 404 |
+| `POST /janitorial/me/shift-assignments/{id}/clock-in` | `janitorial.work` + own active staff record | Clock in on the caller's own scheduled shift (contractor cleaners have no HR employment). Optional `idempotencyKey` and `deviceTime` (evidence only, within a day of server time, else 422). Server time is the record; allowed 15 min before start to 30 after end (Grenada time, else 403). 201 first call, 200 with `duplicate=true` on a repeat; another cleaner's or unknown shift 404; a key reused for another shift 409. No presence proof. |
 | `GET /janitorial/areas/{id}/qr` | `janitorial.shifts.manage` + area's building in scope | Signed label value (`v1.<code>.<signature>`) and `/a/<token>` path; the printed area code alone is never accepted |
 | `POST /janitorial/me/problems`, `GET /janitorial/me/problems` | `janitorial.work` + own active staff record | Report a problem (area, fixed `category`, text up to 1000); the area must be on the caller's current shift window as for a visit (403), an unknown area is also a 403. The list is the caller's own latest 50 |
 | `POST /janitorial/public/problems` | public | Report through an area's QR label: body `qrToken`, `category`, `description`, `turnstileToken`; no personal data, no reporter stored. Turnstile, 5/minute and 30/hour per address, 10 public reports per area per hour (429); any unusable label is the same 422 (no area enumeration). Answers 202 `{received}` |
@@ -3563,8 +3578,8 @@ Public links (#1623): `PATCH /events/manage/organiser` also takes `website_url` 
 
 | Call | Behaviour |
 | --- | --- |
-| `GET /auth/users/me/profile` | `{email, first_name, last_name, name_is_placeholder, phone, title, middle_name}`. `name_is_placeholder` is true while the first name is blank, or is the stand-in a nameless sign-up stores (the part of the email before the @, compared without case) with no last name; any other first name counts as a name, with or without a last name. `phone` is the contact number in E.164, or null |
-| `PATCH /auth/users/me/profile` | Any of `first_name` (1 to 100 characters after trimming; 422 when empty or null), `last_name` (up to 100; blank or null stores an empty last name, so a one-word name is allowed), `title` (`MR`, `MRS`, `MS`, `MISS` or `DR`, the HR profile's enum; other values 422; null clears it) and `middle_name` (up to 100 characters; blank or null clears it, #2732) and `phone`; control and invisible characters are removed from names. A field left out is not changed; any other field is refused (422, `additionalProperties: false`). A value that is not text is a 422. `phone` is normalised to E.164 (spaces, dots, dashes and brackets removed, `00` read as `+`; 422 with a sentence for the person otherwise) and a blank or null value removes it. At most 10 a minute per account (429) |
+| `GET /auth/users/me/profile` | `{email, first_name, last_name, name_is_placeholder, phone, title, middle_name}`. `name_is_placeholder` is true while the first name is blank, or is the stand-in a nameless sign-up stores (the part of the email before the @, compared without case) with no last name; any other first name counts as a name, with or without a last name. `phone` is the contact number in E.164, or null. `date_of_birth` is the person's own date or null, `kid_safe_defaults` is true with no date or under 13 in Grenada time (apps read it, never the date), and `date_of_birth_ever_set` is the marker that a date was once set (#3425) |
+| `PATCH /auth/users/me/profile` | Any of `first_name` (1 to 100 characters after trimming; 422 when empty or null), `last_name` (up to 100; blank or null stores an empty last name, so a one-word name is allowed), `title` (`MR`, `MRS`, `MS`, `MISS` or `DR`, the HR profile's enum; other values 422; null clears it) and `middle_name` (up to 100 characters; blank or null clears it, #2732) and `phone`; control and invisible characters are removed from names. A field left out is not changed; any other field is refused (422, `additionalProperties: false`). A value that is not text is a 422. `phone` is normalised to E.164 (spaces, dots, dashes and brackets removed, `00` read as `+`; 422 with a sentence for the person otherwise) and a blank or null value removes it. `date_of_birth` (a real date, not future, 1900 or later; null removes it): once set it can only move later, and an earlier date or a re-add after removal is 403 (#3425). At most 10 a minute per account (429) |
 
 `phone` is `user.contact_phone`, the one phone number of the person (#2732): `GET` and `PATCH /hr/profile/me` read and write the same value (`identity.phone`, and `profile.phone` on the PATCH, which the GMS portal keeps sending; a Grenadian local form such as `440 1234` or `473 440 1234`, or a valid E.164 number, is saved as E.164 to the account number; any other text is accepted and kept as typed in the legacy `user_profile.phone` (no new refusal; the 30-character limit is unchanged) and `identity.phone` shows it in place of the account number). `title` and `middle_name` are the user's own name fields, the same ones the HR profile reads. A contact detail the person typed. It is not unique (two accounts may hold the same number, so there is no conflict answer), never verified, and nothing is sent. It is separate from the sign-in number (`phone_e164`, `phone_verified_at`), which these routes never read or write. Account deletion clears it.
 
@@ -3912,3 +3927,5 @@ Code: `apps/api/fastapi/src/auth/passkeys/` (model, service, router; library `we
 ## Aviation met warnings (`/aviationmet/org/warnings`, ADR-0079, #2884)
 
 New in this branch, not yet on dev, so no client depends on it. The cancel route's body is a named `WarningCancel` object with an optional `reason` (an empty object cancels with no reason); it was briefly typed as nullable while the first slice was in review. A check posts `{"revision": n}` (the revision it read); an edit since answers 409. Free text (`remarks`, `runway`) is limited to the AFTN character set and answers 422 otherwise.
+
+`GET`/`PUT /api/v1/auth/admin/people/{user_id}/date-of-birth` (#3425): staff view (`user.date_of_birth.read`, privileged: step-up, audited, no date in the audit row) and staff set of an earlier date or re-add (`user.date_of_birth.override`, privileged: step-up, reason 3 to 500 characters; a first add audits as `staff_added`). Both are limited to 20 a minute (429) and refuse the caller's own account, an erased account (404) and a superuser unless the caller is one (403).

@@ -58,7 +58,13 @@ DOMAIN = Domain(
         ),
         PermissionDef(
             "aviationmet.warnings.issue",
-            "Aviation met: issue checked warnings and cancel issued ones",
+            "Aviation met: issue checked warnings",
+            binding="organisation",
+            entitlement=_ENTITLEMENT,
+        ),
+        PermissionDef(
+            "aviationmet.warnings.cancel",
+            "Aviation met: cancel issued warnings",
             binding="organisation",
             entitlement=_ENTITLEMENT,
         ),

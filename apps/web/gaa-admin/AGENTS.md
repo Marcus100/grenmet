@@ -84,6 +84,7 @@ path-prefixed, auth-gated routes under `(admin)/`. All are gated by
 - **NHC and Alerts:** `/wxproducts/nhc` is for NHC product collection and viewing only; keep authoring links/actions out of it. `/wxproducts/alerts` hosts outlook and existing hazard bulletin editors, including reviewed source selection. Old Bulletin/editor routes redirect there.
 - **Document desk (shared):** weather products and every HR form (leave, absentee, shift exchange, parking, daily status, timesheet) use `components/document/desk-layout.tsx` (editor | preview | archive) and `components/document/document-preview.tsx` (`DocumentPreview`: explicit Preview button, "Preview out of date" after edits, Expand, Download; no render while typing). HR wires it through `hr/hr-pdf-preview.tsx` (`HrPdfPreview`, `downloadHrPdf`) and `hr/hr-form-desk.tsx` (`HrFormDesk`, whose archive lists the user's signed copies with Expand/Download). In tests, never rely on an implicit preview request; click Preview and register a `preview-pdf` handler. `ProductPdfPreview`/`ForecastPdfFrame` keep their own server-action pipeline.
 - **Prefill:** HR forms seed fields from existing endpoints only (`hr/use-editor-prefill.ts`, `hr/prefill-field.tsx`): fixed reference data (name, department) is read-only with a "From your staff profile" hint; user-owned fields stay editable. Values from provisional policy (holidays, carry-over) must say so in the UI. Suggestions from endpoints (`GET /hr/leave/working-days`, `GET /hr/timesheets/prefill`) only fill empty or previously suggested fields and stay editable. The CAP composer seeds sender name, contact and web from CAP settings, never hazard content; forecasts (not bulletins or outlooks) can start from the last published product, and the review step still gates publishing.
+- **Data export (#2906):** `components/wxproducts/data-export.tsx` (`DataExport`, on `/wxproducts` and `/wxproducts/hourly`) downloads CSV/JSON from `/api/v1/wxproducts/export` and `/api/v1/eregister/export` through the same-origin proxy; hidden without `wxproducts.products.export` / `eregister.observations.export` (the API still enforces); helpers in `lib/wxproducts/data-export.ts`.
 - **Product parity:** a wxproducts improvement to forecasts also applies to bulletins (and the outlook) unless the user excludes them; they share `ProductDesk`.
 
 ## Testing
@@ -119,6 +120,10 @@ Two Vitest projects: `node` runs `.test.ts`, `dom` runs `.test.tsx` (jsdom). A D
   (CI does not `next build` first). Ambient decls tsc needs must be **committed**
   (e.g. `src/types/next-image.d.ts` for `*.png`), never relied on from `next-env.d.ts`.
   `next dev`/`next build` regenerates `next-env.d.ts` afterward.
+
+## Cloudflare Workers (ADR-0073, #2653)
+
+Additive and off: `wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build a Worker (`pnpm run build:cf`, `preview:cf`); the deploy workflow is not added yet and Docker stays the live service. Runbook: `docs/operations/gaa-admin-on-workers.md`. Detect Workers with `isCloudflareWorker()` (`src/lib/runtime.ts`); server code must not use Node APIs workerd lacks. Baseline security headers come from `next.config.ts` and `public/_headers` (a test keeps them equal).
 
 <!-- BEGIN:nextjs-agent-rules -->
 

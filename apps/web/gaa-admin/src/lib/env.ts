@@ -28,6 +28,16 @@ export const env = createEnv({
     // Janitor PWA origin; area QR labels link to `${JANITOR_APP_URL}/a/<code>`.
     // When unset, labels encode the bare area code.
     JANITOR_APP_URL: z.string().url().optional(),
+    // Shared with the API's TRUSTED_WEB_SECRET. Set only on the Cloudflare
+    // Worker (it reaches the API from shared Cloudflare addresses, so the API
+    // needs the visitor's address to rate-limit the sign-in hand-off per
+    // visitor). Unset: no visitor address is forwarded, as on Docker.
+    TRUSTED_WEB_SECRET: z.preprocess(
+      (value) => value || undefined,
+      z.string().min(32).optional()
+    ),
+    // Trusted proxies in front of this server that append to x-forwarded-for.
+    VISITOR_IP_PROXY_HOPS: z.coerce.number().int().min(1).max(5).default(1),
   },
   client: {
     NEXT_PUBLIC_WXWATCH_OBJECT_STORAGE: z
@@ -57,6 +67,8 @@ export const env = createEnv({
     CAP_DESK_CUTOVER: process.env.CAP_DESK_CUTOVER,
     HR_APP_URL: process.env.HR_APP_URL,
     JANITOR_APP_URL: process.env.JANITOR_APP_URL,
+    TRUSTED_WEB_SECRET: process.env.TRUSTED_WEB_SECRET,
+    VISITOR_IP_PROXY_HOPS: process.env.VISITOR_IP_PROXY_HOPS,
     NEXT_PUBLIC_WXWATCH_OBJECT_STORAGE:
       process.env.NEXT_PUBLIC_WXWATCH_OBJECT_STORAGE,
     NEXT_PUBLIC_API_URL: readPublicEnv("NEXT_PUBLIC_API_URL") ?? "",
