@@ -16,6 +16,10 @@ Host wiring mirrors `apps/web/babydoll`: `src/lib/booking-api.ts` (server-only, 
 
 Storefront extras (public pages only): `accepting_bookings: false` renders `PausedNotice` (calm message plus the contact links) in place of the header text, contact strip, providers and flow; a `BUSINESS_PAUSED` 409 inside the flow does the same. `src/lib/booking-errors.ts` passes the API's `code` to `classifyFailure`. Business-collected deposits, the late fee and new-clients-only services are described in `packages/bookings-web/AGENTS.md`; host CSS for them is `.service-badge`, `.deposit-business`, `.deposit-instructions` and `.paused-notice` in `booking.css` (existing tokens only).
 
+## Content Security Policy (#2348)
+
+Bookings is a `NONCE_APPS` app: `src/proxy.ts` sets a per-request nonce policy (Report-Only until `bookings` joins `ENFORCED_APPS` after a clean 7-day Sentry window) and `no-transform` on `Cache-Control`; `next.config.ts` sends only `Reporting-Endpoints`. The root layout reads `headers()` so every page renders per request (a build-time page has no nonce). An inline `<script>` must take the nonce (`scriptNonceFromHeaders`), as the studio layout does for `ThemeBootScript`.
+
 ## Boundary
 
 - `/` is public: businesses that opted in.
