@@ -59,7 +59,7 @@ export function janitorialSetSiteContractorMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Records that the contractor serves the site from startsOn until endsOn (open-ended when null). Repeating the call changes the dates. Superusers and janitorial.scope.manage holders only (403); an unknown site or inactive contractor is 404.
+ * @description Records that the contractor serves the site from startsOn until endsOn (open-ended when null). Repeating the call changes the dates and needs expectedRevision (the link's revision as last read; stale or missing is 409). Superusers and janitorial.scope.manage holders only (403); an unknown site or inactive contractor is 404.
  * @summary Link a contractor to a site it serves
  * {@link /api/v1/janitorial/sites/:site_id/contractors/:contractor_id}
  */

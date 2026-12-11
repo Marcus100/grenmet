@@ -8,4 +8,7 @@ import * as z from "zod";
 export const siteContractorSetSchema = z.object({
   startsOn: z.iso.date(),
   endsOn: z.union([z.iso.date(), z.null()]).optional(),
+  expectedRevision: z
+    .union([z.int().min(1).max(2147483647), z.null()])
+    .optional(),
 });

@@ -129,7 +129,23 @@ async def test_a_contractor_serves_sites_of_two_clients(
         )
         changed = await client.put(
             f"{BASE}/sites/{gnd['siteId']}/contractors/{contractor}",
-            json={"startsOn": "2026-12-01", "endsOn": "2027-01-31"},
+            json={
+                "startsOn": "2026-12-01",
+                "endsOn": "2027-01-31",
+                "expectedRevision": first.json()["contractors"][0]["revision"],
+            },
+        )
+        stale = await client.put(
+            f"{BASE}/sites/{gnd['siteId']}/contractors/{contractor}",
+            json={
+                "startsOn": "2026-12-01",
+                "endsOn": None,
+                "expectedRevision": first.json()["contractors"][0]["revision"],
+            },
+        )
+        missing = await client.put(
+            f"{BASE}/sites/{gnd['siteId']}/contractors/{contractor}",
+            json={"startsOn": "2026-12-01"},
         )
         backwards = await client.put(
             f"{BASE}/sites/{gnd['siteId']}/contractors/{contractor}",
@@ -145,6 +161,9 @@ async def test_a_contractor_serves_sites_of_two_clients(
     assert second.json()["contractors"][0]["endsOn"] == "2027-06-30"
     assert len(changed.json()["contractors"]) == 1  # one row per contractor and site
     assert changed.json()["contractors"][0]["endsOn"] == "2027-01-31"
+    assert changed.json()["contractors"][0]["revision"] == 2
+    assert stale.status_code == 409  # a stale call cannot reopen an ended link
+    assert missing.status_code == 409
     assert backwards.status_code == 422
     assert unknown.status_code == 404
 
@@ -160,10 +179,14 @@ async def test_site_links_are_written_to_history(
             f"{BASE}/sites/{site['siteId']}/client",
             json={"organisationSlug": "cleanco", "expectedRevision": site["revision"]},
         )
-        for ends in (None, "2027-01-31"):
+        for ends, revision in ((None, None), ("2027-01-31", 1)):
             await client.put(
                 f"{BASE}/sites/{site['siteId']}/contractors/{contractor}",
-                json={"startsOn": "2026-12-01", "endsOn": ends},
+                json={
+                    "startsOn": "2026-12-01",
+                    "endsOn": ends,
+                    "expectedRevision": revision,
+                },
             )
     with fresh_weather_engine.connect() as connection:
         actions = (

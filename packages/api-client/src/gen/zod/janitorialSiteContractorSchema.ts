@@ -10,4 +10,5 @@ export const janitorialSiteContractorSchema = z.object({
   contractorName: z.string(),
   startsOn: z.iso.date(),
   endsOn: z.union([z.iso.date(), z.null()]),
+  revision: z.int(),
 });

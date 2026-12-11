@@ -11,4 +11,5 @@ export type SiteContractorSet = {
    */
   startsOn: string;
   endsOn?: string | null;
+  expectedRevision?: number | null;
 };

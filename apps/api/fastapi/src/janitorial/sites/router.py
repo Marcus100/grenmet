@@ -49,7 +49,7 @@ async def set_site_client(
     "/sites/{site_id}/contractors/{contractor_id}",
     response_model=schemas.JanitorialSiteLinks,
     summary="Link a contractor to a site it serves",
-    description="Records that the contractor serves the site from startsOn until endsOn (open-ended when null). Repeating the call changes the dates. Superusers and janitorial.scope.manage holders only (403); an unknown site or inactive contractor is 404.",
+    description="Records that the contractor serves the site from startsOn until endsOn (open-ended when null). Repeating the call changes the dates and needs expectedRevision (the link's revision as last read; stale or missing is 409). Superusers and janitorial.scope.manage holders only (403); an unknown site or inactive contractor is 404.",
     responses=WRITE,
 )
 async def set_site_contractor(

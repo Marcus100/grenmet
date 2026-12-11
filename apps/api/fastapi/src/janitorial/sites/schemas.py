@@ -16,6 +16,7 @@ class JanitorialSiteContractor(BaseModel):
     contractorName: str
     startsOn: date
     endsOn: date | None
+    revision: int
 
 
 class JanitorialSiteLinks(BaseModel):
@@ -37,6 +38,9 @@ class SiteClientSet(BaseModel):
 class SiteContractorSet(BaseModel):
     startsOn: date
     endsOn: date | None = None
+    # Required when the contractor is already linked to the site (409 if stale);
+    # ignored when the link is created.
+    expectedRevision: Revision | None = None
 
     @model_validator(mode="after")
     def _ordered(self) -> SiteContractorSet:

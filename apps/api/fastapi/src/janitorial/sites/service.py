@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import User
 from src.exceptions import AppValidationError, AuthorizationError, NotFoundError
 from src.janitorial import access, history
+from src.janitorial.exceptions import JanitorialConflict
 from src.janitorial.models import Contractor, ContractorSite, Site
 from src.organisations import service as organisations_service
 
@@ -49,6 +50,7 @@ async def _links(
                 contractorName=name,
                 startsOn=link.starts_on,
                 endsOn=link.ends_on,
+                revision=link.revision,
             )
             for link, name in rows
         ],
@@ -145,6 +147,11 @@ async def set_contractor(
         }
         action = "created"
     else:
+        if payload.expectedRevision is None:
+            raise JanitorialConflict(
+                "That contractor is already linked; send the revision you last read"
+            )
+        history.check_revision(link, payload.expectedRevision)
         changes = history.apply(
             link, {"starts_on": payload.startsOn, "ends_on": payload.endsOn}
         )

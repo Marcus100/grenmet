@@ -18,4 +18,5 @@ export type JanitorialSiteContractor = {
    */
   startsOn: string;
   endsOn: string | null;
+  revision: number;
 };
