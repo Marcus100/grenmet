@@ -31,7 +31,7 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
   again". Scan an area's label (`scan-panel.tsx`, pwa-kit `BarcodeCamera`,
   `qr_code`; token from `/a/<token>` or bare, `src/lib/label.ts`) starts a visit;
   422, 403 and 409 have their own plain wording. "Report a problem"
-  (`problem-form.tsx`): area, one of 7 categories, 1-1,000 characters, no photo yet.
+  (`problem-form.tsx`): area, one of 7 categories, 1-1,000 characters, up to 5 photos when photo proof is set up.
   **No signal** (ADR-0079 offline amendment): a scan, "Mark done" and a problem report
   that fail for want of signal (or `navigator.onLine` false) wait in the pwa-kit work
   outbox (`src/lib/work-queue.ts`, `use-work-queue.ts`, `waiting-work.tsx`; localStorage): "N waiting
@@ -44,8 +44,7 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
   with a per-shift idempotency key kept in memory only, so a retry after a lost
   answer is safe; a 200 duplicate or a 409 reads "You are clocked in"; 403 explains
   the window; no connection keeps the button. It does not use the punch outbox
-  (that carries `/hr/clock` tokens), so it is online only. **My reports** (`my-reports.tsx`, `GET /janitorial/me/problems`): area, kind, words, Sent or Sorted; "Try again" on failure. Not yet built (#2893): photo proof (online `GET /me/photo-upload`, then offline blobs) (`GET /me/photo-upload` first;
-  `ready: false` must still allow "Mark done") and opening a label
+  (that carries `/hr/clock` tokens), so it is online only. **My reports** (`my-reports.tsx`, `GET /janitorial/me/problems`): area, kind, words, Sent or Sorted; "Try again" on failure. Photo proof (#2893): `GET /me/photo-upload` is read on each refresh; when `ready` is false no photo control shows and "Mark done" and reports still work. Not yet built (#2893): opening a label
   with the phone's own camera (the `/a/<code>` link still lands on `/`).
 - **Me** (`me-tab.tsx`, `src/lib/me-source.ts`): name, email, Sign out, and the shared Me tab
   from `packages/pwa-kit` (#2890). Clock-in is hidden (`clock={false}`) until cleaners have
@@ -64,13 +63,22 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
 
 ## Rules
 
-- **Storage: `sessionStorage`,** plus two `localStorage` keys: the install hint's
+- **Storage: `sessionStorage`,** plus two `localStorage` keys (and IndexedDB for waiting photos only): the install hint's
   record (`pwa-kit.install.janitor`) and the waiting-work queue
   (`janitor.work.<user id>`, ids only, no email). Nothing else in
   `localStorage`, IndexedDB, a service-worker cache or a URL
   (`src/components/janitor-app.test.tsx` proves it). The work queue
   survives closing the app; it is wiped on sign-out, session end, and (everyone else's keys)
-  when a person signs in. Queued photos need blobs and go to IndexedDB in a follow-up.
+  when a person signs in. Waiting photo bytes live in IndexedDB database `janitor-photos`
+  (`src/lib/photo-store.ts`), never in sessionStorage or localStorage (the `photo` job holds only the
+  blob's id): at most 15 photos and 30 MB on the phone (the Today tab says "Photo storage on this phone
+  is full"), shrunk to 1600 px JPEG first; deleted after the server confirms, when a job is refused, is
+  dismissed or expires, on sign-out, session end and a different person. The upload is `POST /storage/uploads`
+  (header `X-Barrels-Organisation` from `GET /me/photo-upload`), a presigned PUT, `/complete`, then the
+  attach route (`photo-upload.ts`); a finished upload's file id is kept on the job so a retry only attaches. A photo never holds the line (outbox outcome `skip`): scans, "Mark done" and reports behind it go out; failed tries wait 1, 2, 4, 8 minutes and the fifth gives the photo up ("The photo could not be sent after several tries", bytes deleted). After sign-out (`clear()`) a late `enqueue` writes nothing and the blob is removed.
+  A photo for a report still waiting re-sends that report with its key (the API files it once). CSP
+  `connect-src` lists `https://nyc3.digitaloceanspaces.com` for the PUT; the bucket's CORS rule must allow
+  this app's origins (ops) and `contractors.organisation_id` must be set (#2926).
 - Everything stays static: no server actions, no route handlers, no API logic in
   the app. Backend logic goes in FastAPI (`src/janitorial/`).
 - `src/env.ts` is the only place that reads `process.env`. `NEXT_PUBLIC_API_URL`
@@ -82,8 +90,9 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
 - Words a cleaner reads never carry issue numbers; keep issue references in code
   comments (`src/components/janitor-app.test.tsx` checks the screens).
 - Colours: `--color-pwa-*` in `src/styles/app.css` only. Never `--gm-*`.
-- `public/_headers` allows the production API origin in `connect-src` and nothing
-  else; the build ends with `pwa-kit-pages-headers`, which writes the build's API
+- `public/_headers` allows the production API origin and the object store
+  (`https://nyc3.digitaloceanspaces.com`, photo upload) in `connect-src` and nothing
+  else (`scripts/guardrails/catalogue-install.test.mjs` pins the list); the build ends with `pwa-kit-pages-headers`, which writes the build's API
   into `out/_headers` and refuses a wrong-environment build on Pages. Never write
   a staging origin into `public/_headers`. `public/_headers` sets
   `Permissions-Policy: camera=(self)` (area scans use the kit's reader, which also
