@@ -170,8 +170,10 @@ async def _sweep_batch(
     ).all()
     if not rows:
         return [], []
-    # The rows are locked, so an attach that read them earlier has committed or not yet
-    # written; its proof row is visible here if it committed.
+    # The lock does not protect a concurrent attach: the attach writes its proof row on
+    # the other database and takes no lock here. Only the 24 hour grace (``MIN_AGE``)
+    # keeps this sweep away from an attach in flight; a proof row committed before this
+    # read is seen below.
     attached = await _attached(janitor, [row.id for row in rows])
     doomed = [row for row in rows if row.id not in attached]
     if doomed:
