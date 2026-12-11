@@ -896,6 +896,30 @@ test("check buckets fall back to the state when gh gives no bucket", () => {
   assert.deepEqual(summary.pending, ["c"]);
 });
 
+test("only the newest run of a check counts (#3522)", () => {
+  const at = (name, bucket, startedAt) => ({
+    ...check(name, bucket),
+    startedAt,
+  });
+  const oldFailNewPass = summariseChecks([
+    at("CI Success", "pass", "2026-12-11T10:05:00Z"),
+    at("CI Success", "fail", "2026-12-11T10:00:00Z"),
+  ]);
+  assert.deepEqual(oldFailNewPass.failing, []);
+  assert.deepEqual(oldFailNewPass.counts.pass, 1);
+  const oldPassNewFail = summariseChecks([
+    at("CI Success", "pass", "2026-12-11T10:00:00Z"),
+    at("CI Success", "fail", "2026-12-11T10:05:00Z"),
+  ]);
+  assert.deepEqual(oldPassNewFail.failing, ["CI Success"]);
+  const newPending = summariseChecks([
+    at("CI Success", "pass", "2026-12-11T10:00:00Z"),
+    at("CI Success", "pending", "2026-12-11T10:05:00Z"),
+  ]);
+  assert.deepEqual(newPending.pending, ["CI Success"]);
+  assert.deepEqual(newPending.failing, []);
+});
+
 test("a cancelled run is failing unless the same check ran again", () => {
   const rerun = summariseChecks([
     check("CI Success", "cancel"),
@@ -903,7 +927,7 @@ test("a cancelled run is failing unless the same check ran again", () => {
     check("Build Web Apps", "pass"),
   ]);
   assert.deepEqual(rerun.failing, []);
-  assert.equal(rerun.counts.cancel, 1);
+  assert.equal(rerun.counts.cancel, 0);
   const alone = summariseChecks([
     check("CI Success", "cancel"),
     { ...check("CI Success", "pass"), workflow: "Other" },
