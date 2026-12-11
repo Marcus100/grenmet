@@ -19,8 +19,7 @@ const JOB_KEY = /^ {2}([A-Za-z0-9_-]+):\s*(?:#.*)?$/u;
 const JOB_NAME = /^ {4}name:\s*(.+?)\s*$/u;
 const TRAILING_COMMENT = /\s+#.*$/u;
 const QUOTED = /^(["'])(.*)\1$/u;
-const ON_BLOCK = /^(?:"on"|on):\s*(.*)$/mu;
-const ON_KEY = /^ {2}([a-z_]+):/u;
+const ON_BLOCK = /^(?:"on"|on):[ \t]*(.*)$/mu;
 const WORD = /[a-z_]+/gu;
 
 /** Check names defined by each workflow's jobs: [{ file, job, name }]. */
@@ -50,26 +49,50 @@ export function jobChecks(file, text) {
   return jobs;
 }
 
-/** The events a workflow runs on, read from its top-level `on:`. */
+const UNRECOGNISED = "?";
+const COMMENT_START = /^#/u;
+const BLOCK_KEY = /^( +)([A-Za-z_]+):/u;
+const FLOW_OPEN = /[[{]/gu;
+const FLOW_CLOSE = /[\]}]/gu;
+
+/**
+ * The events a workflow runs on, read from its top-level `on:`. Anything the
+ * reader does not recognise (list items, quoted keys, an unclosed flow list)
+ * is reported as "?", which counts as the ordinary family.
+ */
 export function workflowTriggers(text) {
   const start = ON_BLOCK.exec(text);
   if (!start) {
     return [];
   }
-  if (start[1] !== "") {
-    return start[1].replace(TRAILING_COMMENT, "").match(WORD) ?? [];
+  let rest = start[1].trim();
+  if (COMMENT_START.test(rest)) {
+    rest = "";
+  }
+  rest = rest.replace(TRAILING_COMMENT, "");
+  if (rest !== "") {
+    const opens = (rest.match(FLOW_OPEN) ?? []).length;
+    const closes = (rest.match(FLOW_CLOSE) ?? []).length;
+    return opens === closes ? (rest.match(WORD) ?? []) : [UNRECOGNISED];
   }
   const keys = [];
+  let indent;
   for (const line of text.slice(start.index).split("\n").slice(1)) {
+    if (line.trim() === "" || COMMENT_START.test(line.trim())) {
+      continue;
+    }
     if (TOP_LEVEL_KEY.test(line)) {
       break;
     }
-    const key = ON_KEY.exec(line);
-    if (key) {
-      keys.push(key[1]);
+    const lead = line.length - line.trimStart().length;
+    indent ??= lead;
+    if (lead !== indent) {
+      continue;
     }
+    const key = BLOCK_KEY.exec(line);
+    keys.push(key ? key[2] : UNRECOGNISED);
   }
-  return keys;
+  return keys.length > 0 ? keys : [UNRECOGNISED];
 }
 
 /** "merge_group" for a workflow that runs only on the merge queue, else "events". */
@@ -148,6 +171,11 @@ export function definitionProblems(contexts, jobs) {
     if (defined.length === 0) {
       problems.push(`${ruleset}: "${context}" is defined by 0 job(s)`);
     }
+    if (defined.length > 0 && !defined.some((job) => job.family === "events")) {
+      problems.push(
+        `${ruleset}: "${context}" is defined only in merge_group workflows (pull requests would never get it): ${list}`
+      );
+    }
     for (const family of ["events", "merge_group"]) {
       const inFamily = defined.filter((job) => job.family === family);
       if (inFamily.length > 1) {
@@ -172,6 +200,43 @@ test("trigger families: merge_group-only workflows are their own family", () => 
   assert.equal(triggerFamily("on: merge_group\njobs:\n"), "merge_group");
   assert.equal(triggerFamily("on: [push, merge_group]\njobs:\n"), "events");
   assert.equal(triggerFamily("name: x\n"), "events");
+});
+
+test("trigger families: every misreadable form counts as the ordinary family", () => {
+  const wf = (on) => `${on}\njobs:\n  a:\n    name: CI Success\n`;
+  const events = [
+    // merge_group listed first, then another event (the key order must not matter)
+    "on:\n  merge_group:\n  pull_request:",
+    "on:\n  merge_group:\n    types: [checks_requested]\n  pull_request:\n    branches: [dev]",
+    "on:\n  merge_group:\n  push:",
+    "on:\n  merge_group:\n  workflow_run:",
+    "on:\n  merge_group:\n  workflow_call:",
+    "on:\n  merge_group:\n  pull_request_target:",
+    // a comment on the on: line above the real keys
+    "on: # merge_group\n  pull_request:",
+    "on: # merge_group\n  merge_group:\n  pull_request:",
+    // block list, quoted keys, odd indent, unclosed flow forms
+    "on:\n  - merge_group\n  - pull_request",
+    'on:\n  "merge_group":\n  "pull_request":',
+    "on:\n    merge_group:\n    pull_request:",
+    "on: [merge_group,\n  pull_request]",
+    "on: {merge_group: {},\n  pull_request: {}}",
+    "on: [merge_group, pull_request]",
+    "on: merge_group, push",
+  ];
+  for (const on of events) {
+    assert.equal(triggerFamily(wf(on)), "events", on);
+  }
+  const only = [
+    "on:\n  merge_group:",
+    "on:\n  merge_group:\n    types: [checks_requested]",
+    "on: merge_group",
+    "on: [merge_group]",
+    "on: # note\n  merge_group:\n# comment\n\n    ",
+  ];
+  for (const on of only) {
+    assert.equal(triggerFamily(wf(on)), "merge_group", on);
+  }
 });
 
 test("one job per family passes; a duplicate in a family or a missing job fails", () => {
@@ -202,7 +267,12 @@ test("one job per family passes; a duplicate in a family or a missing job fails"
       job("a.yml", "merge_group"),
       job("b.yml", "merge_group"),
     ]).length,
-    1
+    2 // two in one family, and none in the pull request family
   );
   assert.equal(definitionProblems(contexts, []).length, 1);
+  // Only a merge_group job: pull requests would never receive the check.
+  assert.equal(
+    definitionProblems(contexts, [job("b.yml", "merge_group")]).length,
+    1
+  );
 });
