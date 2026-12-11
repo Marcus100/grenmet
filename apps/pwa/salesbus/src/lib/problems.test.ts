@@ -115,3 +115,15 @@ describe("two-step sign-in", () => {
     ).toEqual({ kind: "wrong-code" });
   });
 });
+
+describe("sign-in refusal", () => {
+  it("tells an account with no access to Salesbus apart from a refused action", () => {
+    expect(problemOf(httpError(403), "t", "verify")).toEqual({
+      kind: "no-access",
+    });
+    expect(problemMessage({ kind: "no-access" })).toBe(
+      "This account doesn't have access to Salesbus yet. Ask the business owner to add you."
+    );
+    expect(problemOf(httpError(403), "t")).toEqual({ kind: "forbidden" });
+  });
+});

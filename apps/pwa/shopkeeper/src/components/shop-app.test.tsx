@@ -30,7 +30,8 @@ const REFRESH = "POST /api/v1/auth/sessions/refresh";
 
 const HARBOUR_SHOP = /Harbour Shop/u;
 const RE_AUTHENTICATOR = /Authenticator code/u;
-const RE_AUTHENTICATOR_PROMPT = /6-digit code from your authenticator app/u;
+const RE_AUTHENTICATOR_PROMPT =
+  /code from your authenticator app \(or a recovery code\)/u;
 const EMAIL = "till@example.test";
 const SHOP = {
   id: "2c4e6a8b-1d3f-4a5b-9c7d-0e2f4a6b8c1d",
@@ -170,6 +171,25 @@ describe("Shop Keeper screens", () => {
       code: "123456",
       totp_code: "654321",
     });
+  });
+
+  it("says the account has no access yet when the server refuses the sign-in", async () => {
+    routeFetch({
+      [START]: () => json(200, { ok: true }),
+      [VERIFY]: () => json(403, { detail: "No access to this app" }),
+    });
+    render(<ShopApp />);
+    fireEvent.change(await screen.findByLabelText("Email"), {
+      target: { value: EMAIL },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
+    fireEvent.change(await screen.findByLabelText("Code from the email"), {
+      target: { value: "123456" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "doesn't have access to Shop Keeper yet"
+    );
   });
 
   it("keeps everything out of localStorage and IndexedDB", async () => {

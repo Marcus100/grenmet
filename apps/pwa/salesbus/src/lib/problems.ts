@@ -14,6 +14,7 @@ export type Problem =
   | { readonly kind: "wrong-code" }
   | { readonly kind: "authenticator-needed" }
   | { readonly kind: "forbidden" }
+  | { readonly kind: "no-access" }
   | { readonly kind: "not-found" }
   | { readonly kind: "conflict" }
   | { readonly kind: "invalid" }
@@ -92,7 +93,11 @@ function retryAfterSeconds(response: Response): number {
  * Maps any thrown value to a Problem. An unexpected error is also reported, so
  * the screen can show a plain fallback without losing the error.
  */
-export function problemOf(error: unknown, area: string): Problem {
+export function problemOf(
+  error: unknown,
+  area: string,
+  context: "app" | "verify" = "app"
+): Problem {
   if (isHttpError(error)) {
     switch (error.status) {
       case 400:
@@ -104,7 +109,11 @@ export function problemOf(error: unknown, area: string): Problem {
       case 401:
         return { kind: "session-ended" };
       case 403:
-        return { kind: "forbidden" };
+        // At sign-in a refusal means the account has no role for this app (the
+        // server does not self-enrol); elsewhere it is a refused action.
+        return context === "verify"
+          ? { kind: "no-access" }
+          : { kind: "forbidden" };
       case 404:
         return { kind: "not-found" };
       case 409:
@@ -138,9 +147,10 @@ export function problemOf(error: unknown, area: string): Problem {
 /** Wraps a failed call as an Outcome, reporting only what is unexpected. */
 export function failed(
   error: unknown,
-  area: string
+  area: string,
+  context: "app" | "verify" = "app"
 ): { ok: false; problem: Problem } {
-  return { ok: false, problem: problemOf(error, area) };
+  return { ok: false, problem: problemOf(error, area, context) };
 }
 
 /** The sentence a person reads for a problem. */
@@ -149,9 +159,11 @@ export function problemMessage(problem: Problem): string {
     case "rate-limited":
       return `Too many tries. Try again in ${problem.retryAfterSeconds} seconds.`;
     case "authenticator-needed":
-      return "Enter the 6-digit code from your authenticator app, as well as the code from the email.";
+      return "Enter the code from your authenticator app (or a recovery code), as well as the code from the email.";
     case "wrong-code":
       return "That code is wrong or has expired. Check the email and try again.";
+    case "no-access":
+      return "This account doesn't have access to Salesbus yet. Ask the business owner to add you.";
     case "forbidden":
       return "Your role does not allow this. Ask the business owner.";
     case "not-found":

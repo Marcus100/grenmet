@@ -98,7 +98,7 @@ export async function verifyEmailCode(
     session.adopt(parseLogin(data));
     return { ok: true, value: true };
   } catch (error) {
-    return failed(error, "salesbus-sign-in");
+    return failed(error, "salesbus-sign-in", "verify");
   }
 }
 
