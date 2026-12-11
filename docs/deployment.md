@@ -1022,7 +1022,10 @@ the end of this section after a host change.
 
 Planned hosts with no app yet: `shop`, `bus` and `mail` have Traefik's
 `unused-planned` router and their own certificates and send a temporary
-redirect to `https://barrels.gd/` from the origin (issue #1657). `status` left
+redirect to `https://barrels.gd/` from the origin (issue #1657). They are on the
+Cloudflare Redirect Rule's allowlist, so the edge passes them through: production
+answers **307** (checked with `curl -sI` on 11 Dec 2026, `server: cloudflare`),
+and staging answers 401 from its basic-auth gate. `status` left
 that router on 8 Dec 2026: `status.barrels.gd` is a DNS-only CNAME to Better
 Stack, and `status.staging.barrels.gd` has no router or certificate on the
 origin, so the Redirect Rule below sends it to the homepage (it left the
