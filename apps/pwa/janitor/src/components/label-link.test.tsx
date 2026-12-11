@@ -42,6 +42,16 @@ describe("area label opened with the phone's camera", () => {
     expect(takePendingLabel()).toBeNull();
   });
 
+  it("ignores a label that has waited more than five minutes", () => {
+    const opened = new Date("2026-12-10T10:00:00Z");
+    keepLabelFromPath("/a/token-1", opened);
+    expect(takePendingLabel(new Date("2026-12-10T10:06:00Z"))).toBeNull();
+    keepLabelFromPath("/a/token-1", opened);
+    expect(takePendingLabel(new Date("2026-12-10T10:04:00Z"))).toBe("token-1");
+    window.sessionStorage.setItem("janitor.label", "not json");
+    expect(takePendingLabel()).toBeNull();
+  });
+
   it("starts the visit once Today has loaded, and not again", async () => {
     keepLabelFromPath("/a/token-1");
     const spy = routeFetch({
