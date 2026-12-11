@@ -96,6 +96,9 @@ jobs:
         working-directory: apps/web/gaa-admin
         env:
           NEXT_PUBLIC_RELEASE: sha-${{ github.sha }}
+          # env.ts needs a non-empty value to build; the real key is a Worker
+          # secret and is never exported here (as in build:cf and the Dockerfile).
+          RESEND_API_KEY: build-only-placeholder
         run: pnpm exec opennextjs-cloudflare build
 
       - name: Deploy the Worker
