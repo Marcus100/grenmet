@@ -36,7 +36,8 @@ The application imports this snapshot and never reads `temp-files` at runtime.
 
 ## Codebase findings and IWXXM integration
 
-The aviation composer currently stores browser drafts. The database schema folder
+The aviation composer saves working drafts and revision snapshots through the API
+(wxproducts migration `0002_aviation_drafts`). The database schema folder
 has BUFR/SYNOP models and TypeScript representations of IWXXM concepts, but these
 are not an operational TAC converter or WMO XSD/Schematron validator. Public GMS
 aviation pages still contain examples and were not connected to draft data.

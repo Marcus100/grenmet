@@ -10,8 +10,9 @@
 > composer); METAR and SPECI keyed and validated in eRegister with an IWXXM encoder
 > ([eRegister WMO conformance](eregister-wmo-conformance.md)); aerodrome and wind-shear
 > warnings with a two-person check and a transmission log in `src/aviationmet`
-> ([ADR-0079](../adr/0079-airport-and-met-ecosystem.md)). Not built: TAF approval and
-> amendment workflow, real transmission channels (AFTN, ATIS) and the warning screens.
+> ([ADR-0079](../adr/0079-airport-and-met-ecosystem.md)), with a desk at
+> `/wxproducts/warnings` in gaa-admin. Not built: TAF approval and amendment workflow,
+> and real transmission channels (AFTN, ATIS).
 
 | Field | Detail |
 |---|---|
