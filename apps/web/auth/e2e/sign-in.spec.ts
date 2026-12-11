@@ -32,6 +32,12 @@ const password = (page: Page) =>
   page.getByRole("textbox", { name: "Password" });
 
 test.describe("Sign-in page", { tag: ["@journey-sign-in", "@smoke"] }, () => {
+  // Every test here sends the pool account's real password (or a wrong one): the
+  // journey stack check runs before any of them.
+  test.beforeEach(async () => {
+    await requireJourneyApi();
+  });
+
   test("code-first — the emailed code is offered before the password", async ({
     page,
   }) => {
@@ -70,7 +76,6 @@ test.describe("Sign-in page", { tag: ["@journey-sign-in", "@smoke"] }, () => {
   });
 
   test("wrong password — shows error, stays on sign-in", async ({ page }) => {
-    await requireJourneyApi();
     const { email } = account();
     await page.goto(PASSWORD_SIGN_IN);
     await page.getByLabel("Email address").fill(email);
