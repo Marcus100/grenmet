@@ -1,4 +1,9 @@
-import { test as base, expect, type Page } from "@playwright/test";
+import {
+  test as base,
+  expect,
+  type Page,
+  type Response,
+} from "@playwright/test";
 import { claimTotp } from "../kit/totp";
 import {
   conditionsFor,
@@ -149,6 +154,17 @@ export function watchPageErrors(page: Page): string[] {
   return errors;
 }
 
+/** The URLs a navigation was redirected through, newest first (the final address is not included). */
+export function redirectChain(response: Response | null): string[] {
+  const urls: string[] = [];
+  let hop = response?.request().redirectedFrom() ?? null;
+  while (hop) {
+    urls.push(hop.url());
+    hop = hop.redirectedFrom();
+  }
+  return urls;
+}
+
 /** Images that finished loading but have no pixels (a broken src). */
 export function brokenImages(page: Page): Promise<string[]> {
   return page.evaluate(() =>
@@ -209,12 +225,32 @@ export async function signInWithPassword(
   if (account.totpSecret) {
     await enterAuthenticatorCode(page, account.totpSecret);
   }
+  await answerAgreeScreen(page);
+}
+
+const AGREE_PAGE = /\/agree(\?|$)/u;
+const AGREE_BUTTON = /^agree$/iu;
+
+/**
+ * An account that has not agreed to the current Terms lands on the auth host's
+ * /agree screen after its sign-in (#3419). Wait until the sign-in either reaches
+ * the portal or shows /agree, then click Agree when it is shown. Mirrors
+ * apps/web/auth/e2e/agree.ts.
+ */
+async function answerAgreeScreen(page: Page): Promise<void> {
+  await page.waitForURL(
+    (url) => !url.hostname.startsWith("auth.") || AGREE_PAGE.test(url.href),
+    { timeout: STEP_TIMEOUT_MS }
+  );
+  if (AGREE_PAGE.test(page.url())) {
+    await page.getByRole("button", { name: AGREE_BUTTON }).click();
+  }
 }
 
 /**
  * Waits for the authenticator step after a password, or for the redirect away
- * from the auth host when the account was not asked for a code. Fails when
- * neither happens within STEP_TIMEOUT_MS.
+ * from the auth host (or to /agree) when the account was not asked for a code.
+ * Fails when neither happens within STEP_TIMEOUT_MS.
  */
 async function enterAuthenticatorCode(
   page: Page,
@@ -226,9 +262,10 @@ async function enterAuthenticatorCode(
       .waitFor({ state: "visible", timeout: STEP_TIMEOUT_MS })
       .then(() => true),
     page
-      .waitForURL((url) => !url.hostname.startsWith("auth."), {
-        timeout: STEP_TIMEOUT_MS,
-      })
+      .waitForURL(
+        (url) => !url.hostname.startsWith("auth.") || AGREE_PAGE.test(url.href),
+        { timeout: STEP_TIMEOUT_MS }
+      )
       .then(() => false),
   ]);
   if (!asked) {
