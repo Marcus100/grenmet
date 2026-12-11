@@ -135,6 +135,37 @@ async def test_a_returning_account_cannot_record_an_unpublished_version(
 
 
 @pytest.mark.asyncio
+async def test_an_older_published_version_never_becomes_the_newest_row(
+    async_client, db_async, monkeypatch
+):
+    """Two published versions: a returning sign-in from a page one release behind
+    sends the older one. It records nothing, so the Agree screen does not return."""
+    older = AGREED
+    newer = {"terms_version": "2027-01-15", "privacy_version": "2027-01-15"}
+    monkeypatch.setattr(
+        terms, "KNOWN_TERMS_VERSIONS", frozenset({older["terms_version"]})
+    )
+    monkeypatch.setattr(
+        terms, "KNOWN_PRIVACY_VERSIONS", frozenset({older["privacy_version"]})
+    )
+    monkeypatch.setattr(terms, "CURRENT_TERMS_VERSION", newer["terms_version"])
+    monkeypatch.setattr(terms, "CURRENT_PRIVACY_VERSION", newer["privacy_version"])
+    first = await _code_sign_in(async_client, NEW_EMAIL, newer)
+    assert first.status_code == 200, first.text
+    user = await _user(db_async, NEW_EMAIL)
+    assert user is not None
+    user_id = user.id
+    again = await _code_sign_in(async_client, NEW_EMAIL, older)
+    assert again.status_code == 200, again.text
+    assert [row.terms_version for row in await _rows(db_async, user_id)] == [
+        newer["terms_version"]
+    ]
+    headers = {"Authorization": f"Bearer {again.json()['access_token']}"}
+    status = await async_client.get(f"{BASE}/users/me/terms", headers=headers)
+    assert status.json()["needs_acceptance"] is False
+
+
+@pytest.mark.asyncio
 async def test_a_sign_in_without_versions_still_works_then_gate_asks(
     async_client, db_async
 ):
@@ -160,6 +191,7 @@ async def test_a_sign_in_without_versions_still_works_then_gate_asks(
 async def test_the_current_versions_are_public(async_client):
     response = await async_client.get(f"{BASE}/terms/current")
     assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
     assert response.json() == AGREED
 
 

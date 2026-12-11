@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 from starlette.requests import Request
 
 from src.auth import app_service, step_up, terms
@@ -99,8 +99,9 @@ async def email_confirm(
     responses={429: {"model": RateLimitedBody, "description": "Rate limit exceeded"}},
 )
 @limiter.limit("60/minute")
-async def current_terms(*, request: Request) -> TermsVersions:
+async def current_terms(*, request: Request, response: Response) -> TermsVersions:
     _ = request  # the rate limiter reads it
+    response.headers["Cache-Control"] = "no-store"
     return TermsVersions(
         terms_version=terms.CURRENT_TERMS_VERSION,
         privacy_version=terms.CURRENT_PRIVACY_VERSION,

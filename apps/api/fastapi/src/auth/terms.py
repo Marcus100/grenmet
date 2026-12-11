@@ -132,7 +132,7 @@ async def record_given(
     """Record what a finished sign-in agreed to, after every sign-in step passed.
 
     A new account always gets its sign-up row. A returning account gets a row only
-    when its button sent versions that differ from its newest agreement.
+    when its button sent newer versions than its newest agreement (never older ones).
     """
     if not agreement.is_given():
         return
@@ -140,10 +140,15 @@ async def record_given(
         record(session, user_id, source=SOURCE_SIGN_UP, agreement=agreement)
         return
     row = await latest(session, user_id)
-    if row is None or (row.terms_version, row.privacy_version) != (
-        agreement.terms_version,
-        agreement.privacy_version,
-    ):
+    if row is None:
+        record(session, user_id, source=SOURCE_SIGN_IN, agreement=agreement)
+        return
+    # Versions are ISO dates, so they sort. A page one release behind sends an older
+    # version: it must not become the newest row, or it would send the person back
+    # to the Agree screen for text they already accepted a newer version of.
+    sent = (agreement.terms_version or "", agreement.privacy_version or "")
+    kept = (row.terms_version, row.privacy_version)
+    if sent != kept and sent[0] >= kept[0] and sent[1] >= kept[1]:
         record(session, user_id, source=SOURCE_SIGN_IN, agreement=agreement)
 
 
