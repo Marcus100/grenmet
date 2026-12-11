@@ -342,3 +342,22 @@ async def test_a_failed_object_delete_is_counted_and_does_not_abort_the_sweep(
 
     assert result.swept == 1
     assert result.objects_failed == 1
+
+
+# --- the job ---------------------------------------------------------------------------
+
+
+def test_the_sweep_job_is_scheduled_hourly_and_monitored() -> None:
+    from src.worker import main
+
+    assert main.sweep_janitor_photos in main.WorkerSettings.functions
+    assert hasattr(main.sweep_janitor_photos, "__wrapped__")
+    assert any(
+        job.coroutine is main.sweep_janitor_photos and job.minute == {40}
+        for job in main.WorkerSettings.cron_jobs
+    )
+
+
+def test_the_grace_period_is_at_least_twice_the_janitor_outbox_give_up_time() -> None:
+    # The phone outbox gives up on a photo after 12 hours (apps/pwa/janitor/AGENTS.md).
+    assert photo_sweep.MIN_AGE >= timedelta(hours=24)
