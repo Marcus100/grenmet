@@ -26,9 +26,9 @@ def upgrade() -> None:
         sa.Column("bought_logins", sa.Integer(), nullable=True),
         schema="billing",
     )
-    # The naming convention turns this into app_subscription_bought_logins_min_check.
+    # op.f() keeps the migration and the model on the same database name.
     op.create_check_constraint(
-        "bought_logins_min",
+        op.f("app_subscription_bought_logins_min_check"),
         "app_subscription",
         "bought_logins IS NULL OR bought_logins >= 1",
         schema="billing",
@@ -37,7 +37,7 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_constraint(
-        "app_subscription_bought_logins_min_check",
+        op.f("app_subscription_bought_logins_min_check"),
         "app_subscription",
         schema="billing",
         type_="check",

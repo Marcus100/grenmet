@@ -582,3 +582,62 @@ async def test_no_organisation_tag_is_left_on_the_sentry_scope(
         result = await seat_sync.reconcile_bookings_seats(db_async, gateway)
         assert (result.changed, result.failed) == (1, 1)
         assert "org_id" not in outer._tags
+
+
+async def _stored(db: AsyncSession, sub_id: str) -> int | None:
+    db.expire_all()
+    return await db.scalar(
+        select(AppSubscription.bought_logins).where(
+            AppSubscription.stripe_subscription_id == sub_id
+        )
+    )
+
+
+async def test_bought_logins_is_recorded_when_stripe_already_matched(
+    db_async: AsyncSession,
+) -> None:
+    await _business(db_async, logins=3)
+    gateway = FakeSeatGateway()
+    gateway.quantity["sub_test_seats"] = 2  # Stripe already right: no write
+
+    result = await seat_sync.reconcile_bookings_seats(db_async, gateway)
+
+    assert (result.changed, result.failed) == (0, 0)
+    assert gateway.writes == []
+    assert await _stored(db_async, "sub_test_seats") == 3
+
+
+async def test_bought_logins_is_left_alone_when_the_price_is_unconfigured(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _business(db_async, logins=3)
+    monkeypatch.setattr(billing_settings, "STRIPE_PRICES", {})
+
+    result = await seat_sync.reconcile_bookings_seats(db_async, FakeSeatGateway())
+
+    assert result.unconfigured == 1
+    assert await _stored(db_async, "sub_test_seats") is None
+
+
+async def test_a_database_error_on_one_subscription_does_not_stop_the_run(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _business(db_async, logins=2, sub_id="sub_test_first")
+    await _business(db_async, logins=2, sub_id="sub_test_second")
+    gateway = FakeSeatGateway()
+    real_execute = db_async.execute
+    calls = {"n": 0}
+
+    async def flaky(statement: Any, *args: Any, **kwargs: Any) -> Any:
+        if getattr(statement, "is_update", False):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise RuntimeError("database went away")
+        return await real_execute(statement, *args, **kwargs)
+
+    monkeypatch.setattr(db_async, "execute", flaky)
+
+    result = await seat_sync.reconcile_bookings_seats(db_async, gateway)
+
+    assert (result.checked, result.failed) == (2, 1)
+    assert len(gateway.order) == 2  # the second subscription was still synced

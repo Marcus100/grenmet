@@ -1,13 +1,22 @@
 """Inviting staff to a Bookings business needs a login slot (#3460)."""
 
 import uuid
+from urllib.parse import parse_qs, urlparse
 
 import httpx
 import pytest
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.billing.models import AppSubscription, Plan, PlanPrice
+from src.billing.app_subscriptions import STRIPE_STATUS
+from src.billing.models import (
+    AppSubscription,
+    AppSubscriptionStatus,
+    Plan,
+    PlanPrice,
+)
 from src.bookings import logins
+from src.notifications.models import OutboundEmail
 from src.organisations import service
 from src.organisations.models import (
     EntitlementSource,
@@ -33,6 +42,7 @@ PLAN = "bookings-monthly"
         (set(), 1, "subscription_required"),
         ({"incomplete"}, 1, "subscription_required"),
         ({"canceled"}, 2, "subscription_required"),
+        ({"unpaid"}, 1, "subscription_required"),
     ],
 )
 def test_refusal_reason(statuses: set[str], count: int, reason: str | None) -> None:
@@ -40,13 +50,18 @@ def test_refusal_reason(statuses: set[str], count: int, reason: str | None) -> N
 
 
 async def _business(
-    db: AsyncSession, *, source: EntitlementSource | None, status: str | None
+    db: AsyncSession,
+    *,
+    source: EntitlementSource | None,
+    status: str | None,
+    app_key: str = "bookings",
+    name: str = "Slot Co",
 ) -> tuple[object, PlatformOrganisation]:
     owner = await make_user(db)
-    org = await make_org(db, "Slot Co", members=((owner, MembershipRole.OWNER),))
+    org = await make_org(db, name, members=((owner, MembershipRole.OWNER),))
     if source is not None:
         await service.set_app_enabled(
-            db, organisation_id=org.id, app_key="bookings", enabled=True, source=source
+            db, organisation_id=org.id, app_key=app_key, enabled=True, source=source
         )
     if status is not None:
         if await db.get(Plan, PLAN) is None:
@@ -78,11 +93,15 @@ async def _business(
 
 
 async def _invite(
-    client: httpx.AsyncClient, owner: object, org: PlatformOrganisation, email: str
+    client: httpx.AsyncClient,
+    owner: object,
+    org: PlatformOrganisation,
+    email: str,
+    role: str = "member",
 ) -> httpx.Response:
     return await client.post(
         f"{API}/{org.id}/invitations",
-        json={"email": email, "role": "member"},
+        json={"email": email, "role": role},
         headers=headers_for(owner, org.id),
     )
 
@@ -161,3 +180,150 @@ async def test_an_organisation_without_bookings_is_not_checked(
     response = await _invite(async_client, owner, org, "other@example.com")
 
     assert response.status_code == 201
+
+
+@pytest.mark.parametrize("status", ["unpaid", "incomplete", "canceled"])
+async def test_a_lapsed_subscription_is_like_no_subscription(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, status: str
+) -> None:
+    owner, org = await _business(
+        db_async, source=EntitlementSource.SUBSCRIPTION, status=status
+    )
+
+    response = await _invite(async_client, owner, org, "lapsed@example.com")
+
+    assert response.status_code == 402
+    assert response.json()["reason"] == "subscription_required"
+
+
+def test_a_stripe_trial_is_stored_as_active_and_so_counts_as_paying() -> None:
+    # They committed through Checkout (#3460): trialing is stored as active.
+    assert STRIPE_STATUS["trialing"] is AppSubscriptionStatus.ACTIVE
+    assert logins.refusal_reason(statuses={"active"}, logins=5) is None
+
+
+@pytest.mark.parametrize("status", [None, "past_due", "canceled"])
+async def test_a_replacement_owner_is_never_locked_out(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, status: str | None
+) -> None:
+    owner, org = await _business(
+        db_async, source=EntitlementSource.SUBSCRIPTION, status=status
+    )
+
+    response = await _invite(
+        async_client, owner, org, "newowner@example.com", role="owner"
+    )
+
+    assert response.status_code == 201
+
+
+async def test_another_product_is_not_checked_even_on_a_trial_grant(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    owner, org = await _business(
+        db_async, source=EntitlementSource.TRIAL, status=None, app_key="events"
+    )
+
+    assert (
+        await _invite(async_client, owner, org, "ev@example.com")
+    ).status_code == 201
+
+
+async def test_a_disabled_bookings_grant_is_not_checked(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    owner, org = await _business(db_async, source=EntitlementSource.TRIAL, status=None)
+    await service.set_app_enabled(
+        db_async, organisation_id=org.id, app_key="bookings", enabled=False
+    )
+    await db_async.commit()
+
+    assert (
+        await _invite(async_client, owner, org, "off@example.com")
+    ).status_code == 201
+
+
+async def test_one_business_does_not_affect_another(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    paying_owner, paying = await _business(
+        db_async, source=EntitlementSource.SUBSCRIPTION, status="active", name="Pays"
+    )
+    late_owner, late = await _business(
+        db_async, source=EntitlementSource.SUBSCRIPTION, status="past_due", name="Late"
+    )
+    trial_owner, trial = await _business(
+        db_async, source=EntitlementSource.TRIAL, status=None, name="Trial"
+    )
+
+    ok = await _invite(async_client, paying_owner, paying, "a@example.com")
+    refused_late = await _invite(async_client, late_owner, late, "b@example.com")
+    refused_trial = await _invite(async_client, trial_owner, trial, "c@example.com")
+    again = await _invite(async_client, paying_owner, paying, "d@example.com")
+
+    assert ok.status_code == again.status_code == 201
+    assert refused_late.json()["reason"] == "past_due"
+    assert refused_trial.json()["reason"] == "subscription_required"
+
+
+async def _accept(
+    client: httpx.AsyncClient, db: AsyncSession, email: str
+) -> httpx.Response:
+    mail = (
+        await db.scalars(
+            select(OutboundEmail)
+            .where(OutboundEmail.to_email == email)
+            .order_by(OutboundEmail.created_at.desc())
+        )
+    ).first()
+    assert mail is not None
+    token = parse_qs(urlparse(mail.props["acceptLink"]).query)["token"][0]
+    invitee = await make_user(db, email=email)
+    await db.commit()
+    return await client.post(
+        f"{API}/invitations/accept", json={"token": token}, headers=headers_for(invitee)
+    )
+
+
+@pytest.mark.parametrize(
+    ("later", "accepted"), [("active", 200), ("past_due", 402), ("canceled", 402)]
+)
+async def test_an_invitation_cannot_be_accepted_after_the_business_stopped_paying(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, later: str, accepted: int
+) -> None:
+    owner, org = await _business(
+        db_async, source=EntitlementSource.SUBSCRIPTION, status="active"
+    )
+    sent = await _invite(async_client, owner, org, "later@example.com")
+    assert sent.status_code == 201
+    row = await db_async.scalar(
+        select(AppSubscription).where(AppSubscription.organisation_id == org.id)
+    )
+    assert row is not None
+    row.status = later
+    await db_async.commit()
+
+    response = await _accept(async_client, db_async, "later@example.com")
+
+    assert response.status_code == accepted
+    if accepted == 402:
+        assert response.json()["code"] == "LOGINS_REQUIRED"
+
+
+async def test_an_owner_invitation_is_acceptable_while_past_due(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    owner, org = await _business(
+        db_async, source=EntitlementSource.SUBSCRIPTION, status="active"
+    )
+    await _invite(async_client, owner, org, "heir@example.com", role="owner")
+    row = await db_async.scalar(
+        select(AppSubscription).where(AppSubscription.organisation_id == org.id)
+    )
+    assert row is not None
+    row.status = "past_due"
+    await db_async.commit()
+
+    assert (
+        await _accept(async_client, db_async, "heir@example.com")
+    ).status_code == 200

@@ -83,6 +83,6 @@ whichever Stripe mode the configured key is in; agents only ever test it in test
 Owner decision, 11 Dec 2026: pay-as-you-grow. A business with an active subscription
 may invite any number of staff and is billed for them by the seat sync. A past-due
 business, and one with no subscription (a trial allows one login, the owner), gets 402
-`LOGINS_REQUIRED` on a new invitation. Businesses whose Bookings access was set by staff
+`LOGINS_REQUIRED` on a new invitation. A Stripe trial started through Checkout counts as active (paying). An invitation for the owner role is never refused, and an invitation is checked again when it is accepted. Businesses whose Bookings access was set by staff
 (`manual`) and everyone already in a team are untouched. Premium: the live Premium price
 stays held here until the first Premium feature ships; none exists, so nothing is gated.

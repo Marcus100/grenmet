@@ -198,7 +198,18 @@ async def reconcile_bookings_seats(
             continue
         try:
             outcome = await sync_target(gateway, target)
+            if outcome is not None:
+                # Stripe now carries this many logins: record it on the row (the
+                # plan page reads it; the invite check does not, #3460). A database
+                # error is this subscription's failure, not the run's.
+                await session.execute(
+                    update(AppSubscription)
+                    .where(AppSubscription.stripe_subscription_id == key)
+                    .values(bought_logins=max(target.staff_logins, 1))
+                )
+                await session.commit()
         except Exception:
+            await session.rollback()
             failed += 1
             count = _failures.get(key, 0) + 1
             _failures[key] = count
@@ -217,15 +228,6 @@ async def reconcile_bookings_seats(
                 )
             continue
         _failures.pop(key, None)
-        if outcome is not None:
-            # Stripe now carries this many logins: keep the stored count the invite
-            # check and the plan page read in step (#3460).
-            await session.execute(
-                update(AppSubscription)
-                .where(AppSubscription.stripe_subscription_id == key)
-                .values(bought_logins=max(target.staff_logins, 1))
-            )
-            await session.commit()
         if outcome is None:
             unconfigured += 1
         elif outcome:

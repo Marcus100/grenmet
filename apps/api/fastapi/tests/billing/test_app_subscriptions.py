@@ -1490,6 +1490,41 @@ def test_checkout_session_column_is_added_and_removed(
     assert not has_column()
 
 
+BOUGHT_LOGINS_REVISION = "billingboughtlogins20261215"
+BOUGHT_LOGINS_CHECK = "app_subscription_bought_logins_min_check"
+
+
+def test_bought_logins_revision_round_trips(before_migration: Any) -> None:
+    """#3460: upgrade, downgrade, upgrade again; the check keeps its model name."""
+    connection, base = before_migration
+    base.upgrade()
+    scripts = ScriptDirectory.from_config(Config("alembic.ini"))
+    mine = scripts.get_revision(BOUGHT_LOGINS_REVISION)
+    assert mine is not None
+    # Only the revisions that touch the table; the others in between do not matter here.
+    checkout = scripts.get_revision(CHECKOUT_REVISION)
+    assert checkout is not None
+    checkout.module.upgrade()
+    mine.module.upgrade()
+
+    def check_exists() -> bool:
+        return bool(
+            connection.execute(
+                text(
+                    "SELECT 1 FROM pg_constraint WHERE conname = :n AND conrelid = "
+                    "'billing.app_subscription'::regclass"
+                ),
+                {"n": BOUGHT_LOGINS_CHECK},
+            ).scalar()
+        )
+
+    assert check_exists()
+    mine.module.downgrade()
+    assert not check_exists()
+    mine.module.upgrade()
+    assert check_exists()
+
+
 # --- Live-mode switch (ADR-0065 "Going live") ---------------------------------------
 # BILLING_STRIPE_LIVE_ENABLED is OFF by default. Off: test keys only and live events
 # refused (today's behaviour). On: live keys only and live events only. A mixed state

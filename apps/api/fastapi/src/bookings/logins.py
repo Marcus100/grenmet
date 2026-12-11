@@ -4,7 +4,9 @@ Pay-as-you-grow: seats follow headcount (``billing.seat_sync`` bills every login
 the first), so a paying business is never capped. A new invitation is refused (402
 ``LOGINS_REQUIRED``) when the business has no paying subscription:
 
-- ``active``: allowed, whatever the count;
+- ``active``: allowed, whatever the count. Stripe's ``trialing`` is stored as
+  ``active`` (``app_subscriptions.STRIPE_STATUS``): a business that started a trial
+  through Checkout has committed, so it counts as paying;
 - ``past_due``: refused with reason ``past_due`` (fix payment first);
 - no live subscription (a trial, or a lapsed one): the trial allows ``TRIAL_LOGINS``
   login, so a business already at that count is refused with reason
@@ -13,8 +15,11 @@ the first), so a paying business is never capped. A new invitation is refused (4
 Grandfathered: only a business whose ``bookings`` grant source is ``trial`` or
 ``subscription`` is checked; ``manual`` grants (staff-set, every business that existed
 before sign-up) and non-Bookings organisations are never refused, and nobody already a
-member is removed. The check runs from ``organisations.members.invite`` through
-``product_hooks.guard_invitations`` (organisations imports no Bookings code). Read-only.
+member is removed. An invitation for the ``owner`` role is never refused (a replacement
+owner). The check runs from ``organisations.members.invite`` through
+``product_hooks.guard_invitations`` (organisations imports no Bookings code), and
+again from ``accept_invitation``, so an invitation issued while paying cannot be
+redeemed after a cancel or past_due. Read-only.
 """
 
 from sqlalchemy import func, select
@@ -27,6 +32,7 @@ from src.organisations.models import (
     EntitlementSource,
     Invitation,
     Membership,
+    MembershipRole,
     MembershipStatus,
     OrganisationApp,
 )
@@ -56,8 +62,13 @@ def refusal_reason(*, statuses: set[str], logins: int) -> str | None:
     return None
 
 
-async def require_login_slot(session: AsyncSession, organisation_id: str) -> None:
-    """Raise ``LoginsRequiredError`` when a new invitation is not allowed."""
+async def require_login_slot(
+    session: AsyncSession, organisation_id: str, role: str
+) -> None:
+    """Raise ``LoginsRequiredError`` when a new invitation (or its acceptance) is not
+    allowed. An owner is always allowed, so a replacement owner is never locked out."""
+    if role == MembershipRole.OWNER.value:
+        return
     source = await session.scalar(
         select(OrganisationApp.source).where(
             OrganisationApp.organisation_id == organisation_id,
