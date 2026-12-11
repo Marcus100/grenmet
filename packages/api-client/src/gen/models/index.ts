@@ -1070,6 +1070,16 @@ export type {
   AuthListAccountAppsStatus422,
 } from "./AuthListAccountApps.js";
 export type {
+  AuthListAssignableRolesOptions,
+  AuthListAssignableRolesQuery,
+  AuthListAssignableRolesResponse,
+  AuthListAssignableRolesResponses,
+  AuthListAssignableRolesStatus200,
+  AuthListAssignableRolesStatus401,
+  AuthListAssignableRolesStatus403,
+  AuthListAssignableRolesStatus422,
+} from "./AuthListAssignableRoles.js";
+export type {
   AuthListPasskeysOptions,
   AuthListPasskeysResponse,
   AuthListPasskeysResponses,
@@ -12127,6 +12137,7 @@ export type { RoleConfiguration } from "./RoleConfiguration.js";
 export type { RoleCreate } from "./RoleCreate.js";
 export type { RolePermissionsInput } from "./RolePermissionsInput.js";
 export type { RolePublic } from "./RolePublic.js";
+export type { RolesPublic } from "./RolesPublic.js";
 export type { RoleUpdate } from "./RoleUpdate.js";
 export type { RosterAssignmentBulkCreate } from "./RosterAssignmentBulkCreate.js";
 export type { RosterAssignmentInput } from "./RosterAssignmentInput.js";
