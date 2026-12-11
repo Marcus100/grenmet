@@ -850,8 +850,13 @@ export function merge(report, gh = defaultGh, wait = pause) {
   return confirmMerged(report, gh, wait);
 }
 
-/** True or false from GitHub; null when it cannot be read (an API error is unknown, never "not queued"). */
-function inMergeQueue(gh, report) {
+/**
+ * {queued, armed} from GitHub; null when it cannot be read (an API error is
+ * unknown, never "not queued"). `armed` is auto-merge requested while the PR
+ * is not in the queue: with a required queue, `gh pr merge` arms auto-merge
+ * when checks are not green yet, and a later push would then merge unreviewed.
+ */
+function queueState(gh, report) {
   const result = gh([
     "api",
     "graphql",
@@ -864,10 +869,65 @@ function inMergeQueue(gh, report) {
   try {
     const pull = JSON.parse(result.stdout)?.data?.resource;
     if (!pull) return null;
-    return Boolean(pull.isInMergeQueue || pull.autoMergeRequest);
+    const queued = Boolean(pull.isInMergeQueue);
+    return { queued, armed: !queued && Boolean(pull.autoMergeRequest) };
   } catch {
     return null;
   }
+}
+
+/** Turns auto-merge off; the words to append to a refusal line. */
+function disarm(gh, report) {
+  const result = gh([
+    "pr",
+    "merge",
+    String(report.number),
+    "--repo",
+    report.repo,
+    "--disable-auto",
+  ]);
+  return result.status === 0
+    ? "auto-merge was disabled"
+    : `auto-merge could NOT be disabled (${firstLine(result.stderr) || "gh exited non-zero"}); disable it by hand now`;
+}
+
+function armedLine(note) {
+  return `REFUSED: the PR is armed for auto-merge but not in the merge queue (a later push would merge unreviewed); ${note}; wait for green checks, run land again`;
+}
+
+/** Updates what the polls have seen; returns a final outcome when the PR must stop waiting. */
+function trackQueue(state, gh, report, seen) {
+  if (state?.armed) {
+    if (++seen.armed > QUEUE_GRACE_POLLS)
+      return {
+        exitCode: EXIT.MERGE_UNCONFIRMED,
+        line: `NOT MERGED: ${armedLine(disarm(gh, report)).replace("REFUSED: ", "")}`,
+      };
+    return null;
+  }
+  if (state === null) {
+    // Unknown: keep waiting; the end of the wait prints QUEUED, never NOT MERGED.
+    seen.queued = true;
+    return null;
+  }
+  if (state.queued) {
+    seen.queued = true;
+    seen.missing = 0;
+    seen.armed = 0;
+    return null;
+  }
+  if (++seen.missing > QUEUE_GRACE_POLLS)
+    return {
+      exitCode: EXIT.MERGE_UNCONFIRMED,
+      line: droppedLine(seen.queued),
+    };
+  return null;
+}
+
+function droppedLine(sawQueue) {
+  return sawQueue
+    ? "NOT MERGED: the PR left the merge queue without merging (the queued checks failed or it was removed); read the queue run, fix, run land again"
+    : "NOT MERGED: the PR state is OPEN after the merge command";
 }
 
 /**
@@ -879,8 +939,7 @@ function inMergeQueue(gh, report) {
 function confirmMerged(report, gh, wait) {
   const target = [String(report.number), "--repo", report.repo];
   const maxPolls = Math.ceil((QUEUE_WAIT_MINUTES * 60) / QUEUE_POLL_SECONDS);
-  let sawQueue = false;
-  let missing = 0;
+  const seen = { armed: 0, missing: 0, queued: false };
   for (let poll = 0; poll <= maxPolls; poll++) {
     let after;
     try {
@@ -902,22 +961,10 @@ function confirmMerged(report, gh, wait) {
         exitCode: EXIT.MERGE_UNCONFIRMED,
         line: `NOT MERGED: the PR state is ${clean(after.state)} after the merge command`,
       };
-    const queued = inMergeQueue(gh, report);
-    if (queued === true) {
-      sawQueue = true;
-      missing = 0;
-    } else if (queued === null) {
-      // Unknown: keep waiting; the end of the wait prints QUEUED, never NOT MERGED.
-      sawQueue = true;
-    } else if (++missing > QUEUE_GRACE_POLLS)
-      return {
-        exitCode: EXIT.MERGE_UNCONFIRMED,
-        line: sawQueue
-          ? "NOT MERGED: the PR left the merge queue without merging (the queued checks failed or it was removed); read the queue run, fix, run land again"
-          : "NOT MERGED: the PR state is OPEN after the merge command",
-      };
+    const stop = trackQueue(queueState(gh, report), gh, report, seen);
+    if (stop) return stop;
     if (poll < maxPolls)
-      wait((sawQueue ? QUEUE_POLL_SECONDS : QUEUE_GRACE_SECONDS) * 1000);
+      wait((seen.queued ? QUEUE_POLL_SECONDS : QUEUE_GRACE_SECONDS) * 1000);
   }
   return {
     exitCode: EXIT.WAIT,
@@ -945,10 +992,15 @@ function settledState(pull, options, gh) {
   if (pull.state === "MERGED")
     return { exitCode: EXIT.READY, line: `MERGED ${clean(pull.mergedAt)}` };
   if (pull.state === "OPEN" && pull.baseRefName === BASE) {
-    const queued = inMergeQueue(gh, {
-      number: options.number,
-      repo: options.repo,
-    });
+    const target = { number: options.number, repo: options.repo };
+    const state = queueState(gh, target);
+    // Armed but not queued: never leave it armed, and never merge over it.
+    if (state?.armed)
+      return {
+        exitCode: EXIT.BLOCKED,
+        line: armedLine(disarm(gh, target)),
+      };
+    const queued = state === null ? null : state.queued;
     if (queued === true)
       return {
         exitCode: EXIT.WAIT,

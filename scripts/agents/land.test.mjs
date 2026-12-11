@@ -52,6 +52,10 @@ const QUEUED_LINE = /^QUEUED:/mu;
 const NOT_MERGED_ANY = /NOT MERGED/u;
 const QUEUED_UNKNOWN = /^QUEUED-UNKNOWN:/mu;
 const READY = /^READY$/mu;
+const ARMED =
+  /^REFUSED: the PR is armed for auto-merge but not in the merge queue/mu;
+const ARMED_NOT_MERGED = /^NOT MERGED: the PR is armed for auto-merge/mu;
+const NOT_DISABLED = /could NOT be disabled/u;
 const MERGED = /^MERGED 2026-12-05T18:00:00Z$/mu;
 const REFUSED = /^REFUSED: --merge only merges a READY pull request/mu;
 const WAIT_RUNNING = /^WAIT: 1 check\(s\) still running: Build Web Apps$/mu;
@@ -166,6 +170,8 @@ function fakeGh({
   runs,
   timelineFails = false,
   queue,
+  armed = false,
+  disableFails = false,
   alreadyQueued = false,
   graphqlFails = false,
   graphqlFailsAlways = false,
@@ -206,6 +212,14 @@ function fakeGh({
             stdout: "",
           }
         : ok(checks);
+    if (
+      group === "pr" &&
+      action === "merge" &&
+      args.includes("--disable-auto")
+    ) {
+      state.disarmed = true;
+      return disableFails ? { status: 1, stderr: "403\n", stdout: "" } : ok("");
+    }
     if (group === "pr" && action === "merge") {
       if (mergeFails)
         return { status: 1, stderr: "head changed\n", stdout: "" };
@@ -220,10 +234,19 @@ function fakeGh({
       const late = queue?.appearsAfter ?? 0;
       const queued =
         alreadyQueued ||
-        (state.enqueued && !queue.dropped && state.graphqlCalls > late);
+        (state.enqueued &&
+          !queue.armed &&
+          !queue.dropped &&
+          state.graphqlCalls > late);
       return ok({
         data: {
-          resource: { autoMergeRequest: null, isInMergeQueue: queued },
+          resource: {
+            autoMergeRequest:
+              !state.disarmed && (armed || (state.enqueued && queue?.armed))
+                ? { enabledAt: MERGED_AT }
+                : null,
+            isInMergeQueue: queued,
+          },
         },
       });
     }
@@ -297,9 +320,15 @@ function land(argv, scenario = {}) {
     wait: () => waits.push(1),
   });
   const merges = calls.filter(
-    ([group, action]) => group === "pr" && action === "merge"
+    ([group, action, ...rest]) =>
+      group === "pr" && action === "merge" && !rest.includes("--disable-auto")
+  );
+  const disables = calls.filter(
+    ([group, action, ...rest]) =>
+      group === "pr" && action === "merge" && rest.includes("--disable-auto")
   );
   return {
+    disables,
     calls,
     cleanups,
     exitCode,
@@ -1160,4 +1189,32 @@ test("run as a command: bad arguments exit 2 with the usage line", () => {
   const result = spawnSync("node", [SCRIPT, "--merge"], { encoding: "utf8" });
   assert.equal(result.status, EXIT.USAGE);
   assert.match(result.stderr, USAGE);
+});
+
+test("a PR armed for auto-merge but not queued is refused and disarmed", () => {
+  for (const argv of [["7"], ["7", "--merge"]]) {
+    const { exitCode, text, merges, disables } = land(argv, { armed: true });
+    assert.equal(exitCode, EXIT.BLOCKED);
+    assert.match(text, ARMED);
+    assert.deepEqual(merges, []);
+    assert.equal(disables.length, 1);
+  }
+});
+
+test("an armed PR whose auto-merge cannot be disabled says so", () => {
+  const { exitCode, text } = land(["7", "--merge"], {
+    armed: true,
+    disableFails: true,
+  });
+  assert.equal(exitCode, EXIT.BLOCKED);
+  assert.match(text, NOT_DISABLED);
+});
+
+test("a merge command that only armed auto-merge is disarmed, never left armed", () => {
+  const { exitCode, text, disables } = land(["7", "--merge"], {
+    queue: { armed: true, polls: 99 },
+  });
+  assert.equal(exitCode, EXIT.MERGE_UNCONFIRMED);
+  assert.match(text, ARMED_NOT_MERGED);
+  assert.equal(disables.length, 1);
 });

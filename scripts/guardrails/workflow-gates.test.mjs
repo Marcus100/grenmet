@@ -83,6 +83,10 @@ function runWeb(results) {
   }).status;
 }
 
+const MERGE_GROUP_TRIGGER = /^\s*merge_group:/mu;
+const ARMED_CHECK = /armed: !queued && Boolean\(pull\.autoMergeRequest\)/u;
+const DISABLE_AUTO = /--disable-auto/u;
+
 test("web gate accepts intentional empty selection, rejects unexpected skips and failures", () => {
   assert.equal(runWeb(webResults()), 0);
   const omitted = webResults(false);
@@ -725,6 +729,17 @@ test("permissions guardrail rejects shorthand and misplaced blocks (#2372)", () 
 test("the Turbo remote cache token is never exchanged for a pull request or a merge group (#3268)", () => {
   const source = readFileSync(".github/actions/setup-node/action.yml", "utf8");
   assert.match(source, NO_CACHE_TOKEN);
+});
+
+test("web, api and api-client CI run on the merge queue's merge_group event (#3268)", () => {
+  for (const name of ["ci-web.yml", "ci-api.yml", "ci-api-client.yml"])
+    assert.match(readWorkflow(name), MERGE_GROUP_TRIGGER, name);
+});
+
+test("land.mjs refuses a PR armed for auto-merge but not queued (#3268)", () => {
+  const source = readFileSync("scripts/agents/land.mjs", "utf8");
+  assert.match(source, ARMED_CHECK);
+  assert.match(source, DISABLE_AUTO);
 });
 
 test("a label edit never cancels the API breaking-changes run for a push (#3146)", () => {

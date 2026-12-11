@@ -172,6 +172,9 @@ export function parseArgs(argv) {
   return { ...options, number };
 }
 
+// Later dev commits to search for a run when a queued PR's own commit has none.
+const LATER_COMMITS = 20;
+
 function json(gh, args) {
   const result = gh(args);
   if (result.status !== 0) return null;
@@ -502,22 +505,48 @@ function codeScanning(gh, repo, number, head) {
     );
 }
 
+function devRunsAt(gh, options, sha) {
+  return json(gh, [
+    "run",
+    "list",
+    "--repo",
+    options.repo,
+    "--branch",
+    "dev",
+    "--commit",
+    sha,
+    "--json",
+    "databaseId,status,conclusion,name",
+  ]);
+}
+
+/**
+ * The dev runs that cover a merge commit. A merge queue lands a group of PRs as
+ * one push: only the newest merge commit gets a dev push run, so an earlier
+ * entry has none of its own. Then use the first later dev commit that has runs
+ * (those runs build a tree that contains the PR).
+ */
+function devRunsCovering(gh, options, sha) {
+  const own = devRunsAt(gh, options, sha);
+  if (Array.isArray(own) && own.length > 0) return own;
+  const compare = json(gh, [
+    "api",
+    `repos/${options.repo}/compare/${sha}...dev`,
+  ]);
+  const later = Array.isArray(compare?.commits) ? compare.commits : [];
+  for (const commit of later.slice(0, LATER_COMMITS)) {
+    if (!FULL_SHA.test(commit?.sha ?? "")) continue;
+    const runs = devRunsAt(gh, options, commit.sha);
+    if (Array.isArray(runs) && runs.length > 0) return runs;
+  }
+  return own;
+}
+
 /** Dev run of the merge commit: wait (bounded), then pass, fail or timeout. */
 export function waitForDev(gh, options, sha, { wait, now }) {
   const deadline = now() + options.waitMinutes * MINUTE * MS;
   while (true) {
-    const runs = json(gh, [
-      "run",
-      "list",
-      "--repo",
-      options.repo,
-      "--branch",
-      "dev",
-      "--commit",
-      sha,
-      "--json",
-      "databaseId,status,conclusion,name",
-    ]);
+    const runs = devRunsCovering(gh, options, sha);
     if (
       Array.isArray(runs) &&
       runs.length > 0 &&

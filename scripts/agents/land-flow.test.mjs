@@ -95,6 +95,7 @@ function fakeGh({
   inline = [],
   commits = [HEAD, H1, H2],
   commentFails = false,
+  laterCommits = null,
   userFails = false,
   secondHead,
   files = ["docs/note.md"],
@@ -135,8 +136,14 @@ function fakeGh({
     if (group === "api" && action.includes("/commits"))
       return ok([commits.map((sha) => ({ sha }))]);
     if (group === "run" && action === "view") return ok(LOG);
-    if (group === "run" && action === "list")
+    if (group === "api" && action.includes("/compare/"))
+      return laterCommits === null
+        ? { status: 1, stderr: "404", stdout: "" }
+        : ok({ commits: laterCommits.map((sha) => ({ sha })) });
+    if (group === "run" && action === "list") {
+      if (laterCommits && !args.includes(laterCommits.at(-1))) return ok([]);
       return ok(devRuns[Math.min(counters.dev++, devRuns.length - 1)]);
+    }
     if (group === "api" && action.includes("/issues/"))
       return ok([issueComments]);
     if (
@@ -491,6 +498,19 @@ test("waitForDev waits for completion", () => {
     }
   );
   assert.equal(result.state, "pass");
+});
+
+test("waitForDev uses the first later dev commit when a queued PR has no run of its own", () => {
+  const later = "c".repeat(40);
+  const { gh, calls } = fakeGh({ laterCommits: [later] });
+  const result = waitForDev(
+    gh,
+    { pollSeconds: 10, repo: REPO, waitMinutes: 5 },
+    MERGE_SHA,
+    { now: () => 0, wait: () => undefined }
+  );
+  assert.equal(result.state, "pass");
+  assert.ok(calls.some((args) => args.includes(later)));
 });
 
 test("cleanWorktree removes only in a linked, clean worktree", () => {
