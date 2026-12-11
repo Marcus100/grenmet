@@ -482,6 +482,7 @@ def _open_step_up_gate(
         get_current_mfa_superuser,
         get_step_up_superuser,
         require_console_step_up,
+        require_holder_step_up,
     )
 
     async def no_step_up(*_args: object, **_kwargs: object) -> None:
@@ -500,11 +501,14 @@ def _open_step_up_gate(
         else get_current_active_superuser
     )
     app.dependency_overrides[require_console_step_up] = open_console_gate
+    # The keyed variant for routes that hold a global key (#3424): its key check stays.
+    app.dependency_overrides[require_holder_step_up] = open_console_gate
     try:
         yield
     finally:
         app.dependency_overrides.pop(get_step_up_superuser, None)
         app.dependency_overrides.pop(require_console_step_up, None)
+        app.dependency_overrides.pop(require_holder_step_up, None)
 
 
 @pytest.fixture

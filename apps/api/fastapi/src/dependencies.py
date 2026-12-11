@@ -492,6 +492,38 @@ def require_global_permission(permission_key: str) -> Callable[..., Awaitable[Us
     return dependency
 
 
+async def require_holder_step_up(
+    current_user: CurrentUser, session: SessionDep, token: TokenDep
+) -> None:
+    """The step-up half of ``require_global_permission_step_up``.
+
+    A superuser gets exactly ``StepUpAdminUser``'s checks (their own authenticator, an
+    MFA-passed session, a fresh step-up). Anyone else needs an MFA-passed session with a
+    fresh step-up, the proof non-superuser staff already use (``step_up.require_step_up``).
+    Its own function so the tests can open it and the step-up guard test can name it."""
+    from src.auth import step_up
+
+    if current_user.is_superuser:
+        superuser_mfa.require_superuser_mfa(current_user)
+    await step_up.require_step_up(session, current_user, token)
+
+
+def require_global_permission_step_up(
+    permission_key: str,
+) -> Callable[..., Awaitable[User]]:
+    """``require_global_permission`` plus a fresh step-up, for routes that were
+    superuser-only with step-up (#3424). Same definition-time checks on the key."""
+    holds_key = require_global_permission(permission_key)
+
+    async def dependency(
+        user: Annotated[User, Depends(holds_key)],
+        _step_up: Annotated[None, Depends(require_holder_step_up)],
+    ) -> User:
+        return user
+
+    return dependency
+
+
 async def get_current_mfa_user_manager(
     current_user: CurrentUser, session: SessionDep, token: TokenDep
 ) -> User:
