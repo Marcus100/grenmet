@@ -2343,7 +2343,7 @@ department; transfers and supervisors across organisations are rejected.
 
 `approval_authority` (the `can_approve_*` flags) on `UserProfilePublic` and on the body of `PATCH /api/v1/hr/employment/{user_id}` is **deprecated** (#3244): no approval reads it, permission keys and named approvers decide. Responses still carry the stored values; the PATCH accepts the field and ignores it. It is removed, with its column, one release later.
 
-`PATCH /api/v1/hr/employment/{user_id}` (a department transfer, any status change, or setting an end date on any day; clearing one is not checked; a status change checks organisation-wide roles too) and `POST /api/v1/hr/setup/staff/{user_id}/offboard` end the person's roles; when an ended role is a console role they answer 403 unless the session passed console step-up (no GMS portal exception), checked before any write (#3344). The same holds for `POST /api/v1/hr/org/staff` and `PUT /api/v1/hr/setup/staff/{user_id}` on a department transfer (#3307).
+`PATCH /api/v1/hr/employment/{user_id}` (a department transfer, any status change, or setting an end date on any day; a change that makes the record live again, by clearing or moving a past end date forward or setting status back to ACTIVE, is checked too when a console role would come back into effect (#3347); a status change checks organisation-wide roles too) and `POST /api/v1/hr/setup/staff/{user_id}/offboard` end the person's roles; when an ended role is a console role they answer 403 unless the session passed console step-up (no GMS portal exception), checked before any write (#3344). The same holds for `POST /api/v1/hr/org/staff` and `PUT /api/v1/hr/setup/staff/{user_id}` on a department transfer (#3307).
 
 ### CAP hazard profiles
 
