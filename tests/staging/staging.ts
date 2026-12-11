@@ -8,6 +8,7 @@ import { claimTotp } from "../kit/totp";
 import {
   accessHeadersFor,
   type CloudflareAccessCredentials,
+  routeEventsRequest,
 } from "./access-headers";
 import {
   conditionsFor,
@@ -151,10 +152,9 @@ export const test = base.extend<StagingOptions & { slowNetwork: undefined }>({
   cloudflareAccess: [undefined, { option: true }],
   eventsAccess: [false, { option: true }],
   // Adds the Access headers to requests for the Events origin, and only in the
-  // journeys that opt in (eventsAccess). A redirect is returned to the browser
-  // unfollowed (maxRedirects 0), so the headers never reach the Access login host
-  // (the rule in scripts/production/smoke.mjs). A failure aborts the request with a
-  // fixed reason and never rethrows: a thrown error's call log can echo the headers.
+  // journeys that opt in (eventsAccess). The request is made with Node's fetch, not
+  // a Playwright request, so no Playwright log can hold the headers; see
+  // routeEventsRequest for the redirect and error rules.
   accessHeaders: [
     async ({ context, cloudflareAccess, eventsAccess, stagingDomain }, use) => {
       if (
@@ -168,23 +168,26 @@ export const test = base.extend<StagingOptions & { slowNetwork: undefined }>({
         await context.route(
           `https://events.${stagingDomain}/**`,
           async (route) => {
-            const extra = accessHeadersFor(
-              route.request().url(),
-              stagingDomain,
-              cloudflareAccess
+            const request = route.request();
+            const decision = await routeEventsRequest(
+              {
+                url: request.url(),
+                method: request.method(),
+                headers: request.headers(),
+                body: request.postDataBuffer(),
+              },
+              { domain: stagingDomain, credentials: cloudflareAccess }
             );
-            if (!extra) {
+            if (decision.kind === "fallback") {
               await route.fallback();
-              return;
-            }
-            try {
-              const response = await route.fetch({
-                headers: { ...route.request().headers(), ...extra },
-                maxRedirects: 0,
-              });
-              await route.fulfill({ response });
-            } catch {
+            } else if (decision.kind === "abort") {
               await route.abort("failed").catch(() => undefined);
+            } else {
+              await route.fulfill({
+                status: decision.status,
+                headers: decision.headers,
+                body: Buffer.from(decision.body),
+              });
             }
           }
         );
