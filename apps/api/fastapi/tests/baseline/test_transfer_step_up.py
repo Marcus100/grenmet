@@ -8,8 +8,10 @@ from typing import Any
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit.models import AuditEntry
 from src.auth import step_up
 from src.auth.models import (
     RoleAssignmentScope,
@@ -644,3 +646,229 @@ def test_console_guard_is_a_required_keyword(function: Any) -> None:
     parameter = inspect.signature(function).parameters["console_guard"]
     assert parameter.kind is inspect.Parameter.KEYWORD_ONLY
     assert parameter.default is inspect.Parameter.empty
+
+
+async def _set_employment(
+    db: AsyncSession,
+    person_id: uuid.UUID,
+    *,
+    status: EmploymentStatus = EmploymentStatus.ACTIVE,
+    end_date: Any = None,
+) -> None:
+    record = await employment_for(db, person_id)
+    assert record is not None
+    record.status = status
+    record.end_date = end_date
+    db.add(record)
+    await db.commit()
+
+
+async def _record_state(db: AsyncSession, person_id: uuid.UUID) -> tuple[Any, Any]:
+    db.expire_all()
+    record = await employment_for(db, person_id)
+    assert record is not None
+    return record.status, record.end_date
+
+
+async def _employee_updates(db: AsyncSession, person_id: uuid.UUID) -> int:
+    db.expire_all()
+    record = await employment_for(db, person_id)
+    assert record is not None
+    rows = await db.scalars(
+        select(AuditEntry).where(
+            AuditEntry.record_type == "employment_record",
+            AuditEntry.record_id == str(record.id),
+            AuditEntry.action == "update",
+        )
+    )
+    return len(rows.all())
+
+
+# Restoring employment brings console roles back into effect (#3347).
+
+
+@pytest.mark.asyncio
+async def test_clearing_a_past_end_date_needs_step_up_for_a_console_role(
+    async_client: AsyncClient, db_async: AsyncSession, real_gate: list[str]
+) -> None:
+    caller, person, _ = await _person(db_async, "console-tsu")
+    pid = person.id
+    past = local_today() - timedelta(days=3)
+    await _set_employment(db_async, pid, end_date=past)
+
+    response = await async_client.patch(
+        EMPLOYMENT.format(pid),
+        json={"employment": {"end_date": None}},
+        headers=_headers(caller),
+    )
+
+    assert response.status_code == 403, response.text
+    assert real_gate == ["step-up"]
+    assert await _record_state(db_async, pid) == (EmploymentStatus.ACTIVE, past)
+
+
+@pytest.mark.asyncio
+async def test_moving_a_past_end_date_forward_needs_step_up_for_a_console_role(
+    async_client: AsyncClient, db_async: AsyncSession, real_gate: list[str]
+) -> None:
+    caller, person, _ = await _person(db_async, "console-tsu")
+    pid = person.id
+    past = local_today() - timedelta(days=3)
+    await _set_employment(db_async, pid, end_date=past)
+
+    response = await async_client.patch(
+        EMPLOYMENT.format(pid),
+        json={
+            "employment": {"end_date": (local_today() + timedelta(days=30)).isoformat()}
+        },
+        headers=_headers(caller),
+    )
+
+    assert response.status_code == 403, response.text
+    assert real_gate == ["step-up"]
+    assert await _record_state(db_async, pid) == (EmploymentStatus.ACTIVE, past)
+
+
+@pytest.mark.asyncio
+async def test_reactivating_status_needs_step_up_for_a_legacy_console_link(
+    async_client: AsyncClient, db_async: AsyncSession, real_gate: list[str]
+) -> None:
+    caller, person, _ = await _person(db_async, "tsu-ordinary")
+    pid = person.id
+    await _console_link_only(db_async, pid)
+    await _set_employment(db_async, pid, status=EmploymentStatus.INACTIVE)
+
+    response = await async_client.patch(
+        EMPLOYMENT.format(pid),
+        json={"employment": {"status": "ACTIVE"}},
+        headers=_headers(caller),
+    )
+
+    assert response.status_code == 403, response.text
+    assert real_gate == ["step-up"]
+    assert await _record_state(db_async, pid) == (EmploymentStatus.INACTIVE, None)
+
+
+@pytest.mark.asyncio
+async def test_reactivating_status_needs_step_up_for_a_console_assignment(
+    async_client: AsyncClient, db_async: AsyncSession, real_gate: list[str]
+) -> None:
+    caller, person, _ = await _person(db_async, "console-tsu")
+    pid = person.id
+    await _set_employment(db_async, pid, status=EmploymentStatus.INACTIVE)
+
+    response = await async_client.patch(
+        EMPLOYMENT.format(pid),
+        json={"employment": {"status": "ACTIVE"}},
+        headers=_headers(caller),
+    )
+
+    assert response.status_code == 403, response.text
+    assert real_gate == ["step-up"]
+    assert await _record_state(db_async, pid) == (EmploymentStatus.INACTIVE, None)
+
+
+@pytest.mark.asyncio
+async def test_restoring_employment_succeeds_once_step_up_passes_and_is_audited(
+    async_client: AsyncClient, db_async: AsyncSession, passing_gate: list[str]
+) -> None:
+    caller, person, _ = await _person(db_async, "console-tsu")
+    pid = person.id
+    await _set_employment(db_async, pid, end_date=local_today() - timedelta(days=3))
+    headers = _headers(caller)
+    before = await _employee_updates(db_async, pid)
+
+    response = await async_client.patch(
+        EMPLOYMENT.format(pid),
+        json={"employment": {"end_date": None}},
+        headers=headers,
+    )
+
+    assert response.status_code == 200, response.text
+    assert passing_gate == ["step-up"]
+    assert await _record_state(db_async, pid) == (EmploymentStatus.ACTIVE, None)
+    assert await _employee_updates(db_async, pid) > before
+
+
+@pytest.mark.asyncio
+async def test_restoring_employment_with_only_ordinary_roles_needs_no_step_up(
+    async_client: AsyncClient, db_async: AsyncSession, real_gate: list[str]
+) -> None:
+    caller, person, _ = await _person(db_async, "tsu-ordinary")
+    pid = person.id
+    await _set_employment(db_async, pid, end_date=local_today() - timedelta(days=3))
+
+    response = await async_client.patch(
+        EMPLOYMENT.format(pid),
+        json={"employment": {"end_date": None}},
+        headers=_headers(caller),
+    )
+
+    assert response.status_code == 200, response.text
+    assert real_gate == []
+
+
+@pytest.mark.asyncio
+async def test_an_unrelated_edit_needs_no_step_up_even_with_a_console_role(
+    async_client: AsyncClient, db_async: AsyncSession, real_gate: list[str]
+) -> None:
+    """The record is live and stays live: nothing comes back into effect."""
+    caller, person, _ = await _person(db_async, "console-tsu")
+
+    response = await async_client.patch(
+        EMPLOYMENT.format(person.id),
+        json={"employment": {"position": "Officer"}},
+        headers=_headers(caller),
+    )
+
+    assert response.status_code == 200, response.text
+    assert real_gate == []
+
+
+@pytest.mark.asyncio
+async def test_setting_the_end_date_to_today_restores_and_needs_step_up(
+    async_client: AsyncClient, db_async: AsyncSession, real_gate: list[str]
+) -> None:
+    """The last day is still worked, so an end date of today makes the record live
+    again, and the console role with it (#3453)."""
+    caller, person, _ = await _person(db_async, "console-tsu")
+    pid = person.id
+    past = local_today() - timedelta(days=3)
+    await _set_employment(db_async, pid, end_date=past)
+
+    response = await async_client.patch(
+        EMPLOYMENT.format(pid),
+        json={"employment": {"end_date": local_today().isoformat()}},
+        headers=_headers(caller),
+    )
+
+    assert response.status_code == 403, response.text
+    assert real_gate == ["step-up"]
+    assert await _record_state(db_async, pid) == (EmploymentStatus.ACTIVE, past)
+
+
+@pytest.mark.asyncio
+async def test_status_and_end_date_in_one_request_restore_and_need_step_up(
+    async_client: AsyncClient, db_async: AsyncSession, real_gate: list[str]
+) -> None:
+    caller, person, _ = await _person(db_async, "console-tsu")
+    pid = person.id
+    past = local_today() - timedelta(days=3)
+    await _set_employment(
+        db_async, pid, status=EmploymentStatus.TERMINATED, end_date=past
+    )
+
+    response = await async_client.patch(
+        EMPLOYMENT.format(pid),
+        json={
+            "employment": {
+                "status": "ACTIVE",
+                "end_date": (local_today() + timedelta(days=30)).isoformat(),
+            }
+        },
+        headers=_headers(caller),
+    )
+
+    assert response.status_code == 403, response.text
+    assert real_gate == ["step-up"]
+    assert await _record_state(db_async, pid) == (EmploymentStatus.TERMINATED, past)

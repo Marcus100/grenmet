@@ -31,7 +31,7 @@ attendees and September 30 decision. Link evidence rather than copy status table
 Decision: **pending**. Decision authority: Eugine. Decision date/reason: **not
 recorded**. No deployment or external submission has been performed by this agent.
 
-Supporting records: [delivery plan](../portfolio/gaa-gms-september-delivery.md),
+Supporting records: [delivery plan](../archive/gaa-gms-september-delivery.md),
 [findings](launch-findings.md), [recovery checklist](september-launch-recovery.md),
 [pilot proposals](../products/gaa-clean-quality-cms-proposals.md) and
-[FastAPI schema review](../api/schema-review-2026-09-23.md).
+[FastAPI schema review](../archive/schema-review-2026-09-23.md).

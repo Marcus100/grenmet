@@ -20,6 +20,7 @@ from src.auth import (
     app_service,
     breached_passwords,
     confirm_identity,
+    dob,
     email_change,
     password_add,
     service,
@@ -39,11 +40,12 @@ from src.auth.constants import (
     SUCCESS_USER_DELETED,
 )
 from src.auth.exceptions import SuperuserByInvitationError
-from src.auth.models import User
+from src.auth.models import AddressParish, User
 from src.auth.schemas import (
     AccountProfilePublic,
     AccountProfileUpdate,
     AddPassword,
+    GrenadaAddress,
     UpdatePassword,
     UserCreate,
     UserDeleteMe,
@@ -204,7 +206,7 @@ async def read_user_me(current_user: OwnAccountAnyUser) -> Any:
         },
         status.HTTP_409_CONFLICT: {
             "model": ApiError,
-            "description": "Email already exists",
+            "description": "Email already exists, or the account has been deleted",
         },
         status.HTTP_429_TOO_MANY_REQUESTS: {
             "model": ApiError,
@@ -220,6 +222,17 @@ async def update_user_me(
     )
 
 
+def _own_address(user: User) -> GrenadaAddress | None:
+    if not (user.address_line_1 and user.address_town and user.address_parish):
+        return None
+    return GrenadaAddress(
+        line_1=user.address_line_1,
+        line_2=user.address_line_2,
+        town=user.address_town,
+        parish=AddressParish(user.address_parish),
+    )
+
+
 def _account_profile(user: User) -> AccountProfilePublic:
     return AccountProfilePublic(
         email=user.email,
@@ -229,6 +242,10 @@ def _account_profile(user: User) -> AccountProfilePublic:
         phone=user.contact_phone,
         title=user.title,
         middle_name=user.middle_name,
+        date_of_birth=user.date_of_birth,
+        kid_safe_defaults=dob.kid_safe_defaults(user),
+        date_of_birth_ever_set=user.date_of_birth_ever_set,
+        address=_own_address(user),
     )
 
 
@@ -256,16 +273,28 @@ async def read_my_profile(*, current_user: OwnAccountUser) -> Any:
     summary="Update my profile",
     description=(
         "Save the signed-in person's own title, first name, middle name, last name and "
-        "phone number. A field left out is not changed. The title is one of the HR "
+        "phone number, optional date of birth and optional postal address in Grenada. A field left out is not changed. The title is one of the HR "
         "profile's honorifics (MR, MRS, MS, MISS, DR); the middle name is at most 100 "
         "characters. The phone number is a contact detail: it is "
         "normalised to E.164, nothing is sent, and it is not a sign-in factor; a "
-        "blank or null phone removes it. "
+        "blank or null phone removes it. The date of birth is optional: once set it "
+        "can only be moved later or removed; an earlier date, or adding one again "
+        "after removal, is refused with 403 (Barrels support can do both). Null "
+        "removes it. The address (line 1, optional line 2, town or village, parish) "
+        "is saved as a whole; null removes it. "
         "Accepts an account token or the account app's session."
     ),
     responses={
         **AUTHENTICATED,
         status.HTTP_200_OK: {"description": "Profile saved"},
+        status.HTTP_403_FORBIDDEN: {
+            "model": ApiError,
+            "description": "Date of birth moved earlier, or added again after removal",
+        },
+        status.HTTP_409_CONFLICT: {
+            "model": ApiError,
+            "description": "The account has been deleted",
+        },
         status.HTTP_429_TOO_MANY_REQUESTS: {
             "model": RateLimitedBody,
             "description": "Too many changes; try again later",
@@ -731,7 +760,7 @@ _GMS_PORTAL_USER_FIELDS = frozenset(
     "/{user_id}",
     response_model=UserPublic,
     summary="Update user by ID",
-    description="Update a user within active management scope. Scoped managers may correct names and titles; global account security, activation and platform/app privileges are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. The GMS portal's own session is exempt only for is_active, cms_access and names. Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
+    description="Update a user within active management scope. Scoped managers may correct names and titles; global account security, activation and platform/app privileges are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. The GMS portal's own session is exempt only for is_active, cms_access and names, except that reactivating an account that holds a console role or is a superuser needs a real step-up too. Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
     responses={
         status.HTTP_200_OK: {"description": "User updated"},
         status.HTTP_403_FORBIDDEN: {
@@ -741,7 +770,7 @@ _GMS_PORTAL_USER_FIELDS = frozenset(
         status.HTTP_404_NOT_FOUND: {"model": ApiError, "description": "User not found"},
         status.HTTP_409_CONFLICT: {
             "model": ApiError,
-            "description": "Email already exists, or removing superuser status or deactivating the account would leave no active superuser",
+            "description": "Email already exists, the account has been deleted, or removing superuser status or deactivating the account would leave no active superuser",
         },
     },
 )
@@ -775,6 +804,12 @@ async def update_user(
     if not db_user:
         raise NotFoundError(ERROR_USER_NOT_FOUND)
     await service.require_user_management(session, current_user, db_user)
+    if user_in.is_active is True:
+        # Reactivation revives the console roles a deactivation left in place (#3453).
+        # Read-only, before any lock or write, so a refusal changes nothing.
+        await step_up.require_step_up_to_reactivate(
+            session, current_user, token, db_user
+        )
     if not current_user.is_superuser and (
         db_user.is_superuser
         or current_user.id == db_user.id

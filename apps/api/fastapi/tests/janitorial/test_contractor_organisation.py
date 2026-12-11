@@ -1,6 +1,7 @@
 """Linking a contractor to the organisation that owns its uploads (#2926 slice 1)."""
 
 import asyncio
+import logging
 from collections.abc import Callable
 from datetime import timedelta
 from uuid import UUID, uuid4
@@ -111,6 +112,29 @@ async def test_only_scope_managers_and_superusers_may_set_the_organisation(
     async with api(*MANAGER) as client:
         assert (await _contractor(client, "CleanCo"))["organisationId"] is None
         assert (await _contractor(client, "Plain"))["organisationId"] is None
+
+
+async def test_a_denied_contractor_link_is_logged(
+    api: Callable[..., httpx.AsyncClient], caplog: pytest.LogCaptureFixture
+) -> None:
+    async with api(*MANAGER) as client:
+        made = (
+            await client.post(f"{BASE}/contractors", json={"name": "CleanCo"})
+        ).json()
+    caplog.set_level(logging.WARNING)
+    async with api(*STAFF_ONLY) as client:
+        on_create = await client.post(
+            f"{BASE}/contractors",
+            json={"name": "Other", "organisationSlug": "cleanco"},
+        )
+        on_put = await _put(client, made, "cleanco")
+    assert (on_create.status_code, on_put.status_code) == (403, 403)
+    keys = [
+        getattr(r, "permission_key", None)
+        for r in caplog.records
+        if r.message == "Permission denied"
+    ]
+    assert keys == ["janitorial.scope.manage"] * 2
 
 
 async def test_a_superuser_may_link(
@@ -642,11 +666,11 @@ def test_the_migration_downgrades_by_dropping_only_the_index(
     )
     with fresh_weather_engine.begin() as connection:
         config.attributes["connection"] = connection
-        command.upgrade(config, "head")
+        command.upgrade(config, "janitorial_0005")
         assert connection.scalar(probe) == 1
         command.downgrade(config, "janitorial_0004")
         assert connection.scalar(probe) == 0
-        command.upgrade(config, "head")
+        command.upgrade(config, "janitorial_0005")
         assert connection.scalar(probe) == 1
 
 

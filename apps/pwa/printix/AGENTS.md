@@ -9,7 +9,7 @@ this app does all gate scanning. Address `https://scan.barrels.gd` is kept.
 Port **3064** (local dev only). React app built with Vite (app-first, no Next.js,
 owner decision 16 Nov 2026), written to `out/` as files only. Entry `index.html`,
 start `src/main.tsx`, manifest `public/manifest.webmanifest`, response headers
-`public/_headers`. Live on Cloudflare Pages project `printix-scanner` (direct
+`public/_headers`. Hosted on Cloudflare Pages project `printix-scanner` (direct
 upload of `out/`; build with `VITE_API_URL=https://api.barrels.gd`; a build
 without it shows "not connected" and checks nothing). Deploy, staging copy and
 CORS steps: `docs/products/events-scanner-app.md`. Lane spec

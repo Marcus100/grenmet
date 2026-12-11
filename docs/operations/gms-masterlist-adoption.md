@@ -42,7 +42,7 @@ These are title-based discovery links, not confirmed equivalence. Underlying doc
 | MET QM-003; MET SOP-007/018/032; CAS gap analysis | F04/E11 competency | Confirm assessment evidence and assessors; a staff grade or training attendance is not an assessment result. |
 | MET SOP-029 | SOP-SYS-001; F03 continuity | Compare institutional continuity procedure with technical recovery runbooks and observed exercises. |
 
-F/E identifiers refer to the [GMS strategy backlog](../internal/gms-product-strategy-and-roadmap.md). This crosswalk refines those packages instead of creating a competing roadmap.
+F/E identifiers refer to the [GMS strategy backlog](../archive/gms-product-strategy-and-roadmap.md). This crosswalk refines those packages instead of creating a competing roadmap.
 
 ## Reconciliation queue
 

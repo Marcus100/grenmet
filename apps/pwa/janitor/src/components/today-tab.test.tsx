@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TodayTab } from "@/components/today-tab";
+import { reportError } from "@/lib/report-error";
 import { JanitorSession, parseLogin } from "@/lib/session";
 import {
   countCalls,
@@ -16,6 +17,8 @@ import {
   ORIGIN,
   routeFetch,
 } from "@/test/janitor-fetch";
+
+vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 
 // The camera needs a phone; the test stands in with a button that "reads" a label.
 vi.mock("@barrelsgd/pwa-kit/components/barcode-camera", () => ({
@@ -35,6 +38,7 @@ const START = "POST /api/v1/janitorial/me/visits";
 const PROBLEMS = "POST /api/v1/janitorial/me/problems";
 const COMPLETE = "POST /api/v1/janitorial/me/visits/";
 const VISIT_ID = "11111111-2222-4333-8444-555555555555";
+const CLOCK = "POST /api/v1/janitorial/me/shift-assignments/";
 const SHIFT_ID = "99999999-2222-4333-8444-555555555555";
 
 // Noon in Grenada on the fixtures' work date, so the tests do not depend on the real date.
@@ -44,6 +48,15 @@ const RE_NO_SHIFT = /No shift today/u;
 const RE_NOT_ON_SHIFT = /not on your shift now/u;
 const RE_NOT_RECOGNISED = /label was not recognised/u;
 const RE_TRY_AGAIN = /Try again/u;
+const RE_CLOCKED_IN = /You are clocked in/u;
+const RE_ALREADY = /already clocked in/u;
+const RE_WINDOW = /15 minutes before your shift/u;
+const RE_OFFLINE = /No connection/u;
+const RE_CANNOT_USE = /cannot use Janitor/u;
+const RE_PHONE_CLOCK = /date and time/u;
+const RE_REFRESH = /Refresh and check your shift/u;
+const RE_WRONG = /Something went wrong/u;
+const RE_ENDED = /session has ended/u;
 const RE_EMAIL = /email/u;
 
 const shift = {
@@ -401,6 +414,31 @@ describe("Today tab", () => {
     ).toBeInTheDocument();
   });
 
+  it("opens My reports from Today and lists what was sent", async () => {
+    routeFetch({
+      [SHIFTS]: () => json(200, [shift]),
+      [VISITS]: () => json(200, []),
+      "GET /api/v1/janitorial/me/problems": () =>
+        json(200, [
+          {
+            id: VISIT_ID,
+            areaId: 8,
+            areaCode: "a8",
+            areaName: "Lobby",
+            category: "spill",
+            description: "Water on the floor",
+            status: "open",
+            reportedAt: "2026-12-10T10:00:00Z",
+            resolvedAt: null,
+            photos: [],
+          },
+        ]),
+    });
+    render(<TodayTab now={NOW} session={session()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "My reports" }));
+    expect(await screen.findByText("Water on the floor")).toBeInTheDocument();
+  });
+
   it("offers Report a problem when the shift has areas", async () => {
     routeFetch({
       [SHIFTS]: () => json(200, [shift]),
@@ -430,5 +468,256 @@ describe("Today tab", () => {
         "You can report a problem when you have a shift with areas."
       )
     ).toBeInTheDocument();
+  });
+
+  describe("clock-in", () => {
+    const CLOCK_KEY = `${CLOCK}${SHIFT_ID}/clock-in`;
+    const clockIn = (duplicate: boolean) => ({
+      id: VISIT_ID,
+      shiftAssignmentId: SHIFT_ID,
+      clockedInAt: "2026-12-10T16:00:00Z",
+      duplicate,
+    });
+
+    function open() {
+      routeFetch({
+        [SHIFTS]: () => json(200, [shift]),
+        [VISITS]: () => json(200, []),
+      });
+    }
+
+    it("clocks in once with a key, and shows it", async () => {
+      let body: unknown = null;
+      const spy = routeFetch({
+        [SHIFTS]: () => json(200, [shift]),
+        [VISITS]: () => json(200, []),
+        [CLOCK_KEY]: async (request) => {
+          body = await request.json();
+          return json(201, clockIn(false));
+        },
+      });
+      render(<TodayTab now={NOW} session={session()} />);
+      const button = await screen.findByRole("button", {
+        name: "Clock in, Morning",
+      });
+      fireEvent.click(button);
+      fireEvent.click(button);
+      expect(await screen.findByText(RE_CLOCKED_IN)).toBeInTheDocument();
+      expect(countCalls(spy, CLOCK_KEY)).toBe(1);
+      expect(body).toMatchObject({
+        idempotencyKey: expect.any(String),
+        deviceTime: "2026-12-10T16:00:00.000Z",
+      });
+      expect(
+        screen.queryByRole("button", { name: "Clock in, Morning" })
+      ).toBeNull();
+    });
+
+    it("treats a repeated clock-in (200 duplicate) as clocked in", async () => {
+      routeFetch({
+        [SHIFTS]: () => json(200, [shift]),
+        [VISITS]: () => json(200, []),
+        [CLOCK_KEY]: () => json(200, clockIn(true)),
+      });
+      render(<TodayTab now={NOW} session={session()} />);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Clock in, Morning" })
+      );
+      expect(await screen.findByText(RE_CLOCKED_IN)).toBeInTheDocument();
+    });
+
+    it("treats a 409 as already clocked in", async () => {
+      routeFetch({
+        [SHIFTS]: () => json(200, [shift]),
+        [VISITS]: () => json(200, []),
+        [CLOCK_KEY]: () => json(409, { detail: "x" }),
+      });
+      render(<TodayTab now={NOW} session={session()} />);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Clock in, Morning" })
+      );
+      expect(await screen.findByText(RE_CLOCKED_IN)).toBeInTheDocument();
+    });
+
+    it("explains a clock-in outside the window", async () => {
+      routeFetch({
+        [SHIFTS]: () => json(200, [shift]),
+        [VISITS]: () => json(200, []),
+        [CLOCK_KEY]: () => json(403, { detail: "This shift is not on now" }),
+      });
+      render(<TodayTab now={NOW} session={session()} />);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Clock in, Morning" })
+      );
+      expect(await screen.findByText(RE_WINDOW)).toBeInTheDocument();
+      expect(screen.queryByText(RE_ALREADY)).toBeNull();
+    });
+
+    it("offline: keeps the button, says no connection, and retries with the same key", async () => {
+      const keys: unknown[] = [];
+      let offline = true;
+      routeFetch({
+        [SHIFTS]: () => json(200, [shift]),
+        [VISITS]: () => json(200, []),
+        [CLOCK_KEY]: async (request) => {
+          keys.push(
+            ((await request.json()) as { idempotencyKey: string })
+              .idempotencyKey
+          );
+          if (offline) {
+            throw new TypeError("Failed to fetch");
+          }
+          return json(201, clockIn(false));
+        },
+      });
+      render(<TodayTab now={NOW} session={session()} />);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Clock in, Morning" })
+      );
+      expect(await screen.findByText(RE_OFFLINE)).toBeInTheDocument();
+      offline = false;
+      fireEvent.click(
+        screen.getByRole("button", { name: "Clock in, Morning" })
+      );
+      expect(await screen.findByText(RE_CLOCKED_IN)).toBeInTheDocument();
+      expect(keys).toHaveLength(2);
+      expect(keys[0]).toBe(keys[1]);
+      expect(Object.keys(window.localStorage)).toEqual(
+        Object.keys(window.localStorage).filter((key) =>
+          key.startsWith("pwa-kit.install.")
+        )
+      );
+    });
+
+    it("says the account cannot use Janitor on a 403 that is not the window", async () => {
+      routeFetch({
+        [SHIFTS]: () => json(200, [shift]),
+        [VISITS]: () => json(200, []),
+        [CLOCK_KEY]: () => json(403, { detail: "Not a cleaner" }),
+      });
+      render(<TodayTab now={NOW} session={session()} />);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Clock in, Morning" })
+      );
+      expect(await screen.findByText(RE_CANNOT_USE)).toBeInTheDocument();
+      expect(screen.queryByText(RE_WINDOW)).toBeNull();
+    });
+
+    it("422 asks for the phone's date and time; 404 asks to refresh, unreported", async () => {
+      let status = 422;
+      vi.mocked(reportError).mockClear();
+      routeFetch({
+        [SHIFTS]: () => json(200, [shift]),
+        [VISITS]: () => json(200, []),
+        [CLOCK_KEY]: () => json(status, { detail: "x" }),
+      });
+      render(<TodayTab now={NOW} session={session()} />);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Clock in, Morning" })
+      );
+      expect(await screen.findByText(RE_PHONE_CLOCK)).toBeInTheDocument();
+      status = 404;
+      fireEvent.click(
+        screen.getByRole("button", { name: "Clock in, Morning" })
+      );
+      expect(await screen.findByText(RE_REFRESH)).toBeInTheDocument();
+      expect(reportError).not.toHaveBeenCalled();
+    });
+
+    it("a server error says something went wrong, is reported, and keeps the button", async () => {
+      vi.mocked(reportError).mockClear();
+      routeFetch({
+        [SHIFTS]: () => json(200, [shift]),
+        [VISITS]: () => json(200, []),
+        [CLOCK_KEY]: () => json(500, { detail: "x" }),
+      });
+      render(<TodayTab now={NOW} session={session()} />);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Clock in, Morning" })
+      );
+      expect(await screen.findByText(RE_WRONG)).toBeInTheDocument();
+      expect(reportError).toHaveBeenCalled();
+      expect(
+        screen.getByRole("button", { name: "Clock in, Morning" })
+      ).toBeEnabled();
+    });
+
+    it("a refused session (401 twice) says the session ended", async () => {
+      routeFetch({
+        [SHIFTS]: () => json(200, [shift]),
+        [VISITS]: () => json(200, []),
+        [CLOCK_KEY]: () => json(401, { detail: "x" }),
+        "POST /api/v1/auth/sessions/refresh": () => json(401, { detail: "x" }),
+      });
+      render(<TodayTab now={NOW} session={session()} />);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Clock in, Morning" })
+      );
+      expect(await screen.findByText(RE_ENDED)).toBeInTheDocument();
+    });
+
+    it("offers clock-in from 15 minutes before the start to 30 after the end, not outside", async () => {
+      const cases: [string, boolean][] = [
+        ["2026-12-10T09:44:00Z", false],
+        ["2026-12-10T09:45:00Z", true],
+        ["2026-12-10T18:30:00Z", true],
+        ["2026-12-10T18:31:00Z", false],
+      ];
+      for (const [at, shown] of cases) {
+        routeFetch({
+          [SHIFTS]: () => json(200, [shift]),
+          [VISITS]: () => json(200, []),
+        });
+        const view = render(
+          <TodayTab now={() => new Date(at)} session={session()} />
+        );
+        await screen.findByText("Morning");
+        expect(
+          screen.queryByRole("button", { name: "Clock in, Morning" }) !== null
+        ).toBe(shown);
+        view.unmount();
+      }
+    });
+
+    it("gives two shifts different keys", async () => {
+      const otherId = "88888888-2222-4333-8444-555555555555";
+      const keys = new Map<string, string>();
+      const other = { ...shift, id: otherId, shiftName: "Cover" };
+      const handler = (id: string) => async (request: Request) => {
+        keys.set(
+          id,
+          ((await request.json()) as { idempotencyKey: string }).idempotencyKey
+        );
+        return json(201, { ...clockIn(false), shiftAssignmentId: id });
+      };
+      routeFetch({
+        [SHIFTS]: () => json(200, [shift, other]),
+        [VISITS]: () => json(200, []),
+        [CLOCK_KEY]: handler(SHIFT_ID),
+        [`${CLOCK}${otherId}/clock-in`]: handler(otherId),
+      });
+      render(<TodayTab now={NOW} session={session()} />);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Clock in, Morning" })
+      );
+      await waitFor(() => expect(keys.size).toBe(1));
+      fireEvent.click(screen.getByRole("button", { name: "Clock in, Cover" }));
+      await waitFor(() => expect(keys.size).toBe(2));
+      expect(keys.get(SHIFT_ID)).not.toBe(keys.get(otherId));
+    });
+
+    it("offers no clock-in outside the shift window", async () => {
+      open();
+      render(
+        <TodayTab
+          now={() => new Date("2026-12-10T23:00:00Z")}
+          session={session()}
+        />
+      );
+      await screen.findByText("Morning");
+      expect(
+        screen.queryByRole("button", { name: "Clock in, Morning" })
+      ).toBeNull();
+    });
   });
 });

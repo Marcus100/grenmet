@@ -32,6 +32,11 @@ class AppSubscriptionCheckoutCreate(BaseModel):
     plan_key: str = Field(min_length=1, max_length=64)
     #: Owner decision 2026-11-22: XCD only (USD is shown as a converted note, not charged).
     currency: Literal["XCD"] = "XCD"
+    #: Bookings only (#2898): staff logins the business will have, the first free of the
+    #: per-login price, and whether it takes the Premium add-on. Other plans refuse
+    #: anything but the defaults (422).
+    staff_logins: int = Field(default=1, ge=1, le=100)
+    premium: bool = False
 
 
 class AppSubscriptionPublic(BaseModel):

@@ -1,8 +1,10 @@
 "use client";
 
 import {
+  aviationmetGetMyAccessQueryKey,
   aviationmetListWarningsQueryKey,
   useAuthGetUserMe,
+  useAviationmetGetMyAccess,
   useAviationmetListWarnings,
   useOrganisationsListMine,
   type WarningPublic,
@@ -11,7 +13,9 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useEffect, useState } from "react";
 import {
   countdown,
+  type DeskAccess,
   type DeskSection,
+  deskAccess,
   errorStatus,
   formatDesk,
   isInForce,
@@ -121,12 +125,15 @@ function Section({
 }
 
 interface DeskProps {
+  access: DeskAccess;
+  accessFailed: boolean;
   drafting: boolean;
   identityFailed: boolean;
   me: string | null;
   memberships: { organisation: { id: string; name: string } }[];
   now: Date;
   onChooseOrg: (id: string) => void;
+  onRetryAccess: () => void;
   organisationId: string;
   selected: string | null;
   setDrafting: (value: boolean) => void;
@@ -167,6 +174,9 @@ function count(list: { count: number; data: unknown[] } | undefined): boolean {
 }
 
 function Desk({
+  access,
+  accessFailed,
+  onRetryAccess,
   drafting,
   identityFailed,
   me,
@@ -277,6 +287,23 @@ function Desk({
         </div>
       </div>
 
+      {accessFailed ? (
+        <div className="flex flex-wrap items-center gap-2" role="alert">
+          <p className="text-muted-foreground text-sm">
+            We could not check what you may do, so Check, Issue and Cancel are
+            hidden.
+          </p>
+          <Button
+            onClick={onRetryAccess}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            Retry
+          </Button>
+        </div>
+      ) : null}
+
       {identityFailed ? (
         <p className="text-muted-foreground text-sm" role="alert">
           We could not tell who you are, so Check and Issue stay off. Reload the
@@ -336,6 +363,7 @@ function Desk({
         </div>
         {selected ? (
           <WarningPanel
+            access={access}
             key={selected}
             me={me}
             now={now}
@@ -365,6 +393,20 @@ export function WarningsDesk() {
   const identity = useAuthGetUserMe({ query: { retry: false } });
   const memberships = (mine.data ?? []).filter((m) => m.status === "active");
   const organisationId = chosenOrg ?? memberships[0]?.organisation.id ?? null;
+  // The keys are the caller's in this organisation, so the key names it.
+  const effective = useAviationmetGetMyAccess(
+    { headers: { "X-Barrels-Organisation": organisationId ?? "" } },
+    {
+      query: {
+        enabled: organisationId !== null,
+        queryKey: [
+          ...aviationmetGetMyAccessQueryKey(),
+          { organisationId },
+        ] as unknown as ReturnType<typeof aviationmetGetMyAccessQueryKey>,
+        retry: false,
+      },
+    }
+  );
 
   if (mine.isPending) return <p role="status">Loading…</p>;
   if (mine.isError || organisationId === null) {
@@ -379,6 +421,10 @@ export function WarningsDesk() {
 
   return (
     <Desk
+      access={deskAccess(
+        effective.isError ? undefined : effective.data?.permission_keys
+      )}
+      accessFailed={effective.isError}
       drafting={drafting}
       identityFailed={identity.isError}
       key={organisationId}
@@ -386,6 +432,7 @@ export function WarningsDesk() {
       memberships={memberships}
       now={now}
       onChooseOrg={setChosenOrg}
+      onRetryAccess={() => effective.refetch()}
       organisationId={organisationId}
       selected={selected}
       setDrafting={setDrafting}

@@ -3,6 +3,8 @@ packages:
   - "apps/web/*"
   # Installable phone apps (progressive web apps)
   - "apps/pwa/*"
+  # Cloudflare Workers that are not apps (#3421)
+  - "infra/workers/*"
   # Note: fastapi is Python, not managed by pnpm
 
   # Shared packages

@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session as SQLAlchemySession
 
-from src.auth import account_notices, breached_passwords, placeholders, usernames
+from src.auth import account_notices, breached_passwords, dob, placeholders, usernames
 from src.auth.account_deletion import AccountDeletion
 from src.auth.account_security import (
     has_usable_password,
@@ -228,18 +228,21 @@ async def update_user(
     """Update user with optional password hashing."""
     placeholders.require_usable_identity(email=user_in.email, username=user_in.username)
     user_data = user_in.model_dump(exclude_unset=True)
+    if user_data.get("is_active") is False or user_data.get("is_superuser") is False:
+        # Deactivating or demoting the last active superuser is refused (#1481). The
+        # route already runs demote_superuser for demotion; this covers direct callers.
+        # Lock order everywhere: active superusers in id order, then the account row.
+        # Taking the row first deadlocked two superusers deactivating each other.
+        from src.auth import superuser_invitation
+
+        await superuser_invitation.guard_last_superuser(session, target=db_user)
+    await _lock_for_edit(session, db_user)
     if user_data.get("username") not in (None, db_user.username):
         # A change goes through the audited route, which holds the old name (#2680).
         raise AppException(
             "Change a username with PATCH /auth/admin/people/{user_id}/username.", 400
         )
     user_data.pop("username", None)
-    if user_data.get("is_active") is False or user_data.get("is_superuser") is False:
-        # Deactivating or demoting the last active superuser is refused (#1481). The
-        # route already runs demote_superuser for demotion; this covers direct callers.
-        from src.auth import superuser_invitation
-
-        await superuser_invitation.guard_last_superuser(session, target=db_user)
     previous_email = db_user.email
     extra_data = {}
     if "password" in user_data:
@@ -251,9 +254,28 @@ async def update_user(
         db_user.email_verified_at = None
         db_user.email_verification_required = True
         await _unlink_business_contacts(session, db_user.id)
+    audited = ("email", *PROFILE_AUDIT_FIELDS)
+    before = {key: getattr(db_user, key) for key in audited}
     for key, value in {**user_data, **extra_data}.items():
         if key != "password":
             setattr(db_user, key, value)
+    after = {key: getattr(db_user, key) for key in audited}
+    await _audit_own_edit(
+        session,
+        db_user,
+        record_type="account_email",
+        before={"email": before["email"]},
+        after={"email": after["email"]},
+        set_actor=False,
+    )
+    await _audit_own_edit(
+        session,
+        db_user,
+        record_type="account_profile",
+        before={k: before[k] for k in PROFILE_AUDIT_FIELDS},
+        after={k: after[k] for k in PROFILE_AUDIT_FIELDS},
+        set_actor=False,
+    )
     if (
         user_data.get("is_active") is False
         or "password" in user_data
@@ -287,10 +309,132 @@ async def update_user(
     return db_user
 
 
+PROFILE_AUDIT_FIELDS = ("first_name", "middle_name", "last_name", "title")
+#: The person's own postal address columns (#3427). Audited with the profile edit.
+ADDRESS_FIELDS = ("address_line_1", "address_line_2", "address_town", "address_parish")
+
+
+async def _lock_for_edit(session: AsyncSession, user: User) -> None:
+    """Take the account row lock deletion takes, re-read the edited fields, and refuse
+    an account anonymised while this edit waited (#2906), so no edit commits clear
+    values after the redaction."""
+    await session.refresh(
+        user,
+        attribute_names=["username", "email", *PROFILE_AUDIT_FIELDS, *ADDRESS_FIELDS],
+        with_for_update=True,
+    )
+    if placeholders.is_placeholder_username(user.username):
+        raise AppException(usernames.DELETED_MESSAGE, 409)
+
+
+async def lock_account_for_edit(session: AsyncSession, user: User) -> None:
+    """Public form of ``_lock_for_edit`` for a caller that saves other tables (the HR
+    profile save): serialises it with account deletion even when no name is sent, and
+    refuses an anonymised account (409). Lock order stays: active superusers, account
+    rows, employment (#3457)."""
+    await _lock_for_edit(session, user)
+
+
+async def update_profile_names(
+    *, session: AsyncSession, user: User, values: dict[str, Any]
+) -> None:
+    """Set name and title fields for the HR profile save and audit them like
+    ``update_account_profile``. Does not commit: the caller's transaction does."""
+    await _lock_for_edit(session, user)
+    before = {key: getattr(user, key) for key in PROFILE_AUDIT_FIELDS}
+    for key, value in values.items():
+        if key in PROFILE_AUDIT_FIELDS:
+            setattr(user, key, value)
+    await _audit_own_edit(
+        session,
+        user,
+        record_type="account_profile",
+        before=before,
+        after={key: getattr(user, key) for key in PROFILE_AUDIT_FIELDS},
+    )
+    session.add(user)
+
+
+async def _audit_own_edit(
+    session: AsyncSession,
+    user: User,
+    *,
+    record_type: str,
+    before: dict[str, Any],
+    after: dict[str, Any],
+    set_actor: bool = True,
+) -> None:
+    """One audit row under the account for an edit of its name or email (#2906).
+
+    ``set_actor`` names the account itself as the actor (its own edit); an
+    administrator's edit passes False and keeps the signed-in actor.
+
+    Only fields whose value changed are listed, and every value is ``sensitive`` so a
+    reader without ``audit.view_sensitive`` sees it masked. The phone is never copied
+    (the HR audit already tracks ``contact_phone``). Joins the caller's transaction."""
+    changes = {
+        field: (before[field], after[field])
+        for field in after
+        if before[field] != after[field]
+    }
+    if not changes:
+        return
+    from src.audit import service as audit
+
+    if set_actor:
+        audit.set_actor(session, user.id)
+    await audit.record_change(
+        session,
+        entity_type="account",
+        entity_id=str(user.id),
+        record_type=record_type,
+        record_id=str(user.id),
+        action="updated",
+        changes=changes,
+        sensitive=frozenset(changes),
+    )
+
+
+ACCOUNT_EDIT_RECORD_TYPES = ("account_profile", "account_email")
+
+
+async def redact_account_edit_audit(
+    session: AsyncSession, *, user_id: uuid.UUID
+) -> int:
+    """Replace every value in a deleted account's name and email audit rows (#2906).
+
+    Same rule as the username rows (#2692): the rows, fields, actions, actors and
+    times stay; the old and new values become ``[redacted]``. Idempotent, and run
+    in the deletion's transaction."""
+    from src.audit.models import AuditEntry
+
+    rows = await session.execute(
+        select(AuditEntry.id, AuditEntry.changes).where(
+            AuditEntry.entity_type == "account",
+            AuditEntry.entity_id == str(user_id),
+            AuditEntry.record_type.in_(ACCOUNT_EDIT_RECORD_TYPES),
+        )
+    )
+    count = 0
+    for entry_id, changes in rows.all():
+        redacted = [
+            {**c, "old": usernames.REDACTED, "new": usernames.REDACTED} for c in changes
+        ]
+        if redacted != list(changes):
+            await session.execute(
+                update(AuditEntry)
+                .where(AuditEntry.id == entry_id)
+                .values(changes=redacted)
+            )
+            count += 1
+    return count
+
+
 async def update_user_me(
     *, session: AsyncSession, current_user: User, user_in: UserUpdateMe
 ) -> User:
     placeholders.require_usable_identity(email=user_in.email, username=user_in.username)
+    await _lock_for_edit(session, current_user)
     changes_email = bool(user_in.email) and user_in.email != current_user.email
     if changes_email:
         # Proof comes first, so another address is not revealed without it (#1535).
@@ -320,8 +464,8 @@ async def update_user_me(
         raise AppException(
             "Change your username with PUT /auth/users/me/username.", 400
         )
+    old_email = current_user.email
     if changes_email:
-        old_email = current_user.email
         await ensure_email_change_allowed(session=session, user=current_user)
         current_user.email_verified_at = None
         current_user.email_verification_required = True
@@ -330,8 +474,23 @@ async def update_user_me(
             delete(AuthSession).where(AuthSession.user_id == current_user.id)
         )
         email_change.notify_old_address(session, old_email=old_email)
+    before = {key: getattr(current_user, key) for key in user_data}
     for key, value in user_data.items():
         setattr(current_user, key, value)
+    await _audit_own_edit(
+        session,
+        current_user,
+        record_type="account_email",
+        before={"email": old_email},
+        after={"email": current_user.email},
+    )
+    await _audit_own_edit(
+        session,
+        current_user,
+        record_type="account_profile",
+        before={k: v for k, v in before.items() if k in PROFILE_AUDIT_FIELDS},
+        after={k: v for k, v in user_data.items() if k in PROFILE_AUDIT_FIELDS},
+    )
     session.add(current_user)
     await session.commit()
     await session.refresh(current_user)
@@ -354,6 +513,36 @@ def name_is_placeholder(user: User) -> bool:
     return not (user.last_name or "").strip()
 
 
+def _address_of(user: User) -> tuple[object, ...] | None:
+    values = tuple(getattr(user, key) for key in ADDRESS_FIELDS)
+    return values if any(values) else None
+
+
+async def _audit_address_change(
+    session: AsyncSession, user: User, *, before: tuple[object, ...] | None
+) -> None:
+    """Record that the address was added, changed or removed, never what it said
+    (like the date of birth): the row holds one ``address`` field whose new value is
+    the action. Writes nothing when the address is unchanged."""
+    after = _address_of(user)
+    if before == after:
+        return
+    action = "removed" if after is None else "added" if before is None else "changed"
+    from src.audit import service as audit
+
+    audit.set_actor(session, user.id)
+    await audit.record_change(
+        session,
+        entity_type="account",
+        entity_id=str(user.id),
+        record_type="account_profile",
+        record_id=str(user.id),
+        action="updated",
+        changes={"address": (None, action)},
+        sensitive=frozenset({"address"}),
+    )
+
+
 async def update_account_profile(
     *, session: AsyncSession, user: User, profile_in: AccountProfileUpdate
 ) -> User:
@@ -363,7 +552,13 @@ async def update_account_profile(
     verified. The sign-in number (``phone_e164``, ``phone_verified_at``) is not
     read or written here.
     """
+    await _lock_for_edit(session, user)
     fields = profile_in.model_fields_set
+    before = {key: getattr(user, key) for key in PROFILE_AUDIT_FIELDS}
+    address_before = _address_of(user)
+    if "date_of_birth" in fields:
+        # Checked first: a refusal saves nothing else from this request.
+        await dob.apply_own(session=session, user=user, new=profile_in.date_of_birth)
     if "first_name" in fields and profile_in.first_name is not None:
         user.first_name = profile_in.first_name
     if "last_name" in fields and profile_in.last_name is not None:
@@ -374,6 +569,20 @@ async def update_account_profile(
         user.middle_name = profile_in.middle_name
     if "phone" in fields:
         user.contact_phone = profile_in.phone
+    if "address" in fields:
+        address = profile_in.address
+        user.address_line_1 = address.line_1 if address else None
+        user.address_line_2 = address.line_2 if address else None
+        user.address_town = address.town if address else None
+        user.address_parish = address.parish.value if address else None
+    await _audit_own_edit(
+        session,
+        user,
+        record_type="account_profile",
+        before=before,
+        after={key: getattr(user, key) for key in PROFILE_AUDIT_FIELDS},
+    )
+    await _audit_address_change(session, user, before=address_before)
     session.add(user)
     await session.commit()
     await session.refresh(user)
@@ -610,6 +819,9 @@ def _anonymise_fields(user: User, token: str, now: datetime) -> None:
     user.last_name = "user"
     user.middle_name = None
     user.title = None
+    for column in ADDRESS_FIELDS:
+        setattr(user, column, None)
+    user.date_of_birth = None  # the marker stays: it holds no date (#3425)
     user.phone_e164 = None
     user.phone_verified_at = None
     # contact_phone is cleared with a Core statement in delete_user (an ORM change here
@@ -703,6 +915,7 @@ async def delete_user(
     await usernames.hold_for_deleted_account(session, user=user, now=now)
     # The audit rows of its username changes keep the names too: redact them (#2692).
     await usernames.redact_audit_names(session, user_id=user_id)
+    await redact_account_edit_audit(session, user_id=user_id)
     # A migration's log of this account's earlier name (#2680, #2693) names it too.
     await session.execute(
         delete(UsernameRename).where(UsernameRename.user_id == user_id)
@@ -788,9 +1001,19 @@ async def delete_user(
         delete(NotificationPreference).where(NotificationPreference.user_id == user_id)
     )
     # Core statement, not an ORM change: the HR audit tracks the User row's contact
-    # number, and an ORM change would store the old number in the audit trail.
+    # number, and an ORM change would store the old number in the audit trail. It also
+    # clears the columns an edit may have committed after this deletion read the row
+    # (the read takes no row lock, and a stale None to None change emits no UPDATE).
     await session.execute(
-        update(User).where(User.id == user_id).values(contact_phone=None)
+        update(User)
+        .where(User.id == user_id)
+        .values(
+            contact_phone=None,
+            middle_name=None,
+            title=None,
+            date_of_birth=None,
+            **dict.fromkeys(ADDRESS_FIELDS),
+        )
     )
     _anonymise_fields(user, token, now)
     # An anonymised superuser's open invitations must not outlive them (ADR-0059).

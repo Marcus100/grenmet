@@ -1070,7 +1070,7 @@
             }
           },
           "409": {
-            "description": "Email already exists",
+            "description": "Email already exists, or the account has been deleted",
             "content": {
               "application/json": {
                 "schema": {
@@ -1178,7 +1178,7 @@
           "users"
         ],
         "summary": "Update my profile",
-        "description": "Save the signed-in person's own title, first name, middle name, last name and phone number. A field left out is not changed. The title is one of the HR profile's honorifics (MR, MRS, MS, MISS, DR); the middle name is at most 100 characters. The phone number is a contact detail: it is normalised to E.164, nothing is sent, and it is not a sign-in factor; a blank or null phone removes it. Accepts an account token or the account app's session.",
+        "description": "Save the signed-in person's own title, first name, middle name, last name and phone number, optional date of birth and optional postal address in Grenada. A field left out is not changed. The title is one of the HR profile's honorifics (MR, MRS, MS, MISS, DR); the middle name is at most 100 characters. The phone number is a contact detail: it is normalised to E.164, nothing is sent, and it is not a sign-in factor; a blank or null phone removes it. The date of birth is optional: once set it can only be moved later or removed; an earlier date, or adding one again after removal, is refused with 403 (Barrels support can do both). Null removes it. The address (line 1, optional line 2, town or village, parish) is saved as a whole; null removes it. Accepts an account token or the account app's session.",
         "operationId": "authUpdateMyProfile",
         "requestBody": {
           "content": {
@@ -1222,7 +1222,17 @@
             }
           },
           "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "description": "Date of birth moved earlier, or added again after removal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The account has been deleted",
             "content": {
               "application/json": {
                 "schema": {
@@ -2121,7 +2131,7 @@
           "users"
         ],
         "summary": "Update user by ID",
-        "description": "Update a user within active management scope. Scoped managers may correct names and titles; global account security, activation and platform/app privileges are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. The GMS portal's own session is exempt only for is_active, cms_access and names. Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
+        "description": "Update a user within active management scope. Scoped managers may correct names and titles; global account security, activation and platform/app privileges are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. The GMS portal's own session is exempt only for is_active, cms_access and names, except that reactivating an account that holds a console role or is a superuser needs a real step-up too. Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
         "operationId": "authUpdateUser",
         "security": [
           {
@@ -2192,7 +2202,7 @@
             }
           },
           "409": {
-            "description": "Email already exists, or removing superuser status or deactivating the account would leave no active superuser",
+            "description": "Email already exists, the account has been deleted, or removing superuser status or deactivating the account would leave no active superuser",
             "content": {
               "application/json": {
                 "schema": {
@@ -4906,6 +4916,208 @@
           },
           "409": {
             "description": "The name is taken or held, or unchanged",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/admin/people/{user_id}/date-of-birth": {
+      "get": {
+        "tags": [
+          "admin-roles"
+        ],
+        "summary": "View a person's date of birth (support)",
+        "description": "Needs the `user.date_of_birth.read` permission and a fresh step-up sign-in. Each view is audited, without the date. Not available for the caller's own account, an erased account or a superuser (unless the caller is one). At most 20 a minute (429).",
+        "operationId": "authAdminReadDateOfBirth",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DateOfBirthStaffView"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing user.date_of_birth.read, or the caller's own account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authadminreaddateofbirth"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin-roles"
+        ],
+        "summary": "Set a person's date of birth (support)",
+        "description": "Sets any date of birth, including an earlier one or one added again after removal. Needs the `user.date_of_birth.override` permission and a fresh step-up sign-in. A reason (3 to 500 characters) is required and goes in the audit entry only; the date is never audited. Not available for the caller's own account.",
+        "operationId": "authAdminSetDateOfBirth",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DateOfBirthStaffSet"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DateOfBirthStaffView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Not a real date of birth, or no reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing user.date_of_birth.override, or the caller's own account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authadminsetdateofbirth"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -23866,7 +24078,7 @@
           "hr"
         ],
         "summary": "Update employment (admin)",
-        "description": "Update employment, approval authority and verified service/probation facts with their HR source. Scoped supervisor or admin only; no inferred eligibility. A department transfer, a status change, or setting an end date (any day) stops the person's roles; stopping a console role needs a fresh console step-up (403).",
+        "description": "Update employment, approval authority and verified service/probation facts with their HR source. Scoped supervisor or admin only; no inferred eligibility. A department transfer, a status change, or setting an end date (any day) stops the person's roles; for a superuser, stopping a console role needs a fresh console step-up (403); a delegated HR administrator is never asked. Making the record live again (clearing or moving a past end date forward, or status back to ACTIVE) needs the same step-up from a superuser when a console role would come back into effect.",
         "operationId": "hrUpdateHrEmployment",
         "security": [
           {
@@ -24143,6 +24355,16 @@
           },
           "404": {
             "description": "HR profile not found for this user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The account has been deleted",
             "content": {
               "application/json": {
                 "schema": {
@@ -49338,7 +49560,7 @@
           "cap"
         ],
         "summary": "Raise a saved GMS alert to a CAP warning draft",
-        "description": "Creates a pre-filled CAP draft from one saved GMS alert revision, linked to it through the GMS source parameters. Returns 200 with the existing warning when a draft, submitted, approved or published CAP alert already links the product; an expired or cancelled one does not block. Needs cap.alert.create and product access to the alert's kind.",
+        "description": "Creates a pre-filled CAP draft from one saved GMS alert revision, linked to it through the GMS source parameters. Returns 200 with the existing warning when a draft, submitted, approved or published CAP alert already links the product; an expired or cancelled one does not block. Needs cap.alert.escalate and product access to the alert's kind.",
         "operationId": "capCreateEscalation",
         "security": [
           {
@@ -49415,7 +49637,7 @@
           "cap"
         ],
         "summary": "Import a CAP alert from a URL or pasted XML",
-        "description": "Fetches or parses CAP XML from the supplied source and creates an alert draft. The endpoint is rate limited.",
+        "description": "Fetches or parses CAP XML from the supplied source and creates an alert draft. Needs `cap.alert.import`. The endpoint is rate limited.",
         "operationId": "capImportAlert",
         "requestBody": {
           "content": {
@@ -50062,7 +50284,7 @@
           "cap"
         ],
         "summary": "Record a review of a CAP alert",
-        "description": "Records an optional review by someone other than the author: `reviewed` or `changes_requested`, with a note. Never changes the alert's state. Requires `cap.alert.approve`. Audited.",
+        "description": "Records an optional review by someone other than the author: `reviewed` or `changes_requested`, with a note. Never changes the alert's state. Requires `cap.alert.review`. Audited.",
         "operationId": "capRecordAlertReview",
         "security": [
           {
@@ -50901,7 +51123,7 @@
           "cap"
         ],
         "summary": "Create a predefined CAP area",
-        "description": "Creates a reusable geographic area for future CAP alerts. A name already in use is refused (409).",
+        "description": "Creates a reusable geographic area for future CAP alerts. A name already in use is refused (409). Needs `cap.areas.manage`.",
         "operationId": "capCreatePredefinedArea",
         "requestBody": {
           "content": {
@@ -50978,7 +51200,7 @@
           "cap"
         ],
         "summary": "Register a CAP webhook",
-        "description": "Registers a public https receiver for CAP events. The signing secret is returned once in this response and cannot be read again.",
+        "description": "Registers a public https receiver for CAP events. The signing secret is returned once in this response and cannot be read again. Needs `cap.webhooks.manage`.",
         "operationId": "capCreateWebhook",
         "requestBody": {
           "content": {
@@ -51038,7 +51260,7 @@
           "cap"
         ],
         "summary": "Update a CAP webhook",
-        "description": "Renames or retargets a webhook, or disables it with status INACTIVE. The signing secret is never changed or returned here.",
+        "description": "Renames or retargets a webhook, or disables it with status INACTIVE. The signing secret is never changed or returned here. Needs `cap.webhooks.manage`.",
         "operationId": "capUpdateWebhook",
         "security": [
           {
@@ -51120,7 +51342,7 @@
           "cap"
         ],
         "summary": "Update a predefined CAP area",
-        "description": "Edits a saved geographic area. Alerts that already copied it keep their geometry.",
+        "description": "Edits a saved geographic area. Alerts that already copied it keep their geometry. Needs `cap.areas.manage`.",
         "operationId": "capUpdatePredefinedArea",
         "security": [
           {
@@ -51217,7 +51439,7 @@
           "cap"
         ],
         "summary": "Delete a predefined CAP area",
-        "description": "Deletes a saved geographic area. Refused (409) while a published alert uses it.",
+        "description": "Deletes a saved geographic area. Refused (409) while a published alert uses it. Needs `cap.areas.manage`.",
         "operationId": "capDeletePredefinedArea",
         "security": [
           {
@@ -51299,7 +51521,7 @@
           "cap"
         ],
         "summary": "List integrations",
-        "description": "Return configured webhooks, MQTT brokers, and recent job events.",
+        "description": "Return configured webhooks, MQTT brokers, and recent job events. Needs `cap.integrations.read`.",
         "operationId": "capGetIntegrations",
         "responses": {
           "200": {
@@ -51899,7 +52121,7 @@
           "cap"
         ],
         "summary": "Delete an external CAP feed source",
-        "description": "Deletes an external CAP feed source and stops its scheduled ingestion.",
+        "description": "Deletes an external CAP feed source and stops its scheduled ingestion. Needs `cap.feed.delete`.",
         "operationId": "capDeleteFeed",
         "security": [
           {
@@ -59100,6 +59322,145 @@
         }
       }
     },
+    "/api/v1/wxproducts/export": {
+      "get": {
+        "tags": [
+          "wxproducts"
+        ],
+        "summary": "Export published weather products",
+        "description": "Streams every published product revision whose publication time is in `start` (inclusive) to `end` (exclusive), at most 366 days, as CSV or JSON with the same columns: product, kind, issue time, revision, action, publication time, forecaster name and fields. Read-only; needs `wxproducts.products.export`. Each export writes an audit entry when it starts.",
+        "operationId": "wxproductsExportProducts",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Inclusive start (with time zone)",
+              "title": "Start"
+            },
+            "description": "Inclusive start (with time zone)"
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Exclusive end (with time zone)",
+              "title": "End"
+            },
+            "description": "Exclusive end (with time zone)"
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ExportFormat",
+              "default": "csv"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The revisions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {}
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid range",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthoringError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthoringError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Export permission denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthoringError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Weather database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthoringError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many exports",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Wxproductsexportproducts"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Too many rows for one export",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthoringError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/eregister/observations": {
       "get": {
         "tags": [
@@ -61245,6 +61606,152 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/eregister/export": {
+      "get": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Export register observations",
+        "description": "Streams every QC-accepted register observation observed in `start` (inclusive) to `end` (exclusive), at most 366 days, optionally for one station, as CSV or JSON with the same columns: id, station, name, kind, observation time, state, review time and the coded fields. Observer initials, user ids and free-text entries are left out. Read-only; needs `eregister.observations.export`. Each export writes an audit entry when it starts and an `export_done` entry when it finishes; a file with no finish entry was cut short.",
+        "operationId": "eregisterExportRegisterObservations",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Inclusive start (with time zone)",
+              "title": "Start"
+            },
+            "description": "Inclusive start (with time zone)"
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Exclusive end (with time zone)",
+              "title": "End"
+            },
+            "description": "Exclusive end (with time zone)"
+          },
+          {
+            "name": "station_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Station Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ExportFormat",
+              "default": "csv"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The observations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {}
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid range",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing `eregister.observations.export`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Too many rows for one export",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many exports",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Eregisterexportregisterobservations"
                 }
               }
             }
@@ -65600,6 +66107,338 @@
         }
       }
     },
+    "/api/v1/janitorial/sites/{site_id}/links": {
+      "get": {
+        "tags": [
+          "janitorial",
+          "janitorial"
+        ],
+        "summary": "Get a site's client and serving contractors",
+        "description": "Returns the organisation that is the site's client and the contractors that serve it, with their dates. Superusers and janitorial.scope.manage holders only (403).",
+        "operationId": "janitorialGetSiteLinks",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Site Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JanitorialSiteLinks"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "403": {
+            "description": "Insufficient permission or building out of scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Janitorial database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/janitorial/sites/{site_id}/client": {
+      "put": {
+        "tags": [
+          "janitorial",
+          "janitorial"
+        ],
+        "summary": "Set a site's client organisation",
+        "description": "Sets (or, with a null slug, clears) the organisation that is the client of the site, which decides whose members may read its records. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read; an unknown or inactive slug is 422.",
+        "operationId": "janitorialSetSiteClient",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Site Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteClientSet"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JanitorialSiteLinks"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid janitorial data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permission or building out of scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale revision or duplicate record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Janitorial database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/janitorial/sites/{site_id}/contractors/{contractor_id}": {
+      "put": {
+        "tags": [
+          "janitorial",
+          "janitorial"
+        ],
+        "summary": "Link a contractor to a site it serves",
+        "description": "Records that the contractor serves the site from startsOn until endsOn (open-ended when null). Repeating the call changes the dates and needs expectedRevision (the link's revision as last read; stale or missing is 409). Superusers and janitorial.scope.manage holders only (403); an unknown site or inactive contractor is 404.",
+        "operationId": "janitorialSetSiteContractor",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Site Id"
+            }
+          },
+          {
+            "name": "contractor_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Contractor Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteContractorSet"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JanitorialSiteLinks"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid janitorial data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permission or building out of scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale revision or duplicate record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Janitorial database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/janitorial/me/problems": {
       "get": {
         "tags": [
@@ -66572,6 +67411,129 @@
           },
           "403": {
             "description": "Insufficient permission or building out of scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Janitorial database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/janitorial/me/shift-assignments/{assignment_id}/clock-in": {
+      "post": {
+        "tags": [
+          "janitorial",
+          "janitorial"
+        ],
+        "summary": "Clock in on my shift",
+        "description": "Clocks the signed-in cleaner in on their own scheduled shift, for contractor cleaners who have no HR employment. The server sets the time; the phone's clock is stored as evidence only. Allowed from 15 minutes before the start to 30 after the end (Grenada time), else 403. Repeating the call, or retrying with the same idempotencyKey, returns the same record with duplicate=true (200 instead of 201). Another cleaner's shift is a 404.",
+        "operationId": "janitorialClockIn",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "assignment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Assignment Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClockInRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CleanerClockIn"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid janitorial data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Duplicate: an earlier clock-in is returned with duplicate=true",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CleanerClockIn"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permission or building out of scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale revision or duplicate record",
             "content": {
               "application/json": {
                 "schema": {
@@ -75692,7 +76654,7 @@
           "events"
         ],
         "summary": "Cancel an event",
-        "description": "Cancels a published event: every valid ticket is cancelled and members are notified. `refund` decides the money already paid online: `full`, `none` or `follow_policy` (default; an organiser-cancelled event is refunded in full). A refund that fails is counted in `refunds_failed` and can be retried from the order; it never undoes the cancel. An order whose earlier refund is still waiting for the payment provider is counted in `orders_pending`.",
+        "description": "Cancels a published event: every valid ticket is cancelled and members are notified. `refund` decides the money already paid online: `full`, `none` or `follow_policy` (default; an organiser-cancelled event is refunded in full). An event with paid online sales is refunded whatever `refund` says, so the caller also needs `events.listings.cancel_refund` (staff: `events.ops.refunds`). A refund that fails is counted in `refunds_failed` and can be retried from the order; it never undoes the cancel. An order whose earlier refund is still waiting for the payment provider is counted in `orders_pending`.",
         "operationId": "eventsOrgCancelEvent",
         "security": [
           {
@@ -91122,7 +92084,7 @@
           "incidents"
         ],
         "summary": "Close an incident",
-        "description": "Needs `incidents.incidents.manage`. Refused with 409 while a required checklist item is not done. Closing locks the incident.",
+        "description": "Needs `incidents.incidents.close`. Refused with 409 while a required checklist item is not done. Closing locks the incident.",
         "operationId": "incidentsCloseIncident",
         "security": [
           {
@@ -91238,7 +92200,7 @@
           "incidents"
         ],
         "summary": "Reopen a closed incident",
-        "description": "Needs `incidents.incidents.manage` and a reason, which goes on the timeline and the operations log.",
+        "description": "Needs `incidents.incidents.reopen` and a reason, which goes on the timeline and the operations log.",
         "operationId": "incidentsReopenIncident",
         "security": [
           {
@@ -93309,7 +94271,7 @@
           "cases"
         ],
         "summary": "Move a case to another stage",
-        "description": "Reported, assessing, investigating, actions, monitoring, closed. Closing and reopening need the approve key. A case closes only when every corrective action is verified and its latest residual risk is acceptable, or tolerable and accepted; an intolerable risk blocks closing. `no_risk` with a `reason` closes a report in which no hazard was found.",
+        "description": "Reported, assessing, investigating, actions, monitoring, closed. Closing and reopening need the close key. A case closes only when every corrective action is verified and its latest residual risk is acceptable, or tolerable and accepted; an intolerable risk blocks closing. `no_risk` with a `reason` closes a report in which no hazard was found.",
         "operationId": "casesChangeCaseStatus",
         "security": [
           {
@@ -94022,7 +94984,7 @@
           "cases"
         ],
         "summary": "Mark a corrective action done, verified or open again",
-        "description": "Open, done, verified. Verifying needs the approve key and is done by someone other than the action's owner.",
+        "description": "Open, done, verified. Verifying needs the verify key and is done by someone other than the action's owner.",
         "operationId": "casesChangeActionStatus",
         "security": [
           {
@@ -94940,7 +95902,7 @@
           "cases"
         ],
         "summary": "Approve the investigation",
-        "description": "Needs the approve key. Refused to anyone who created, last edited or submitted the investigation. An approved investigation is read-only until the case is reopened.",
+        "description": "Needs the investigation approval key. Refused to anyone who created, last edited or submitted the investigation. An approved investigation is read-only until the case is reopened.",
         "operationId": "casesApproveInvestigation",
         "security": [
           {
@@ -95069,7 +96031,7 @@
           "cases"
         ],
         "summary": "Return the investigation to draft, with a reason",
-        "description": "Needs the approve key, and the same separation as approval. The reason is kept on the investigation and in its audit history.",
+        "description": "Needs the investigation approval key, and the same separation as approval. The reason is kept on the investigation and in its audit history.",
         "operationId": "casesReturnInvestigation",
         "security": [
           {
@@ -95208,7 +96170,7 @@
           "cases"
         ],
         "summary": "Record that no investigation is needed (waiver)",
-        "description": "Needs the approve key and a reason, and a case assessing or investigating. Refused when the caller created, edited or submitted the investigation, or when the draft already has content: it is for a case that needs none. Lets the case move on to actions, as an approved investigation does.",
+        "description": "Needs the investigation approval key and a reason, and a case assessing or investigating. Refused when the caller created, edited or submitted the investigation, or when the draft already has content: it is for a case that needs none. Lets the case move on to actions, as an approved investigation does.",
         "operationId": "casesWaiveInvestigation",
         "security": [
           {
@@ -98593,6 +99555,103 @@
         }
       }
     },
+    "/api/v1/aviationmet/org/access/me": {
+      "get": {
+        "tags": [
+          "aviationmet"
+        ],
+        "summary": "My aviation met keys",
+        "description": "The `aviationmet.*` keys the caller holds in the organisation named in `X-Barrels-Organisation` (role bundle plus live grants), for example issue and cancel. Other modules' keys are never listed. The desk uses it to show only the actions the caller may take; the server still checks every call.",
+        "operationId": "aviationmetGetMyAccess",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AviationAccess"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/aviationmet/org/warnings": {
       "get": {
         "tags": [
@@ -100223,6 +101282,38 @@
               }
             ],
             "title": "Middle Name"
+          },
+          "date_of_birth": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Of Birth"
+          },
+          "kid_safe_defaults": {
+            "type": "boolean",
+            "title": "Kid Safe Defaults",
+            "default": true
+          },
+          "date_of_birth_ever_set": {
+            "type": "boolean",
+            "title": "Date Of Birth Ever Set",
+            "default": false
+          },
+          "address": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GrenadaAddress"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -100295,6 +101386,30 @@
             ],
             "title": "Phone",
             "description": "With the country code, e.g. +1 473 440 1234. Stored as E.164."
+          },
+          "date_of_birth": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Of Birth",
+            "description": "Optional, never asked at sign-up. Once set it can only be moved later; an earlier date, or a re-add after removal, is refused (403). Null removes it and returns the account to the kid-safe defaults."
+          },
+          "address": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GrenadaAddress"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional postal address in Grenada, saved as a whole. Null removes it. Only the person reads it back; the audit log records that it changed, never what it said."
           }
         },
         "additionalProperties": false,
@@ -100584,6 +101699,21 @@
         ],
         "title": "AddPassword",
         "description": "The first password of a code-only account (#3078).\n\n``email_code`` is needed only when the session did not prove the mailbox lately."
+      },
+      "AddressParish": {
+        "type": "string",
+        "enum": [
+          "SAINT_GEORGE",
+          "SAINT_ANDREW",
+          "SAINT_DAVID",
+          "SAINT_JOHN",
+          "SAINT_MARK",
+          "SAINT_PATRICK",
+          "CARRIACOU",
+          "PETITE_MARTINIQUE"
+        ],
+        "title": "AddressParish",
+        "description": "Grenada's six parishes plus its two island dependencies, for the person's own\npostal address (#3427). Same values as the HR address parish; auth is a platform\nmodule and does not import HR."
       },
       "AddressPublic": {
         "properties": {
@@ -102473,6 +103603,18 @@
             "const": "XCD",
             "title": "Currency",
             "default": "XCD"
+          },
+          "staff_logins": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Staff Logins",
+            "default": 1
+          },
+          "premium": {
+            "type": "boolean",
+            "title": "Premium",
+            "default": false
           }
         },
         "type": "object",
@@ -104153,6 +105295,24 @@
           "detail"
         ],
         "title": "AuthoringError"
+      },
+      "AviationAccess": {
+        "properties": {
+          "permission_keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Permission Keys",
+            "description": "Effective aviationmet.* keys."
+          }
+        },
+        "type": "object",
+        "required": [
+          "permission_keys"
+        ],
+        "title": "AviationAccess",
+        "description": "The ``aviationmet.*`` keys the caller holds in the organisation (sorted)."
       },
       "AviationDraftList": {
         "properties": {
@@ -117502,6 +118662,37 @@
         ],
         "title": "CleanerArea"
       },
+      "CleanerClockIn": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "shiftAssignmentId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Shiftassignmentid"
+          },
+          "clockedInAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Clockedinat"
+          },
+          "duplicate": {
+            "type": "boolean",
+            "title": "Duplicate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "shiftAssignmentId",
+          "clockedInAt",
+          "duplicate"
+        ],
+        "title": "CleanerClockIn"
+      },
       "CleanerProblem": {
         "properties": {
           "id": {
@@ -117689,6 +118880,38 @@
           "completedAt"
         ],
         "title": "CleanerVisit"
+      },
+      "ClockInRequest": {
+        "properties": {
+          "idempotencyKey": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 8,
+                "pattern": "^[A-Za-z0-9._:-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotencykey"
+          },
+          "deviceTime": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Devicetime"
+          }
+        },
+        "type": "object",
+        "title": "ClockInRequest"
       },
       "ClockPunchApprove": {
         "properties": {
@@ -119540,6 +120763,65 @@
           "consent"
         ],
         "title": "DataRequestCreate"
+      },
+      "DateOfBirthStaffSet": {
+        "properties": {
+          "date_of_birth": {
+            "type": "string",
+            "format": "date",
+            "title": "Date Of Birth"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date_of_birth",
+          "reason"
+        ],
+        "title": "DateOfBirthStaffSet",
+        "description": "Staff set a date on someone's behalf (earlier date or re-add)."
+      },
+      "DateOfBirthStaffView": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "date_of_birth": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Of Birth"
+          },
+          "kid_safe_defaults": {
+            "type": "boolean",
+            "title": "Kid Safe Defaults"
+          },
+          "date_of_birth_ever_set": {
+            "type": "boolean",
+            "title": "Date Of Birth Ever Set"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "date_of_birth",
+          "kid_safe_defaults",
+          "date_of_birth_ever_set"
+        ],
+        "title": "DateOfBirthStaffView"
       },
       "DeductionCategory": {
         "type": "string",
@@ -122695,6 +123977,14 @@
         ],
         "title": "EventCategoryTree"
       },
+      "ExportFormat": {
+        "type": "string",
+        "enum": [
+          "csv",
+          "json"
+        ],
+        "title": "ExportFormat"
+      },
       "ExternalCalendarFeedCreate": {
         "properties": {
           "provider_id": {
@@ -124229,6 +125519,49 @@
         ],
         "title": "GrantRevokePublic",
         "description": "The revoked grant and how many other grants the cascade ended (#527)."
+      },
+      "GrenadaAddress": {
+        "properties": {
+          "line_1": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Line 1",
+            "description": "Street and number"
+          },
+          "line_2": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line 2",
+            "description": "Optional: apartment, building"
+          },
+          "town": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Town",
+            "description": "Town or village"
+          },
+          "parish": {
+            "$ref": "#/components/schemas/AddressParish"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "line_1",
+          "town",
+          "parish"
+        ],
+        "title": "GrenadaAddress",
+        "description": "A postal address in Grenada. The country is always Grenada and is not sent."
       },
       "GroupDetail": {
         "properties": {
@@ -129234,6 +130567,104 @@
           "name"
         ],
         "title": "JanitorialSite"
+      },
+      "JanitorialSiteContractor": {
+        "properties": {
+          "contractorId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Contractorid"
+          },
+          "contractorName": {
+            "type": "string",
+            "title": "Contractorname"
+          },
+          "startsOn": {
+            "type": "string",
+            "format": "date",
+            "title": "Startson"
+          },
+          "endsOn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endson"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "contractorId",
+          "contractorName",
+          "startsOn",
+          "endsOn",
+          "revision"
+        ],
+        "title": "JanitorialSiteContractor"
+      },
+      "JanitorialSiteLinks": {
+        "properties": {
+          "siteId": {
+            "type": "integer",
+            "title": "Siteid"
+          },
+          "siteCode": {
+            "type": "string",
+            "title": "Sitecode"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "clientOrganisationId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clientorganisationid"
+          },
+          "clientOrganisationSlug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clientorganisationslug"
+          },
+          "contractors": {
+            "items": {
+              "$ref": "#/components/schemas/JanitorialSiteContractor"
+            },
+            "type": "array",
+            "title": "Contractors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "siteId",
+          "siteCode",
+          "revision",
+          "clientOrganisationId",
+          "clientOrganisationSlug",
+          "contractors"
+        ],
+        "title": "JanitorialSiteLinks"
       },
       "JanitorialStaffList": {
         "properties": {
@@ -153911,6 +155342,74 @@
           "sha256"
         ],
         "title": "SignedDocumentPublic"
+      },
+      "SiteClientSet": {
+        "properties": {
+          "organisationSlug": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisationslug"
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Expectedrevision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "organisationSlug",
+          "expectedRevision"
+        ],
+        "title": "SiteClientSet"
+      },
+      "SiteContractorSet": {
+        "properties": {
+          "startsOn": {
+            "type": "string",
+            "format": "date",
+            "title": "Startson"
+          },
+          "endsOn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endson"
+          },
+          "expectedRevision": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expectedrevision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "startsOn"
+        ],
+        "title": "SiteContractorSet"
       },
       "SiteSubscribeRequest": {
         "properties": {
