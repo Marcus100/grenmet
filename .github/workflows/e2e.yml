@@ -205,8 +205,9 @@ jobs:
 
       - name: Start the API
         env:
-          # The gate scanner app (served on :3064, below) calls the API from the browser.
-          BACKEND_CORS_ORIGINS: http://localhost:3064
+          # The gate scanner app (served on :3064, below) and the Janitor app (its dev
+          # server on :3061, Today journey) call the API from the browser.
+          BACKEND_CORS_ORIGINS: http://localhost:3064,http://localhost:3061
         run: |
           nohup bash scripts/verification/e2e-api.sh serve > "$RUNNER_TEMP/api.log" 2>&1 &
           for attempt in $(seq 1 60); do
