@@ -185,7 +185,7 @@ release. A wrong ref fails that job, visibly, and nothing runs on the droplet.
    soon as a run ends, whether it succeeded or failed. Tracked in
    [issue #1371](https://github.com/barrels-grenada/grenmet/issues/1371).
 10. Repeat steps 2 to 9 for production, from the release tag that contains this change,
-    with the owner present. Not done yet (2026-11-14): production is still on 17.
+    with the owner present. Not done yet (checked 2026-12-11): production is still on 17.
 
 If the PostGIS extension is ever installed (not today), add `ALTER EXTENSION postgis
 UPDATE;` in each database that has it after the restore.
