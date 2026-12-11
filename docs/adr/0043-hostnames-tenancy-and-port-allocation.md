@@ -56,7 +56,7 @@ and AGENTS.md files and are not worth renumbering (ports are an internal detail)
   - `admin.<domain>` and `gmsadmin.<domain>` both route to the gaa-admin
     service (port 3001); `apps/web/admin` (port 3012) is built but not deployed.
     (high)
-  - `docs/weather-gd-golive.md` described dormant return-host and CORS entries
+  - `docs/archive/weather-gd-golive.md` described dormant return-host and CORS entries
     for `weather.gd` that are not in `infra/docker/production.env`. (high; fixed
     in this change)
   - `scripts/ci/check-ports.mjs` checked only web-app ports against five files;

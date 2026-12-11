@@ -167,8 +167,8 @@ trips are flagged, and the timetable is cached offline.
   - velocity flags and 12-month expiry.
   - Buying points, cash-out and transfers are banned.
 - `flights` cannot verify that a person flew: it holds no passenger data.
-- `docs/strategy/loyalty-reference-study.md`: loyalty is a feature of the
-  transaction, merchant-funded first.
+- `docs/strategy/barrels-product-strategy.md` (Merchant rewards): loyalty is a
+  feature of the transaction, merchant-funded first.
 
 **Research (general industry practice)**
 - **Earning:** airport programmes mostly reward spend (shops, food, parking,

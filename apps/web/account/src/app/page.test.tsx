@@ -94,6 +94,12 @@ const NO_PHOTO = () => HttpResponse.json({ detail: "none" }, { status: 404 });
 
 const COMPLETE = {
   ...PROFILE,
+  address: {
+    line_1: "12 Grand Anse Road",
+    line_2: null,
+    parish: "SAINT_GEORGE",
+    town: "St. George's",
+  },
   first_name: "Kezia",
   last_name: "Mitchell",
   name_is_placeholder: false,
@@ -134,7 +140,7 @@ describe("AccountHomePage", () => {
       screen.getByRole("heading", { level: 1, name: "kezia@example.com" })
     ).toBeInTheDocument();
     expect(headings()).toEqual(["Finish your profile", ...CARD_GROUPS]);
-    expect(screen.getByText("2 of 5 done")).toBeInTheDocument();
+    expect(screen.getByText("2 of 6 done")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Add your name" })).toHaveAttribute(
       "href",
       "/profile/name"
@@ -175,7 +181,7 @@ describe("AccountHomePage", () => {
 
     render(await AccountHomePage());
 
-    expect(screen.getByText("Profile 40% complete")).toBeInTheDocument();
+    expect(screen.getByText("Profile 33% complete")).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Set up step by step" })
     ).toHaveAttribute("href", "/welcome");
@@ -277,7 +283,7 @@ describe("AccountHomePage", () => {
 
     render(await AccountHomePage());
 
-    expect(screen.getByText("4 of 5 done")).toBeInTheDocument();
+    expect(screen.getByText("5 of 6 done")).toBeInTheDocument();
     expect(
       screen.getByText("We could not check your photo just now.")
     ).toBeInTheDocument();
