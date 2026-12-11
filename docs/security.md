@@ -118,7 +118,7 @@ The [secure development gap check](archive/ssdf-gap-check.md) compares the repos
 | Check | What it does | Where results appear |
 | --- | --- | --- |
 | Action pinning | Every `uses:` names a 40-character commit SHA with the tag in a comment; Dependabot bumps them weekly (Mondays, grouped). | Pull request diff; `land` skill (`pre-merge.md`) |
-| Dependabot | Version updates for GitHub Actions, uv, npm (pnpm), Docker and Docker Compose, all targeting `dev`: weekly on Monday 06:00 Grenada time, one grouped pull request per ecosystem (Docker and Compose share one), majors separate. Security updates open straight away. | Pull requests |
+| Dependabot | Version updates for GitHub Actions, uv, npm (pnpm), Docker and Docker Compose, all targeting `dev`: weekly on Monday 06:00 Grenada time, one grouped pull request per ecosystem (Docker and Compose share one, majors included), npm, uv and Actions majors separate. Security updates open straight away. | Pull requests |
 | CodeQL (`codeql.yml`) | Static analysis of first-party TypeScript and Python (no build step) on pull requests, `dev` pushes and weekly. Skips docs-only changes, vendored `surface/` and `wis2box/`, and the generated API client. | Security tab → Code scanning |
 | Secret scan (`secret-scan.yml`) | gitleaks over only the commits a pull request or `dev` push adds; fails the run on a finding. The binary is a release download checked against a pinned SHA-256. `.gitleaks.toml` allowlists reviewed placeholders. | Workflow log (redacted) |
 | Image scan | Trivy before publishing; see [Image vulnerability policy](#image-vulnerability-policy). | Security tab → Code scanning (`trivy-*`) and run artifacts |

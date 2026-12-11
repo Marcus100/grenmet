@@ -11,8 +11,11 @@ version: 2
 # 06:00 Grenada time. Routine minor/patch bumps collapse into one grouped PR per
 # ecosystem (github-actions, uv, npm). Docker and Docker Compose entries share one
 # multi-ecosystem group, "docker-images", so base-image digest bumps open ONE PR a
-# week instead of one per Dockerfile. Majors stay ungrouped so each gets its own
-# review (kubb 6, motion 15 and similar), and stay on the existing ignore holds.
+# week instead of one per Dockerfile. Majors of npm, uv and GitHub
+# Actions stay ungrouped so each gets its own review (kubb 6, motion 15 and similar).
+# Docker image majors that the ignore holds below allow DO ride in the weekly
+# docker-images pull request (its group has no update-types filter, because digest
+# bumps are not semver).
 # Security updates are separate: they ignore schedule, groups and the limits below,
 # and open straight away (docs/operations/release-runbook.md → Dependabot pull requests).
 #
@@ -58,7 +61,7 @@ updates:
   - package-ecosystem: uv
     directory: /
     target-branch: dev
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 5
     schedule:
       interval: weekly
       day: monday
@@ -280,7 +283,6 @@ updates:
   - package-ecosystem: pip
     directory: /surface/api
     target-branch: dev
-    open-pull-requests-limit: 3
     schedule:
       interval: weekly
       day: monday
