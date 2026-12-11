@@ -293,11 +293,11 @@ jobs:
         run: pnpm --filter @barrelsgd/pwa-printix run test:e2e
 
       - name: Journeys - account (profile name)
-        if: }
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: pnpm exec playwright test -c tests/journeys/account/playwright.config.ts
 
       - name: Journeys - janitor (Today)
-        if: }
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         # The app has no production preview (static export), so Playwright starts
         # its dev server. The seeded cleaner and shift: scripts/seed_e2e_janitor.py.
         env:
