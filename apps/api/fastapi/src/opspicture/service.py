@@ -13,7 +13,7 @@ from .schemas import OpsPicture, PictureItemPublic, PictureSection
 
 #: Section key to the entitlement that feeds it, in display order. A switched-off
 #: product leaves its section empty rather than failing the call.
-SECTIONS: dict[str, str] = {"aviationmet": "aviationmet"}
+SECTIONS: dict[str, str] = {"aviationmet": "aviationmet", "opslog": "opslog"}
 
 
 async def read_picture(session: AsyncSession, organisation_id: str) -> OpsPicture:

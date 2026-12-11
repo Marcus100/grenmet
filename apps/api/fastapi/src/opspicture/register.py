@@ -14,14 +14,20 @@ _WARNING_EVENTS = tuple(
     for step in _STEPS
 )
 
+#: The ops log event the picture follows (``src.opslog.register``).
+_OPSLOG_ENTRY_POSTED = "opslog.entry_posted"
+
 DOMAIN = Domain(
     name="opspicture",
     mounts=(Mount("opspicture.org", "src.opspicture.router:router"),),
     schemas=("opspicture",),
     model_modules=("src.opspicture.models",),
-    consumes=tuple(
-        EventConsumer(event, "src.opspicture.handlers:on_aviationmet_warning")
-        for event in _WARNING_EVENTS
+    consumes=(
+        *(
+            EventConsumer(event, "src.opspicture.handlers:on_aviationmet_warning")
+            for event in _WARNING_EVENTS
+        ),
+        EventConsumer(_OPSLOG_ENTRY_POSTED, "src.opspicture.handlers:on_opslog_entry"),
     ),
     permissions=(
         PermissionDef(

@@ -19,10 +19,10 @@ import uuid
 import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
-from src.opslog.events import OpsLogEntryEvent  # proposed
 
 from src.integration_events import IntegrationEvent
-from src.opslog.register import PUBLISHER  # proposed
+from src.opslog.events import OpsLogEntryEvent
+from src.opslog.register import PUBLISHER
 from src.opspicture import handlers
 from src.opspicture.register import DOMAIN
 from src.utils.datetime import utc_now
@@ -82,7 +82,7 @@ async def test_a_posted_entry_is_in_the_section_and_a_repeat_changes_nothing(
 
     section = await _section(async_client, reader, org)
     assert section["enabled"] is True
-    assert [item["source_id"] for item in section["items"]] == ["entry-1"]
+    assert [item["id"] for item in section["items"]] == ["entry-1"]
 
 
 async def test_the_title_is_the_entry_text_cut_to_the_picture_limit(
