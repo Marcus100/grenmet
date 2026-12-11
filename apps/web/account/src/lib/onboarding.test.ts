@@ -41,7 +41,8 @@ describe("onboarding steps", () => {
   it("orders the steps and ends after preferences", () => {
     expect(nextStep("name")).toBe("phone");
     expect(nextStep("phone")).toBe("address");
-    expect(nextStep("address")).toBe("photo");
+    expect(nextStep("address")).toBe("dob");
+    expect(nextStep("dob")).toBe("photo");
     expect(nextStep("photo")).toBe("preferences");
     expect(nextStep("preferences")).toBeNull();
     expect(onboardingHref("photo")).toBe("/welcome?step=photo");
@@ -57,9 +58,17 @@ describe("onboarding steps", () => {
     ).toBe("phone");
     expect(firstOpenStep({ ...FULL, phone: null }, true)).toBe("phone");
     expect(firstOpenStep({ ...FULL, address: null }, true)).toBe("address");
-    expect(firstOpenStep(FULL, false)).toBe("photo");
-    expect(firstOpenStep(FULL, null)).toBe("photo");
-    expect(firstOpenStep(FULL, true)).toBe("preferences");
+    expect(firstOpenStep(FULL, false)).toBe("dob");
+    expect(firstOpenStep({ ...FULL, date_of_birth: "1990-05-17" }, false)).toBe(
+      "photo"
+    );
+    expect(
+      firstOpenStep({ ...FULL, date_of_birth_ever_set: true }, false)
+    ).toBe("photo");
+    expect(firstOpenStep(FULL, true)).toBe("dob");
+    expect(firstOpenStep({ ...FULL, date_of_birth: "1990-05-17" }, true)).toBe(
+      "preferences"
+    );
   });
 
   it("counts the done rows as a percent", () => {

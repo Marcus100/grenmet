@@ -11,6 +11,7 @@ export const ONBOARDING_STEPS = [
   "name",
   "phone",
   "address",
+  "dob",
   "photo",
   "preferences",
 ] as const;
@@ -77,6 +78,7 @@ export function firstOpenStep(
   if (profile.name_is_placeholder) return "name";
   if (!profile.phone) return "phone";
   if (!profile.address) return "address";
+  if (!(profile.date_of_birth || profile.date_of_birth_ever_set)) return "dob";
   if (hasPhoto !== true) return "photo";
   return "preferences";
 }
@@ -125,6 +127,11 @@ export const STEP_COPY: Readonly<
     purpose:
       "Optional. Used for deliveries and for businesses you book or buy from, only when you ask them to. Never shared without your say-so.",
     title: "Add your address",
+  },
+  dob: {
+    purpose:
+      "Optional. Accounts with no date of birth, or under 13, get safer settings by default. It is never shown to businesses.",
+    title: "Add your date of birth",
   },
   photo: {
     purpose:

@@ -14,6 +14,7 @@ vi.mock("@/lib/account-username-api", () => ({ getMyUsernameStatus }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("@/app/profile/actions", () => ({
   saveAddressAction: vi.fn(),
+  saveDateOfBirthAction: vi.fn(),
   savePhoneAction: vi.fn(),
   saveNameAction: vi.fn(),
 }));
@@ -49,6 +50,8 @@ vi.mock("@/lib/session", () => ({
 
 import WelcomePage from "./page";
 
+const EARLIER = /cannot move it earlier/u;
+const ADD_AGAIN = /cannot add one again/u;
 const PURPOSE = /Businesses you book with see it/u;
 const NEW = {
   email: "kezia@example.com",
@@ -81,7 +84,7 @@ describe("WelcomePage", () => {
     ).toBeInTheDocument();
     expect(screen.getByLabelText("First name")).toHaveValue("");
     expect(screen.getByText("Profile 33% complete")).toBeInTheDocument();
-    expect(screen.getByText("Step 1 of 5")).toBeInTheDocument();
+    expect(screen.getByText("Step 1 of 6")).toBeInTheDocument();
     expect(screen.getByText(PURPOSE)).toBeInTheDocument();
   });
 
@@ -95,6 +98,12 @@ describe("WelcomePage", () => {
       "href",
       "/welcome?step=phone"
     );
+    cleanup();
+
+    render(await open("phone"));
+    expect(
+      screen.getByRole("link", { name: "Skip this step" })
+    ).toHaveAttribute("href", "/welcome?step=address");
     expect(
       screen.getByRole("button", { name: "Skip setup, go to my account" })
     ).toBeInTheDocument();
@@ -103,6 +112,17 @@ describe("WelcomePage", () => {
   it("shows the phone, photo and preferences steps", async () => {
     render(await open("phone"));
     expect(screen.getByLabelText("Phone number")).toBeInTheDocument();
+    cleanup();
+
+    render(await open("dob"));
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Add your date of birth" })
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Date of birth")).toBeInTheDocument();
+    expect(screen.getByText(EARLIER)).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Skip this step" })
+    ).toHaveAttribute("href", "/welcome?step=photo");
     cleanup();
 
     render(await open("photo"));
@@ -119,6 +139,33 @@ describe("WelcomePage", () => {
     ).toHaveAttribute("href", "/notifications");
     expect(screen.getByRole("button", { name: "Finish" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Skip this step" })).toBeNull();
+  });
+
+  it("never offers Remove on the onboarding date step, even with a date set", async () => {
+    getMyProfile.mockResolvedValue({ ...NEW, date_of_birth: "1990-05-17" });
+
+    render(await open("dob"));
+
+    expect(screen.getByLabelText("Date of birth")).toHaveValue("1990-05-17");
+    expect(
+      screen.queryByRole("button", { name: "Remove date of birth" })
+    ).toBeNull();
+  });
+
+  it("does not offer the date field to a person who removed their date", async () => {
+    getMyProfile.mockResolvedValue({
+      ...NEW,
+      date_of_birth: null,
+      date_of_birth_ever_set: true,
+    });
+
+    render(await open("dob"));
+
+    expect(screen.queryByLabelText("Date of birth")).toBeNull();
+    expect(screen.getByText(ADD_AGAIN)).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Skip this step" })
+    ).toHaveAttribute("href", "/welcome?step=photo");
   });
 
   it("shows an optional address step that works without scripts", async () => {
@@ -140,11 +187,11 @@ describe("WelcomePage", () => {
     // Skipping is a plain link, and a save carries the flow marker.
     expect(screen.getByRole("link", { name: "Skip" })).toHaveAttribute(
       "href",
-      "/welcome?step=photo"
+      "/welcome?step=dob"
     );
     expect(
       screen.getByRole("link", { name: "Skip this step" })
-    ).toHaveAttribute("href", "/welcome?step=photo");
+    ).toHaveAttribute("href", "/welcome?step=dob");
     expect(document.querySelector('input[name="onboarding"]')).not.toBeNull();
     expect(screen.queryByRole("button", { name: "Remove address" })).toBeNull();
   });

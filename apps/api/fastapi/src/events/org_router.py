@@ -29,6 +29,7 @@ from pydantic import BaseModel as PydanticModel
 from src import idempotency
 from src.dependencies import SessionDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
+from src.organisations import grants
 from src.organisations.dependencies import (
     EventsActor,
     has_staff_access,
@@ -45,6 +46,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/events/org", tags=["events"])
 
+CANCEL_REFUND_KEY = "events.listings.cancel_refund"
 STAFF_WRITE_LIMIT_MONEY = "20/minute"
 STAFF_WRITE_LIMIT_TILL = "120/minute"
 STAFF_READ_LIMIT = "120/minute"
@@ -57,8 +59,8 @@ ROUTE_KEYS: dict[str, tuple[str, str]] = {
     "eventsOrgListAttendees": ("events.door.scan", "events.ops.door"),
     "eventsOrgRecordManualPayment": ("events.tickets.sell", "events.ops.till"),
     "eventsOrgRefundOrder": ("events.refunds.issue", "events.ops.refunds"),
-    "eventsOrgCancelOrder": ("events.refunds.issue", "events.ops.refunds"),
-    "eventsOrgCancelEvent": ("events.listings.manage", "events.ops.listings"),
+    "eventsOrgCancelOrder": ("events.orders.cancel", "events.ops.refunds"),
+    "eventsOrgCancelEvent": ("events.listings.cancel", "events.ops.listings"),
 }
 
 
@@ -105,8 +107,11 @@ OrgCanTakePayment = Annotated[
 OrgCanRefund = Annotated[
     EventsActor, _key("events.refunds.issue", staff_limit=STAFF_WRITE_LIMIT_MONEY)
 ]
-OrgCanManageEvents = Annotated[
-    EventsActor, _key("events.listings.manage", staff_limit=STAFF_WRITE_LIMIT_MONEY)
+OrgCanCancelOrders = Annotated[
+    EventsActor, _key("events.orders.cancel", staff_limit=STAFF_WRITE_LIMIT_MONEY)
+]
+OrgCanCancelEvents = Annotated[
+    EventsActor, _key("events.listings.cancel", staff_limit=STAFF_WRITE_LIMIT_MONEY)
 ]
 
 READ_ERRORS = {**AUTHENTICATED, **NOT_FOUND}
@@ -181,6 +186,8 @@ async def list_attendees(
         "Cancels a published event: every valid ticket is cancelled and members are "
         "notified. `refund` decides the money already paid online: `full`, `none` or "
         "`follow_policy` (default; an organiser-cancelled event is refunded in full). "
+        "An event with paid online sales is refunded whatever `refund` says, so the "
+        "caller also needs `events.listings.cancel_refund` (staff: `events.ops.refunds`). "
         "A refund that fails is counted in `refunds_failed` and can be retried from "
         "the order; it never undoes the cancel. An order whose earlier refund is "
         "still waiting for the payment provider is counted in `orders_pending`."
@@ -191,21 +198,33 @@ async def list_attendees(
 async def cancel_event(
     *,
     session: SessionDep,
-    org: OrgCanManageEvents,
+    org: OrgCanCancelEvents,
     listing_id: uuid.UUID,
     body: schemas.OrgEventCancel,
 ) -> Any:
-    # events.ops.listings alone must not move money: a refunding cancel also
-    # needs events.ops.refunds (the manager role deliberately lacks it).
-    if (
-        org.is_staff
-        and body.refund != "none"
-        and not await has_staff_access(session, org.user, "events.ops.refunds")
-    ):
-        raise OrganisationPermissionError()
+    # A cancelled event is refunded in full whatever `refund` says, so the key
+    # check follows the event's money, not the body. It runs under the listing
+    # lock (service), so a payment landing while the cancel waits is covered.
+    # Staff need events.ops.refunds (events.ops.listings alone must not move
+    # money); members need events.listings.cancel_refund (#3505).
+    async def refund_gate() -> None:
+        if org.is_staff:
+            allowed = await has_staff_access(session, org.user, "events.ops.refunds")
+        else:
+            allowed = org.membership is not None and await grants.has_org_permission(
+                session, membership=org.membership, permission_key=CANCEL_REFUND_KEY
+            )
+        if not allowed:
+            raise OrganisationPermissionError()
+
     async with org_orders.conflict_on_deadlock(session):
         return await service.cancel_event_for_organisation(
-            session, org.user, org.organisation_id, listing_id, body.refund
+            session,
+            org.user,
+            org.organisation_id,
+            listing_id,
+            body.refund,
+            refund_gate,
         )
 
 
@@ -319,7 +338,7 @@ async def refund_order(
 async def cancel_order(
     *,
     session: SessionDep,
-    org: OrgCanRefund,
+    org: OrgCanCancelOrders,
     order_id: uuid.UUID,
     body: schemas.OrgOrderCancel,
 ) -> Any:

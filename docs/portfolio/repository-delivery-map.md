@@ -164,7 +164,8 @@ GMS or GAA.
 | `docs/api` and `docs/web` | Barrels engineering references | Active | Describe current interfaces and delivery practice, not programme priority |
 | `docs/adr` | Durable architecture decisions | Active/historical by ADR status | Amend decisions explicitly; never let a roadmap silently override an accepted ADR |
 | `docs/internal` | GMS programme, catalogue, evidence, and reporting documents | Mixed draft/active/historical | Subordinate to the client programme view; retain specialist authority |
-| `docs/strategy` | Barrels company/product strategy | Active | Governs product direction, not client operational acceptance |
+| `docs/strategy` | Barrels product and engineering direction | Active; business strategy and pricing leaving the repo (owner, 11 Dec 2026) | Governs product direction, not client operational acceptance |
+| `docs/archive` | Finished or superseded documents kept for history | Archived | Not maintained; describes the repository as it was on each document's date (`docs/archive/README.md`) |
 | `docs/exec-plans` | Repository transition/migration execution | Active plus superseded material | Governs approved implementation boundaries and records historical sequencing |
 | `docs/playbooks` | Engineering and agent playbooks | Active | End-to-end implementation recipes linked from `AGENTS.md`; follow the governing AGENTS.md rules |
 | `docs/portfolio` | Authoritative portfolio planning system | Active | Reconcile company priorities, client outcomes, and repository coverage |

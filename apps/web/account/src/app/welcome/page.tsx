@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AccountPage } from "@/components/account-page";
 import { AddressForm } from "@/components/profile-checklist/address-form";
+import { DateOfBirthForm } from "@/components/profile-checklist/date-of-birth-form";
 import { NameForm } from "@/components/profile-checklist/name-form";
 import { PhoneForm } from "@/components/profile-checklist/phone-form";
 import { ProfilePhotoPanel } from "@/components/profile-photo/profile-photo-panel";
@@ -55,6 +56,8 @@ async function readUsernameState(accessToken: string) {
 
 function StepBody({
   address,
+  dateOfBirth,
+  dobLocked,
   email,
   hasName,
   name,
@@ -65,6 +68,8 @@ function StepBody({
   step,
 }: {
   readonly address: ReturnType<typeof addressValues>;
+  readonly dateOfBirth: string;
+  readonly dobLocked: boolean;
   readonly email: string;
   readonly hasName: boolean;
   readonly name: string | null;
@@ -85,6 +90,15 @@ function StepBody({
   }
   if (step === "phone") return <PhoneForm onboarding phone={phone} />;
   if (step === "address") return <AddressForm address={address} onboarding />;
+  if (step === "dob") {
+    return (
+      <DateOfBirthForm
+        dateOfBirth={dateOfBirth}
+        locked={dobLocked}
+        onboarding
+      />
+    );
+  }
   if (step === "photo") {
     return <ProfilePhotoPanel email={email} initialPhoto={photo} name={name} />;
   }
@@ -135,6 +149,10 @@ export default async function WelcomePage({ searchParams }: WelcomePageProps) {
 
       <StepBody
         address={addressValues(profile)}
+        dateOfBirth={profile.date_of_birth ?? ""}
+        dobLocked={
+          !profile.date_of_birth && profile.date_of_birth_ever_set === true
+        }
         email={session.email}
         hasName={!profile.name_is_placeholder}
         name={profile.name_is_placeholder ? null : fullName(profile)}

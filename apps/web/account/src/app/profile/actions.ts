@@ -177,7 +177,7 @@ function addressProblems(values: AddressFormState["values"]) {
  * Save or remove the person's own postal address in Grenada. The "remove"
  * button posts `intent=remove`. The API judges the values; what was typed is
  * never reported or logged. Inside the first-sign-in flow a save goes on to the
- * photo step (the target is fixed).
+ * date of birth step (the target is fixed).
  */
 export async function saveAddressAction(
   _previous: AddressFormState,
@@ -230,7 +230,7 @@ export async function saveAddressAction(
     };
   }
   revalidateProfilePages();
-  if (readField(formData, "onboarding")) redirect("/welcome?step=photo");
+  if (readField(formData, "onboarding")) redirect("/welcome?step=dob");
   redirect(
     removing ? "/profile?saved=address-removed" : "/profile?saved=address"
   );
@@ -286,6 +286,7 @@ export async function saveDateOfBirthAction(
     };
   }
   revalidateProfilePages();
+  if (readField(formData, "onboarding")) redirect("/welcome?step=photo");
   redirect(
     removing
       ? "/profile?saved=date-of-birth-removed"
