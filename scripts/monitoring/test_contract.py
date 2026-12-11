@@ -376,14 +376,20 @@ class PlanTests(unittest.TestCase):
         self.assertGreater(len(planned), 150)
         for check in planned:
             operation = SPEC["paths"][check["path"]]["get"]
-            self.assertFalse(
-                [
-                    p
-                    for p in operation.get("parameters", [])
-                    if p.get("required") and p["in"] in {"path", "query"}
-                ],
-                check["path"],
-            )
+            supplied = {"path": check["pathParams"], "query": check["query"]}
+            for parameter in operation.get("parameters", []):
+                if parameter.get("required") and parameter["in"] in supplied:
+                    with self.subTest(check["path"], parameter=parameter["name"]):
+                        # Every required value is fixed in params and fits its schema.
+                        self.assertIn(parameter["name"], supplied[parameter["in"]])
+                        self.assertEqual(
+                            validate(
+                                supplied[parameter["in"]][parameter["name"]],
+                                parameter["schema"],
+                                SPEC,
+                            ),
+                            [],
+                        )
         reasons = {item["path"]: item["reason"] for item in left_out}
         self.assertTrue(
             reasons["/api/v1/monitoring/admin/freshness/probe"].startswith(
@@ -392,6 +398,15 @@ class PlanTests(unittest.TestCase):
         )
         self.assertTrue(any(reason.startswith("needs ") for reason in reasons.values()))
         self.assertIn("/api/v1/auth/users/me", [check["path"] for check in planned])
+
+    def test_the_fixed_params_are_reviewed_read_only_query_values(self):
+        for path, values in CONFIG["sweep"]["params"].items():
+            with self.subTest(path):
+                self.assertIn(path, CONFIG["sweep"]["approved"])
+                # No path value: a real record id is never guessed or kept here.
+                self.assertEqual(set(values), {"query"})
+                self.assertNotIn("{", path)
+                self.assertTrue(values["query"])
 
     def test_supplied_parameters_bring_a_route_into_the_sweep(self):
         path = next(
