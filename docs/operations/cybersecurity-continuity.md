@@ -195,6 +195,13 @@ Drill results are documented and reviewed. Failures result in SOP or control upd
 | Backup contact list not maintained in physical format | High | Q3 2026 |
 | Continuity drills not yet scheduled | High | May 2026 pre-season drill |
 
+On 2026-12-11 every target above had passed. Recorded in the repository since: the
+quarterly [access review](../infrastructure.md#access-review), the monthly
+[restore drill](restore-drill.md) (a backup restore, not a full continuity drill) and the
+engineering [incident runbook](incident-runbook.md). Authenticator enforcement is
+still off in every environment ([privileged MFA](privileged-mfa.md)). New target dates
+are the owner's and GMS's decision.
+
 ---
 
 ## Related Documents
