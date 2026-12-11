@@ -32,6 +32,13 @@ async def sweep_janitor_photos(ctx: dict[str, Any]) -> int:
                 ctx.get("redis"), "sweep_janitor_photos", job_id, False
             )
             raise
+    if result.skipped is not None:
+        # Refused to run: deleting nothing is safe but the cause needs a person, so the
+        # run counts as failed and the cron check-in alerts. The reason has no ids.
+        await operational_metrics.record_job(
+            ctx.get("redis"), "sweep_janitor_photos", job_id, False
+        )
+        raise RuntimeError(f"Janitor photo sweep skipped: {result.skipped}")
     if result.swept and result.objects_failed == result.swept:
         # Every delete failed: an outage (credentials, reachability), not a bad object.
         await operational_metrics.record_job(

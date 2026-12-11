@@ -26,6 +26,16 @@ Decisions (engineering, #3590):
   all, the run does nothing and logs why (no ids): an empty or wrong janitorial database
   would otherwise make every old upload look unattached. If the janitorial database is
   unreachable the read raises and nothing is deleted.
+* **Nothing-attached guard.** A non-empty but stale or wrong janitorial database makes
+  every upload look unattached too. So when the newest ``SAMPLE_SIZE`` window uploads
+  (the same age band the sweep scans) number at least ``MIN_SAMPLE`` and not one of them
+  is attached, the run does nothing. A working deployment attaches most photos, so none
+  attached among five or more is a sign of the wrong database, not of strays. Five is
+  small enough that a quiet new deployment (fewer than five uploads in the window) is
+  never blocked, and large enough that two or three failed attaches cannot trip it.
+  The newest uploads are sampled because the check needs only evidence, not the whole
+  window, which can hold thousands of rows.
+* A skipped run is reported by the job as failed (``jobs.py``), so monitoring alerts.
 * The scan covers uploads from ``LOOKBACK`` to ``MIN_AGE`` old, oldest first, so the
   attached photos (which stay forever) cannot crowd out new candidates. An outage of
   more than ``LOOKBACK`` minus ``MIN_AGE`` leaves older strays for a manual clean-up.
@@ -57,6 +67,13 @@ LOOKBACK = timedelta(days=14)
 BATCH_SIZE = 100
 #: At most this many batches per run; the rest wait for the next run.
 MAX_BATCHES = 10
+#: Nothing-attached guard: how many window uploads to check, and how few are too few
+#: to judge (see the module note).
+SAMPLE_SIZE = 200
+MIN_SAMPLE = 5
+#: Skip reasons, also read by the job.
+EMPTY_PROOFS = "proof_photos is empty"
+NONE_ATTACHED = "no window upload is attached"
 
 
 @dataclass(frozen=True)
@@ -65,7 +82,7 @@ class SweepResult:
     batches: int = 0
     #: Rows deleted whose object the storage call could not delete (left unserved).
     objects_failed: int = 0
-    #: Why the run did nothing, when it refused to start (see ``_proof_table_is_empty``).
+    #: Why the run did nothing, when it refused to start (see ``_refusal``).
     skipped: str | None = None
 
 
@@ -95,6 +112,24 @@ async def _old_candidate_exists(
         select(OrgUpload.id).where(*_candidate_conditions(cutoff, floor)).limit(1)
     )
     return found is not None
+
+
+async def _none_of_the_window_is_attached(
+    main: AsyncSession, janitor: AsyncSession, *, cutoff: datetime, floor: datetime
+) -> bool:
+    """True when at least ``MIN_SAMPLE`` of the newest window uploads exist and none is
+    named by a proof row (a stale or wrong janitorial database; see the module note)."""
+    ids = list(
+        await main.scalars(
+            select(OrgUpload.id)
+            .where(*_candidate_conditions(cutoff, floor))
+            .order_by(OrgUpload.created_at.desc(), OrgUpload.id)
+            .limit(SAMPLE_SIZE)
+        )
+    )
+    if len(ids) < MIN_SAMPLE:
+        return False
+    return not await _attached(janitor, ids)
 
 
 def _candidate_conditions(
@@ -149,6 +184,19 @@ async def _sweep_batch(
     ]
 
 
+async def _refusal(
+    main: AsyncSession, janitor: AsyncSession, *, cutoff: datetime, floor: datetime
+) -> str | None:
+    """Why the run must not delete anything, or ``None``."""
+    if not await _old_candidate_exists(main, cutoff=cutoff, floor=floor):
+        return None
+    if await _proof_table_is_empty(janitor):
+        return EMPTY_PROOFS
+    if await _none_of_the_window_is_attached(main, janitor, cutoff=cutoff, floor=floor):
+        return NONE_ATTACHED
+    return None
+
+
 async def sweep_unattached_photos(
     main: AsyncSession,
     janitor: AsyncSession,
@@ -165,15 +213,14 @@ async def sweep_unattached_photos(
         return SweepResult()
     now = utc_now()
     cutoff, floor = now - MIN_AGE, now - LOOKBACK
-    if await _old_candidate_exists(
-        main, cutoff=cutoff, floor=floor
-    ) and await _proof_table_is_empty(janitor):
+    reason = await _refusal(main, janitor, cutoff=cutoff, floor=floor)
+    if reason is not None:
         await main.rollback()
         logger.warning(
-            "Janitor photo sweep skipped: old uploads exist but no proof photo does",
+            "Janitor photo sweep skipped: the proof database cannot vouch for old uploads",
             extra={"area": "janitorial"},
         )
-        return SweepResult(skipped="proof_photos is empty")
+        return SweepResult(skipped=reason)
     swept = batches = failed = 0
     after: tuple[datetime, uuid.UUID] | None = None
     for _ in range(max_batches):

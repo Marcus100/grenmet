@@ -18,7 +18,7 @@ from typing import cast
 import httpx
 import pytest
 from botocore.exceptions import ClientError
-from sqlalchemy import Engine, select, text
+from sqlalchemy import Engine, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -280,7 +280,7 @@ async def test_a_photo_attached_to_a_visit_or_a_problem_is_never_touched(
     )
 
 
-@pytest.mark.usefixtures("orgs")
+@pytest.mark.usefixtures("orgs", "some_photo_is_attached")
 async def test_another_organisations_uploads_are_untouched(
     db_async: AsyncSession,
     orgs: dict[str, str],
@@ -420,10 +420,56 @@ async def test_an_empty_proof_table_with_old_candidates_skips_the_run(
     # the photos unattached. The run must not delete old uploads it cannot check.
     row = await _upload(db_async, orgs["cleanco"])
 
-    await _sweep(janitor_session)
+    result = await _sweep(janitor_session)
 
+    assert result.skipped == "proof_photos is empty"
     assert await _row_exists(row.id)
     assert store.deleted == []
+
+
+@pytest.mark.usefixtures("orgs", "some_photo_is_attached")
+async def test_a_window_with_many_uploads_and_none_attached_skips_the_run(
+    db_async: AsyncSession,
+    orgs: dict[str, str],
+    janitor_session: AsyncSession,
+    store: FakeStore,
+) -> None:
+    # The proof table is not empty (one photo is attached), but that photo is old: a
+    # stale janitorial database knows nothing of the window's uploads.
+    await db_async.execute(update(OrgUpload).values(created_at=utc_now() - 20 * DAY))
+    await db_async.commit()
+    rows = [
+        await _upload(db_async, orgs["cleanco"]) for _ in range(photo_sweep.MIN_SAMPLE)
+    ]
+
+    result = await _sweep(janitor_session)
+
+    assert result.skipped == photo_sweep.NONE_ATTACHED
+    assert result.swept == 0
+    for row in rows:
+        assert await _row_exists(row.id)
+    assert store.deleted == []
+
+
+@pytest.mark.usefixtures("orgs")
+async def test_a_quiet_window_is_judged_by_the_empty_guard_alone(
+    db_async: AsyncSession,
+    orgs: dict[str, str],
+    janitor_session: AsyncSession,
+    store: FakeStore,
+    some_photo_is_attached: None,
+) -> None:
+    # Fewer than MIN_SAMPLE window uploads: a new deployment is not blocked forever.
+    _ = some_photo_is_attached
+    stray = await _upload(
+        db_async, orgs["cleanco"], created_ago=3 * DAY, completed_ago=3 * DAY
+    )
+
+    result = await _sweep(janitor_session)
+
+    assert result.skipped is None
+    assert not await _row_exists(stray.id)
+    assert store.deleted == [stray.object_key]
 
 
 @pytest.mark.usefixtures("orgs", "some_photo_is_attached")
@@ -442,7 +488,7 @@ async def test_a_second_contractors_unattached_old_photo_is_swept(
 
 
 @pytest.mark.parametrize("purpose", ["janitorial-photo-x", "janitorial-problem"])
-@pytest.mark.usefixtures("orgs")
+@pytest.mark.usefixtures("orgs", "some_photo_is_attached")
 async def test_a_near_miss_purpose_is_never_swept(
     db_async: AsyncSession,
     orgs: dict[str, str],
@@ -452,8 +498,9 @@ async def test_a_near_miss_purpose_is_never_swept(
 ) -> None:
     row = await _upload(db_async, orgs["cleanco"], purpose=purpose)
 
-    await _sweep(janitor_session)
+    result = await _sweep(janitor_session)
 
+    assert result.skipped is None
     assert await _row_exists(row.id)
     assert store.deleted == []
 
@@ -481,3 +528,56 @@ async def test_the_grace_period_boundary_is_exactly_24_hours(
 
     assert (not await _row_exists(row.id)) is swept
     assert (row.object_key in store.deleted) is swept
+
+
+# --- the job records a skipped run as failed ------------------------------------------------
+
+
+class _FakeSession:
+    async def __aenter__(self) -> _FakeSession:
+        return self
+
+    async def __aexit__(self, *_exc: object) -> None:
+        return None
+
+
+@pytest.mark.parametrize(
+    ("result", "recorded", "raises"),
+    [
+        (photo_sweep.SweepResult(skipped=photo_sweep.EMPTY_PROOFS), False, True),
+        (photo_sweep.SweepResult(skipped=photo_sweep.NONE_ATTACHED), False, True),
+        (photo_sweep.SweepResult(swept=2), True, False),
+    ],
+    ids=["empty-skip-fails", "none-attached-skip-fails", "clean-run-succeeds"],
+)
+async def test_a_skipped_run_is_recorded_as_a_failed_job(
+    monkeypatch: pytest.MonkeyPatch,
+    result: photo_sweep.SweepResult,
+    recorded: bool,
+    raises: bool,
+) -> None:
+    from src import database as main_database
+    from src import operational_metrics
+    from src.janitorial import database as janitor_database
+    from src.janitorial import jobs
+
+    calls: list[tuple[str, bool]] = []
+
+    async def record(_redis: object, name: str, _job_id: str, success: bool) -> None:
+        calls.append((name, success))
+
+    async def fake_sweep(*_args: object, **_kwargs: object) -> photo_sweep.SweepResult:
+        return result
+
+    monkeypatch.setattr(operational_metrics, "record_job", record)
+    monkeypatch.setattr(photo_sweep, "sweep_unattached_photos", fake_sweep)
+    monkeypatch.setattr(janitor_database, "create_session", _FakeSession)
+    monkeypatch.setattr(main_database, "async_session_factory", _FakeSession)
+
+    run = jobs.sweep_janitor_photos.__wrapped__({"job_id": "j1"})
+    if raises:
+        with pytest.raises(RuntimeError, match="skipped"):
+            await run
+    else:
+        assert await run == 2
+    assert calls == [("sweep_janitor_photos", recorded)]
