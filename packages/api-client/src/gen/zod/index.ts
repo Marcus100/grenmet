@@ -1540,6 +1540,7 @@ export {
   authUpdateUserStatus409Schema,
   authUpdateUserStatus422Schema,
 } from "./authUpdateUserSchema.js";
+export { aviationAccessSchema } from "./aviationAccessSchema.js";
 export { aviationDraftListSchema } from "./aviationDraftListSchema.js";
 export { aviationDraftReadPropertiesKindEnumSchema } from "./aviationDraftReadPropertiesKindEnumSchema.js";
 export { aviationDraftReadSchema } from "./aviationDraftReadSchema.js";
@@ -1592,6 +1593,18 @@ export {
   aviationmetCreateWarningStatus404Schema,
   aviationmetCreateWarningStatus422Schema,
 } from "./aviationmetCreateWarningSchema.js";
+export {
+  aviationmetGetMyAccessErrorSchema,
+  aviationmetGetMyAccessHeadersSchema,
+  aviationmetGetMyAccessHeaderXBarrelsOrganisationSchema,
+  aviationmetGetMyAccessResponseSchema,
+  aviationmetGetMyAccessStatus200Schema,
+  aviationmetGetMyAccessStatus400Schema,
+  aviationmetGetMyAccessStatus401Schema,
+  aviationmetGetMyAccessStatus403Schema,
+  aviationmetGetMyAccessStatus404Schema,
+  aviationmetGetMyAccessStatus422Schema,
+} from "./aviationmetGetMyAccessSchema.js";
 export {
   aviationmetGetWarningErrorSchema,
   aviationmetGetWarningHeadersSchema,

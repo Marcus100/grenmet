@@ -99535,6 +99535,103 @@
         }
       }
     },
+    "/api/v1/aviationmet/org/access/me": {
+      "get": {
+        "tags": [
+          "aviationmet"
+        ],
+        "summary": "My aviation met keys",
+        "description": "The `aviationmet.*` keys the caller holds in the organisation named in `X-Barrels-Organisation` (role bundle plus live grants), for example issue and cancel. Other modules' keys are never listed. The desk uses it to show only the actions the caller may take; the server still checks every call.",
+        "operationId": "aviationmetGetMyAccess",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AviationAccess"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/aviationmet/org/warnings": {
       "get": {
         "tags": [
@@ -105142,6 +105239,24 @@
           "detail"
         ],
         "title": "AuthoringError"
+      },
+      "AviationAccess": {
+        "properties": {
+          "permission_keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Permission Keys",
+            "description": "Effective aviationmet.* keys."
+          }
+        },
+        "type": "object",
+        "required": [
+          "permission_keys"
+        ],
+        "title": "AviationAccess",
+        "description": "The ``aviationmet.*`` keys the caller holds in the organisation (sorted)."
       },
       "AviationDraftList": {
         "properties": {
