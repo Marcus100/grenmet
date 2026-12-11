@@ -30,7 +30,8 @@ const EXIT_FAIL = 1;
 const EXIT_USAGE = 2;
 const TOPIC = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u;
 const BRANCH = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,100}$/u;
-const BASE = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,100}$/u;
+// origin/ then a branch name that starts alphanumeric (never a dash).
+const BASE = /^origin\/[A-Za-z0-9][A-Za-z0-9._/-]{0,100}$/u;
 const HEAVY = join(homedir(), ".local", "bin", "heavy");
 
 function readFlags(argv) {
@@ -77,11 +78,7 @@ function checkNames(options) {
     options.branch.endsWith(".lock")
   )
     return `branch "${options.branch}" is not a safe branch name`;
-  if (
-    !BASE.test(options.base) ||
-    options.base.includes("..") ||
-    !options.base.startsWith("origin/")
-  )
+  if (!BASE.test(options.base) || options.base.includes(".."))
     return `base "${options.base}" must be an origin/* ref (a local branch is not trusted)`;
   return null;
 }
@@ -112,7 +109,15 @@ export function buildPlan({ home, mainRoot, options }) {
   const [remote, ...rest] = options.base.split("/");
   const steps = [
     {
-      args: ["-C", mainRoot, "fetch", "-q", remote, rest.join("/") || "dev"],
+      args: [
+        "-C",
+        mainRoot,
+        "fetch",
+        "-q",
+        "--end-of-options",
+        remote,
+        rest.join("/"),
+      ],
       cmd: "git",
       label: `fetch ${options.base}`,
     },
@@ -126,7 +131,8 @@ export function buildPlan({ home, mainRoot, options }) {
         "-b",
         options.branch,
         path,
-        options.base,
+        // The full ref name: a tag or local branch called origin/dev cannot win.
+        `refs/remotes/${options.base}`,
       ],
       cmd: "git",
       label: `create ${path} on ${options.branch}`,

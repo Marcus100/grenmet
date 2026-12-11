@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -70,6 +71,8 @@ test("bad arguments are refused", () => {
     ["a", "--base", "main"],
     ["a", "--base", "feat/x"],
     ["a", "--base", "upstream/dev"],
+    ["a", "--base", "origin/-x"],
+    ["a", "--base", "origin/"],
   ]) {
     assert.ok(parseArgs(argv).error, JSON.stringify(argv));
   }
@@ -98,13 +101,17 @@ test("the plan fetches, adds the worktree from the base, and installs only on re
       ["worktree", "add"],
     ]
   );
-  assert.deepEqual(plain.steps[0].args.slice(-2), ["origin", "dev"]);
+  assert.deepEqual(plain.steps[0].args.slice(-3), [
+    "--end-of-options",
+    "origin",
+    "dev",
+  ]);
   assert.deepEqual(plain.steps[1].args.slice(4), [
     "--no-track",
     "-b",
     "task/t1",
     plain.path,
-    "origin/dev",
+    "refs/remotes/origin/dev",
   ]);
   const full = buildPlan({
     home: HOME,
@@ -119,6 +126,39 @@ test("the plan fetches, adds the worktree from the base, and installs only on re
   }
   assert.deepEqual(heavy[0].args, ["pnpm", "install", "--frozen-lockfile"]);
   assert.equal(heavy[2].args[0], "uv");
+});
+
+test("a tag or local branch named origin/dev cannot win over the remote ref", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "new-worktree-"));
+  t.after(() => rmSync(root, { force: true, recursive: true }));
+  const run = (...args) => {
+    const r = spawnSync("git", ["-C", root, ...args], { encoding: "utf8" });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout.trim();
+  };
+  run("init", "-q");
+  run("config", "user.email", "t@example.com");
+  run("config", "user.name", "t");
+  run("commit", "-q", "--allow-empty", "-m", "remote");
+  const remote = run("rev-parse", "HEAD");
+  run("update-ref", "refs/remotes/origin/dev", remote);
+  run("commit", "-q", "--allow-empty", "-m", "decoy");
+  const decoy = run("rev-parse", "HEAD");
+  run("tag", "origin/dev", decoy);
+  run("branch", "origin/dev", decoy);
+  const { path, steps } = buildPlan({
+    home: join(root, "home"),
+    mainRoot: root,
+    options: parseArgs(["t1"]).options,
+  });
+  const add = steps[1].args.slice(2);
+  run(...add);
+  assert.equal(
+    spawnSync("git", ["-C", path, "rev-parse", "HEAD"], {
+      encoding: "utf8",
+    }).stdout.trim(),
+    remote
+  );
 });
 
 test("husky comes only from the main checkout, never the worktree", () => {
