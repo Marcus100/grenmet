@@ -45,6 +45,14 @@ export default defineConfig({
       command: production ? "pnpm start" : "pnpm dev",
       cwd: join(process.cwd(), "apps/web/account"),
       url: ACCOUNT_ORIGIN,
+      // The production build refuses a local or http own-origin (#3312). The
+      // value only shapes the "Add a passkey" return link, which no journey
+      // follows, so a reserved https name (RFC 2606) passes the check without
+      // loosening it. Set on this server only: the auth and bookings apps also
+      // read ACCOUNT_APP_URL and must keep sending visitors to the local one.
+      env: production
+        ? { ACCOUNT_APP_URL: "https://account.example.test" }
+        : {},
       reuseExistingServer: !process.env.CI,
       timeout: 180_000,
     },

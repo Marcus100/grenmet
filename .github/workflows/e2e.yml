@@ -96,11 +96,6 @@ jobs:
       BOOKINGS_APP_URL: http://localhost:3015
       # Playwright serves each app's production build instead of `pnpm dev`.
       E2E_WEB_SERVER: start
-      # The account app refuses a local or http own-origin in production
-      # (#3312), and its journey runs the production build. The origin only
-      # shapes the "Add a passkey" return link, which no journey follows, so a
-      # reserved https name (RFC 2606) satisfies the check without loosening it.
-      ACCOUNT_APP_URL: https://account.example.test
       # gaa-admin's env module requires a value; the same placeholder its
       # Dockerfile builds with. Only the web apps see it: the API never does.
       RESEND_API_KEY: build-only-placeholder
