@@ -2,7 +2,7 @@
 
 > Archived 2026-12-11: `@barrelsgd/ui` is the shared UI package in use and design work follows the lane specs, so this tracker is no longer kept; current source: [design system](../design-system.md) and the lane specs in [docs/design](../design/).
 
-**Status:** In progress
+**Status:** Archived (was: in progress)
 **Started:** 2026-05-31
 **Owner:** Eugine Whint  
 **Last updated:** 2026-11-18

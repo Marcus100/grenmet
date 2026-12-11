@@ -2,7 +2,7 @@
 
 > Archived 2026-12-11: superseded on 1 Dec 2026; kept as the record of the October and November plan; current source: [backlog-queue.md](../exec-plans/backlog-queue.md).
 
-**Status:** Superseded by [backlog-queue.md](../exec-plans/backlog-queue.md) (1 Dec 2026); kept as the record of the October and November plan  
+**Status:** Archived (superseded by [backlog-queue.md](../exec-plans/backlog-queue.md) on 1 Dec 2026; kept as the record of the October and November plan)  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-12-01 (status only: superseded; earlier: 2026-11-21, payments, Babydoll and release rules; reconciled 2026-11-14; the plan itself is from 2026-10-20)
 

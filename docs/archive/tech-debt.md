@@ -2,7 +2,7 @@
 
 > Archived 2026-12-11: debt is tracked as GitHub issues (label `friction`) and in the backlog queue, not here; current source: [backlog-queue.md](../exec-plans/backlog-queue.md).
 
-**Status:** Working plan  
+**Status:** Archived (was: working plan)  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-10-20
 

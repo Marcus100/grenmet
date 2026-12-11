@@ -2,11 +2,12 @@
 
 > Archived 2026-12-11: all four phases are built and ADR-0017 was accepted on 2026-11-15; current source: [ADR-0017](../adr/0017-single-sign-on-handoff.md) and [auth decisions](../api/auth-decisions.md).
 
-Decision record: ADR-0017 (proposed), building on ADR-0016.
-Status: **steps 1–4 built; each site's "Sign in" switches on with its secret.** Each phase ships and
+**Status:** Archived (was: steps 1–4 built; each site's "Sign in" switches on with its secret)  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-10-13
-is reviewed on its own.
+
+Decision record: ADR-0017 (proposed when this was written; accepted 2026-11-15),
+building on ADR-0016. Each phase shipped and was reviewed on its own.
 
 ## Goal
 
