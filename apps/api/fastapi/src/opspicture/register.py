@@ -1,0 +1,40 @@
+"""What the opspicture module adds to the app (ADR-0031 manifest).
+
+Import paths only: ``src.database`` reads this file (see ``src/domain_manifest.py``).
+"""
+
+from src.domain_manifest import Domain, EventConsumer, Mount, PermissionDef
+
+#: The aviationmet events the picture follows (``src.aviationmet.register``).
+#: ``.amended`` (#2884) needs a consumer here once it is declared.
+_STEPS = ("issued", "cancelled", "expired")
+_WARNING_EVENTS = tuple(
+    f"aviationmet.{noun}_{step}"
+    for noun in ("aerodrome_warning", "wind_shear_warning")
+    for step in _STEPS
+)
+
+DOMAIN = Domain(
+    name="opspicture",
+    mounts=(Mount("opspicture.org", "src.opspicture.router:router"),),
+    schemas=("opspicture",),
+    model_modules=("src.opspicture.models",),
+    consumes=tuple(
+        EventConsumer(event, "src.opspicture.handlers:on_aviationmet_warning")
+        for event in _WARNING_EVENTS
+    ),
+    permissions=(
+        PermissionDef(
+            "opspicture.read",
+            "Ops picture: read the organisation's current operations picture",
+            binding="organisation",
+            entitlement="opspicture",
+        ),
+        PermissionDef(
+            "opspicture.team.manage",
+            "Give organisation members ops picture roles you hold yourself",
+            binding="organisation",
+            entitlement="opspicture",
+        ),
+    ),
+)
