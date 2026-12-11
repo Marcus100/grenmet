@@ -8,10 +8,9 @@ import {
   findBlockedPattern,
   missingReviewLines,
 } from "../../.claude/hooks/block-dangerous-git.mjs";
-import { REQUIRED_WORKFLOWS } from "../lib/base-change.mjs";
+import { PR_ONLY_CHECKS, REQUIRED_WORKFLOWS } from "../lib/base-change.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
 import { hasSecurityReview } from "../ops/promote-staging.mjs";
-import { verdictFor } from "./review-gate.mjs";
 import {
   classifyPaths,
   clean,
@@ -25,6 +24,7 @@ import {
   summariseChecks,
   summariseComments,
 } from "./land.mjs";
+import { verdictFor } from "./review-gate.mjs";
 
 const CONTEXT = /"context":\s*"([^"]+)"/gu;
 const WORKFLOW_FILES = {
@@ -550,7 +550,11 @@ test("agent-rules paths merge on the gate's own pass, enforcement paths never do
   // A forged merge-ok verdict beside a FAIL entry never merges.
   const forged = land(["7", "--merge"], {
     ...rules,
-    gate: { ...gateOutcome([NO_FRESH_REVIEW]), exitCode: 0, verdict: "merge-ok" },
+    gate: {
+      ...gateOutcome([NO_FRESH_REVIEW]),
+      exitCode: 0,
+      verdict: "merge-ok",
+    },
   });
   assert.equal(forged.exitCode, EXIT.BLOCKED);
   assert.match(forged.text, REFUSED_GATE);
@@ -675,7 +679,7 @@ test("retarget guard: the workflow list matches the required contexts", () => {
   );
   const contexts = [
     ...new Set([...rulesets.matchAll(CONTEXT)].map((match) => match[1])),
-  ];
+  ].filter((context) => !PR_ONLY_CHECKS.has(context));
   const owner = {
     "API Client Generation": ["api-client"],
     CI: ["CI Success"],

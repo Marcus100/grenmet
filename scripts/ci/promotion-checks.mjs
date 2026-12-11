@@ -2,6 +2,8 @@
 // promote-images.mjs and promotion-verified.mjs (kept apart so the two do not
 // import each other through select-images.mjs).
 
+import { PR_ONLY_CHECKS } from "../lib/base-change.mjs";
+
 const TREE = /^[0-9a-f]{40}$/u;
 const DEV_HISTORY_DEPTH = "2000";
 
@@ -36,10 +38,14 @@ export function requiredChecks(rulesets) {
   const rule = dev?.rules.find(
     (candidate) => candidate.type === "required_status_checks"
   );
-  const checks = rule?.parameters.required_status_checks.map((check) => ({
-    name: check.context,
-    appId: check.integration_id ?? null,
-  }));
+  // A dev commit is a push: checks that run only on pull requests never
+  // report on it, so they cannot gate promotion.
+  const checks = rule?.parameters.required_status_checks
+    .filter((check) => !PR_ONLY_CHECKS.has(check.context))
+    .map((check) => ({
+      name: check.context,
+      appId: check.integration_id ?? null,
+    }));
   if (!checks?.length) throw new Error("No required checks found for dev");
   return checks;
 }

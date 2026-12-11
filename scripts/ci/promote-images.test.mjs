@@ -185,6 +185,16 @@ test("required checks come from the dev ruleset snapshot", () => {
   assert.ok(CHECKS.every(({ appId }) => Number.isInteger(appId)));
 });
 
+test("checks that run only on pull requests never gate a dev commit", () => {
+  const dev = RULESETS.find(({ name }) => name === "Protect dev");
+  const required = dev.rules
+    .find(({ type }) => type === "required_status_checks")
+    .parameters.required_status_checks.map(({ context }) => context);
+  assert.ok(required.includes("Apply risk tier"));
+  assert.ok(!CHECKS.some(({ name }) => name === "Apply risk tier"));
+  assert.equal(CHECKS.length, required.length - 1);
+});
+
 test("source commit is the newest dev commit with the same tree", () => {
   const git = fakeGit({
     devLog: `${"a".repeat(40)} ${"3".repeat(40)}\n${DEV} ${TREE}\n`,
