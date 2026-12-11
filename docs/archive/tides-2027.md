@@ -1,5 +1,7 @@
 # Predicted tides for 2027: owner run and load
 
+> Archived 2026-12-11: the 2027 table was loaded in production on 1 Dec 2026 (#1200, closed); current source: [almanac and tides](../operations/almanac-and-tides.md).
+
 **Status:** Production loaded on 1 Dec 2026 (#1200). Staging is not loaded yet  
 **Owner:** Barrels platform  
 **Last updated:** 2026-11-15

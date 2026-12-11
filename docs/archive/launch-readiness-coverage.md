@@ -1,5 +1,7 @@
 # GMS September 2026 launch readiness
 
+> Archived 2026-12-11: evidence ledger for the 30 Sep 2026 launch; current source: [launch checklist](../operations/launch-checklist.md).
+
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-09-23

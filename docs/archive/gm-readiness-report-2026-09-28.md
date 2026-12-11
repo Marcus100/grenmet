@@ -1,5 +1,7 @@
 # GM Progress & Launch-Readiness Report — 28 September 2026
 
+> Archived 2026-12-11: unissued draft for the 28 Sep 2026 review, which has passed; current source: none.
+
 **Status:** Draft — prepared for the 28 September review  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-09-23

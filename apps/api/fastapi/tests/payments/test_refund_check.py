@@ -132,6 +132,7 @@ class FakeStripe:
 @pytest.fixture
 def fake_stripe(stripe_env: StripeStub, monkeypatch: pytest.MonkeyPatch) -> FakeStripe:
     """Test-mode Stripe settings from ``stripe_env``, with this fake answering."""
+    _ = stripe_env
     fake = FakeStripe()
     monkeypatch.setattr(stripe_module, "_transport", httpx.MockTransport(fake.handler))
     return fake
@@ -231,10 +232,10 @@ async def test_a_listing_past_the_page_limit_is_reported_incomplete(
     assert len(listing.refunds) == 200
 
 
+@pytest.mark.usefixtures("stripe_env")
 async def test_more_pages_without_a_cursor_is_an_error_not_a_loop(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
-    stripe_env: StripeStub,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _, intent_id = await _captured(async_client, db_async)
@@ -301,8 +302,9 @@ async def test_refunds_beyond_a_truncated_webhook_list_are_recorded_once(
     assert len(await _refund_ledger(db_async, intent_id)) == 12
 
 
+@pytest.mark.usefixtures("fake_stripe")
 async def test_our_own_refund_is_matched_by_our_id_and_not_recorded_twice(
-    async_client: httpx.AsyncClient, db_async: AsyncSession, fake_stripe: FakeStripe
+    async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     org_id, intent_id = await _captured(async_client, db_async)
     made = await service.refund_intent(
@@ -357,8 +359,9 @@ async def test_a_refund_lost_before_commit_is_recorded_under_our_id_then_the_ret
     assert await _refund_ledger(db_async, intent_id) == [-1500]
 
 
+@pytest.mark.usefixtures("fake_stripe")
 async def test_a_pending_refund_the_provider_settled_moves_to_succeeded(
-    async_client: httpx.AsyncClient, db_async: AsyncSession, fake_stripe: FakeStripe
+    async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     org_id, intent_id = await _captured(async_client, db_async)
     made = await service.refund_intent(
@@ -432,8 +435,9 @@ async def test_a_recorded_refund_the_provider_does_not_list_is_alerted_after_the
     assert len(await _rows(db_async, intent_id)) == 1
 
 
+@pytest.mark.usefixtures("fake_stripe")
 async def test_a_manual_payment_is_not_a_candidate(
-    async_client: httpx.AsyncClient, db_async: AsyncSession, fake_stripe: FakeStripe
+    async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     org, admin = await _org(db_async)
     manual = await _create(async_client, org, admin)
