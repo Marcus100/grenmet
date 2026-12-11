@@ -20,9 +20,10 @@ import uuid
 from collections.abc import Collection
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
 
-from sqlalchemy import ColumnElement, false, func, not_, or_, select
+from sqlalchemy import ColumnElement, false, func, not_, or_, select, text
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -280,6 +281,56 @@ async def lock_affected_rosters(session: AsyncSession, user_id: uuid.UUID) -> li
     for organisation_id in organisation_ids:
         await lock_roster(session, organisation_id)
     return organisation_ids
+
+
+async def ensure_default_grants(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    membership_id: str | None = None,
+) -> int:
+    """Grant each product's default bundle (``role_bundles.DEFAULT_BUNDLES``) to the
+    active members of ``organisation_id`` (or just ``membership_id``) when the
+    organisation holds that product. Returns the number of grants written.
+
+    Idempotent and system-made (``granted_by`` is empty, so no member's departure ends
+    it). A member who has ever had the bundle, even a revoked one, is skipped: an admin
+    who took it away is not overruled. Flushes; the caller commits. Same statement as
+    the Bookings migration ``bookingsmembergrants20261211``."""
+    written = 0
+    for app_key, role_key in role_bundles.DEFAULT_BUNDLES.items():
+        result = await session.execute(
+            text(
+                """
+                INSERT INTO org.membership_grant
+                    (id, membership_id, organisation_id, role_key, granted_at)
+                SELECT 'grant_' || substr(md5(random()::text || clock_timestamp()::text || m.id), 1, 16),
+                       m.id, m.organisation_id, CAST(:role_key AS varchar), CAST(:now AS timestamp)
+                FROM org.membership m
+                JOIN org.organisation_app a
+                  ON a.organisation_id = m.organisation_id
+                 AND a.app_key = :app_key AND a.enabled
+                WHERE m.organisation_id = :organisation_id
+                  AND m.status = 'active'
+                  AND (CAST(:membership_id AS varchar) IS NULL OR m.id = CAST(:membership_id AS varchar))
+                  AND NOT EXISTS (
+                      SELECT 1 FROM org.membership_grant g
+                      WHERE g.membership_id = m.id AND g.role_key = :role_key
+                  )
+                ON CONFLICT DO NOTHING
+                """
+            ),
+            {
+                "role_key": role_key,
+                "app_key": app_key,
+                "organisation_id": organisation_id,
+                "membership_id": membership_id,
+                "now": utc_now(),
+            },
+        )
+        written += cast(CursorResult[Any], result).rowcount or 0
+    await session.flush()
+    return written
 
 
 async def grant_role(

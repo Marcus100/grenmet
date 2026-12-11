@@ -288,22 +288,6 @@
       "audit_reads": false,
       "description": "Move a booking to another time"
     },
-    "bookings.calendar.feed.create": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
-      "audit_reads": false,
-      "description": "Turn on the studio calendar feed"
-    },
-    "bookings.calendar.feed.rotate": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
-      "audit_reads": false,
-      "description": "Rotate the studio calendar feed address"
-    },
     "bookings.calendar.read": {
       "binding": "organisation",
       "entitlement": "bookings",
@@ -311,6 +295,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "See whether the studio calendar feed is on"
+    },
+    "bookings.calendar_feed.create": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Turn on the studio calendar feed"
+    },
+    "bookings.calendar_feed.rotate": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Rotate the studio calendar feed address"
     },
     "bookings.closures.create": {
       "binding": "organisation",
@@ -448,15 +448,7 @@
       "audit_reads": false,
       "description": "Edit the studio's public profile"
     },
-    "bookings.providers.create": {
-      "binding": "organisation",
-      "entitlement": "bookings",
-      "risk": "standard",
-      "grant_only": false,
-      "audit_reads": false,
-      "description": "Add a provider"
-    },
-    "bookings.providers.offer.clear": {
+    "bookings.provider_offers.clear": {
       "binding": "organisation",
       "entitlement": "bookings",
       "risk": "standard",
@@ -464,13 +456,21 @@
       "audit_reads": false,
       "description": "Stop a provider offering a service"
     },
-    "bookings.providers.offer.set": {
+    "bookings.provider_offers.set": {
       "binding": "organisation",
       "entitlement": "bookings",
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
       "description": "Set which services a provider offers and at what price"
+    },
+    "bookings.providers.create": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Add a provider"
     },
     "bookings.providers.update": {
       "binding": "organisation",

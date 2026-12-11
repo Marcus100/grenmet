@@ -148,6 +148,15 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
     }
 )
 
+#: Bundles granted to every member of an organisation that holds the product, once
+#: (``grants.ensure_default_grants``): invitation accepted, member added, product
+#: switched on, and a data migration for members who already exist. An organisation
+#: admin can still revoke one from a member; it is then not granted again (any grant row
+#: of that bundle, live or ended, counts as already granted).
+DEFAULT_BUNDLES: MappingProxyType[str, str] = MappingProxyType(
+    {"bookings": "bookings-member"}
+)
+
 #: Human copy for each bundle: ``(label, description)``. One source of truth for
 #: every screen that lists roles; a registry test requires an entry per bundle.
 BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
