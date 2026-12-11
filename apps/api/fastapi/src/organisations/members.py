@@ -480,6 +480,7 @@ async def invite(
     )
     if existing is not None:
         raise AlreadyMemberError()
+    await product_hooks.check_invitation(session, context.organisation_id)
 
     # A fresh invitation replaces any pending one for the same address.
     now = utc_now()

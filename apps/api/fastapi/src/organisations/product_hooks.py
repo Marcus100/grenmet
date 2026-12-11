@@ -40,7 +40,10 @@ class VerificationDecided:
 
 VerificationListener = Callable[[AsyncSession, VerificationDecided], Awaitable[None]]
 
+InvitationGuard = Callable[[AsyncSession, str], Awaitable[None]]
+
 _access_watchers: dict[str, AccessWatcher] = {}
+_invitation_guards: dict[str, InvitationGuard] = {}
 _verification_listeners: list[VerificationListener] = []
 
 
@@ -81,3 +84,14 @@ async def verification_decided(
 ) -> None:
     for listener in _verification_listeners:
         await listener(session, decision)
+
+
+def guard_invitations(app_key: str, guard: InvitationGuard) -> None:
+    """Install ``app_key``'s invitation guard; a second call replaces it."""
+    _invitation_guards[app_key] = guard
+
+
+async def check_invitation(session: AsyncSession, organisation_id: str) -> None:
+    """Ask every guard whether ``organisation_id`` may invite one more person."""
+    for guard in _invitation_guards.values():
+        await guard(session, organisation_id)

@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 import stripe
 from pydantic import SecretStr
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.billing import seat_sync
@@ -138,6 +138,12 @@ async def test_quantity_is_active_logins_minus_one(db_async: AsyncSession) -> No
 
     assert (result.checked, result.changed, result.failed) == (1, 1, 0)
     assert gateway.quantity == {"sub_test_seats": 2}
+    stored = await db_async.scalar(
+        select(AppSubscription.bought_logins).where(
+            AppSubscription.stripe_subscription_id == "sub_test_seats"
+        )
+    )
+    assert stored == 3
 
 
 async def test_a_second_run_changes_nothing(db_async: AsyncSession) -> None:

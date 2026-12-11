@@ -1771,6 +1771,12 @@ async def test_checkout_bills_extra_logins_as_quantity_and_premium_flat(
         {"price": price, "quantity": quantity} for price, quantity in items
     ]
     assert ("premium" in params["metadata"]) is premium
+    stored = await db_async.scalar(
+        select(AppSubscription.bought_logins).where(
+            AppSubscription.organisation_id == org.id
+        )
+    )
+    assert stored == logins
     if logins > 1:
         assert params["metadata"]["extra_logins"] == str(logins - 1)
     else:

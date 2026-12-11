@@ -23,7 +23,7 @@ from typing import Protocol
 
 import sentry_sdk
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
@@ -217,6 +217,15 @@ async def reconcile_bookings_seats(
                 )
             continue
         _failures.pop(key, None)
+        if outcome is not None:
+            # Stripe now carries this many logins: keep the stored count the invite
+            # check and the plan page read in step (#3460).
+            await session.execute(
+                update(AppSubscription)
+                .where(AppSubscription.stripe_subscription_id == key)
+                .values(bought_logins=max(target.staff_logins, 1))
+            )
+            await session.commit()
         if outcome is None:
             unconfigured += 1
         elif outcome:
