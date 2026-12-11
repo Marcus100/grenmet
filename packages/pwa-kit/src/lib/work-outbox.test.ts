@@ -203,6 +203,90 @@ describe("work outbox: skip and clear", () => {
     }
   });
 
+  it("clear() cancels a pending wake", async () => {
+    vi.useFakeTimers();
+    try {
+      const send = vi.fn(
+        async () => ({ outcome: "skip", retryAfterMs: 60_000 }) as const
+      );
+      const { outbox } = make(send);
+      const target = {
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      };
+      const stop = outbox.start(target);
+      await outbox.enqueue("photo", { step: 0 });
+      expect(send).toHaveBeenCalledTimes(1);
+      outbox.clear();
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(send).toHaveBeenCalledTimes(1);
+      stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("the earliest wake wins over a later one", async () => {
+    vi.useFakeTimers();
+    try {
+      const waits = [600_000, 30_000];
+      const send = vi.fn(async (job: WorkJob<Payload>) =>
+        job.payload.step < 2
+          ? ({
+              outcome: "skip",
+              retryAfterMs: waits[job.payload.step],
+            } as const)
+          : ({ outcome: "sent" } as const)
+      );
+      const { outbox } = make(send);
+      const target = {
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      };
+      const stop = outbox.start(target);
+      await outbox.enqueue("photo", { step: 0 });
+      await outbox.enqueue("photo", { step: 1 });
+      const before = send.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(29_000);
+      expect(send.mock.calls.length).toBe(before);
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(send.mock.calls.length).toBeGreaterThan(before);
+      stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("clamps a wake to between one second and one hour", async () => {
+    vi.useFakeTimers();
+    try {
+      const asks = [0, 10 * 60 * 60 * 1000];
+      const send = vi.fn(async () => ({
+        outcome: "skip" as const,
+        retryAfterMs: asks.shift() ?? 10 * 60 * 60 * 1000,
+      }));
+      const { outbox } = make(send);
+      const target = {
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      };
+      const stop = outbox.start(target);
+      await outbox.enqueue("photo", { step: 0 });
+      expect(send).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(send).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(600);
+      expect(send).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(59 * 60 * 1000);
+      expect(send).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(2 * 60 * 1000);
+      expect(send).toHaveBeenCalledTimes(3);
+      stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("sets no timer when the outbox is not started or was stopped", async () => {
     vi.useFakeTimers();
     try {

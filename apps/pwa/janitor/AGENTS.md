@@ -90,8 +90,9 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
 - Words a cleaner reads never carry issue numbers; keep issue references in code
   comments (`src/components/janitor-app.test.tsx` checks the screens).
 - Colours: `--color-pwa-*` in `src/styles/app.css` only. Never `--gm-*`.
-- `public/_headers` allows the production API origin in `connect-src` and nothing
-  else; the build ends with `pwa-kit-pages-headers`, which writes the build's API
+- `public/_headers` allows the production API origin and the object store
+  (`https://nyc3.digitaloceanspaces.com`, photo upload) in `connect-src` and nothing
+  else (`scripts/guardrails/catalogue-install.test.mjs` pins the list); the build ends with `pwa-kit-pages-headers`, which writes the build's API
   into `out/_headers` and refuses a wrong-environment build on Pages. Never write
   a staging origin into `public/_headers`. `public/_headers` sets
   `Permissions-Policy: camera=(self)` (area scans use the kit's reader, which also

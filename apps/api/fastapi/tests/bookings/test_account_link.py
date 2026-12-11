@@ -217,7 +217,8 @@ async def test_me_bookings_lists_only_the_callers_bookings_newest_first(
     assert page1.status_code == 200, page1.text
     body = page1.json()
     assert body["count"] == 3
-    assert body["page"] == 1 and body["size"] == 2
+    assert body["page"] == 1
+    assert body["size"] == 2
     assert len(body["data"]) == 2
     assert set(body["data"][0]) == ROW_KEYS
     starts = [row["starts_at"] for row in body["data"]]
@@ -233,7 +234,8 @@ async def test_me_bookings_lists_only_the_callers_bookings_newest_first(
         row["id"] for row in page2.json()["data"]
     }
     assert seen == {late, early, elsewhere}
-    assert bobs not in seen and guest_id not in seen
+    assert bobs not in seen
+    assert guest_id not in seen
 
     row = body["data"][0]
     assert row["business_name"] == "Babydoll Beauty Bar"
@@ -611,7 +613,8 @@ async def test_a_merge_keeps_the_account_link_and_its_bookings(
     await db_async.commit()
     db_async.expire_all()
     kept = await db_async.get(Contact, keep_id)
-    assert kept is not None and kept.user_id == ada_id
+    assert kept is not None
+    assert kept.user_id == ada_id
     # Known behaviour (owner decision pending): merging the guest's record into the
     # linked one makes the guest's earlier booking appear in the account's list.
     listed = await async_client.get(f"{API}/me/bookings", headers=ada_headers)

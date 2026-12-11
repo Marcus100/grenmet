@@ -918,7 +918,8 @@ async def test_production_needs_confirm_production_and_prints_the_target(
             announce=lines.append,
         )
     assert await _bookings(db_async, salon.org_id) == []
-    assert lines and "environment production" in lines[0]
+    assert lines
+    assert "environment production" in lines[0]
     assert salon.org_id in lines[0]
     # The refused run reserved no references (the block is committed separately).
     assert await _reference_next(db_async, salon.org_id) == reference_next_before

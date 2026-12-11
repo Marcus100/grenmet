@@ -89,6 +89,10 @@ export interface WorkOutbox<P> {
   subscribe: (listener: () => void) => () => void;
 }
 
+/** `retryAfterMs` is kept between these (a bad value cannot spin or sleep for a day). */
+const WAKE_MIN_MS = 1000;
+const WAKE_MAX_MS = 60 * 60 * 1000;
+
 /** A pending job older than this is dropped: a label read yesterday means nothing today. */
 export const PENDING_WORK_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 /** A refused job is dropped after this. */
@@ -193,10 +197,18 @@ export function createWorkOutbox<P>(
   }
 
   // Runs the queue after `ms`, keeping only the earliest ask; idle unless started.
-  function wakeIn(ms: number): void {
+  function wakeIn(requested: number): void {
     if (stopped || starts === 0) {
       return;
     }
+    // A bad or tiny ask must not spin the run; a huge one still wakes within the hour.
+    const ms = Math.min(
+      WAKE_MAX_MS,
+      Math.max(
+        WAKE_MIN_MS,
+        Number.isFinite(requested) ? requested : WAKE_MIN_MS
+      )
+    );
     const at = Date.now() + ms;
     if (wake && wake.at <= at) {
       return;

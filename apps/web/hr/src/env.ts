@@ -4,6 +4,9 @@ import { z } from "zod";
 
 export const env = createEnv({
   server: {
+    NODE_ENV: z
+      .enum(["development", "test", "production"])
+      .default("development"),
     AUTH_API_URL: z.string().url().optional().default("http://localhost:8000"),
     AUTH_API_V1_STR: z.string().optional().default("/api/v1"),
     // Sign in through auth.barrels.gd (ADR-0017). HR keeps its own host-only
@@ -26,6 +29,7 @@ export const env = createEnv({
     NEXT_PUBLIC_RELEASE: z.string().optional().default(""),
   },
   runtimeEnv: {
+    NODE_ENV: process.env.NODE_ENV,
     AUTH_API_URL: process.env.AUTH_API_URL,
     AUTH_API_V1_STR: process.env.AUTH_API_V1_STR,
     AUTH_APP_URL: process.env.AUTH_APP_URL,
