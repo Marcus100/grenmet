@@ -20,10 +20,9 @@ import uuid
 from collections.abc import Collection
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING
 
-from sqlalchemy import ColumnElement, false, func, not_, or_, select, text
-from sqlalchemy.engine import CursorResult
+from sqlalchemy import ColumnElement, and_, false, func, not_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -294,42 +293,55 @@ async def ensure_default_grants(
     organisation holds that product. Returns the number of grants written.
 
     Idempotent and system-made (``granted_by`` is empty, so no member's departure ends
-    it). A member who has ever had the bundle, even a revoked one, is skipped: an admin
-    who took it away is not overruled. Flushes; the caller commits. Same statement as
-    the Bookings migration ``bookingsmembergrants20261211``."""
+    it). Written through the ORM, so each grant is audited like any other. A member who
+    still has a row for the bundle is skipped, and the only row that survives is one an
+    admin revoked (``revoke_all_for_membership`` deletes the live default rows when a
+    member leaves), so an admin's removal sticks and a member who leaves and rejoins
+    gets the bundle back. Flushes; the caller commits. The Bookings migration
+    ``bookingsmembergrants20261211`` writes the same rows for existing members."""
     written = 0
+    now = utc_now()
     for app_key, role_key in role_bundles.DEFAULT_BUNDLES.items():
-        result = await session.execute(
-            text(
-                """
-                INSERT INTO org.membership_grant
-                    (id, membership_id, organisation_id, role_key, granted_at)
-                SELECT 'grant_' || substr(md5(random()::text || clock_timestamp()::text || m.id), 1, 16),
-                       m.id, m.organisation_id, CAST(:role_key AS varchar), CAST(:now AS timestamp)
-                FROM org.membership m
-                JOIN org.organisation_app a
-                  ON a.organisation_id = m.organisation_id
-                 AND a.app_key = :app_key AND a.enabled
-                WHERE m.organisation_id = :organisation_id
-                  AND m.status = 'active'
-                  AND (CAST(:membership_id AS varchar) IS NULL OR m.id = CAST(:membership_id AS varchar))
-                  AND NOT EXISTS (
-                      SELECT 1 FROM org.membership_grant g
-                      WHERE g.membership_id = m.id AND g.role_key = :role_key
-                  )
-                ON CONFLICT DO NOTHING
-                """
-            ),
-            {
-                "role_key": role_key,
-                "app_key": app_key,
-                "organisation_id": organisation_id,
-                "membership_id": membership_id,
-                "now": utc_now(),
-            },
+        has_row = (
+            select(MembershipGrant.id)
+            .where(
+                MembershipGrant.membership_id == Membership.id,
+                MembershipGrant.role_key == role_key,
+            )
+            .exists()
         )
-        written += cast(CursorResult[Any], result).rowcount or 0
-    await session.flush()
+        query = (
+            select(Membership.id)
+            .join(
+                OrganisationApp,
+                and_(
+                    OrganisationApp.organisation_id == Membership.organisation_id,
+                    OrganisationApp.app_key == app_key,
+                    OrganisationApp.enabled.is_(True),
+                ),
+            )
+            .where(
+                Membership.organisation_id == organisation_id,
+                Membership.status == MembershipStatus.ACTIVE.value,
+                ~has_row,
+            )
+            .order_by(Membership.id)
+        )
+        if membership_id is not None:
+            query = query.where(Membership.id == membership_id)
+        for target in (await session.scalars(query)).all():
+            session.add(
+                MembershipGrant(
+                    id=new_grant_id(),
+                    membership_id=target,
+                    organisation_id=organisation_id,
+                    role_key=role_key,
+                    granted_at=now,
+                )
+            )
+            written += 1
+    if written:
+        await session.flush()
     return written
 
 
@@ -809,8 +821,14 @@ async def revoke_all_for_membership(
         )
     )
     now = utc_now()
+    defaults = set(role_bundles.DEFAULT_BUNDLES.values())
     for grant in live.all():
-        grant.revoked_at = now
+        if grant.role_key in defaults and grant.granted_by is None:
+            # The system-made default bundle is deleted, not ended: it comes back when
+            # the member rejoins, while a row an admin revoked stays and keeps it off.
+            await session.delete(grant)
+        else:
+            grant.revoked_at = now
     await session.flush()
 
 

@@ -21,9 +21,11 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import Connection, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit.models import AuditEntry
 from src.config import settings
 from src.database import engine
-from src.organisations import grants, service
+from src.organisations import admin_members, grants, service
+from src.organisations.members import apply_removal
 from src.organisations.models import Membership, MembershipGrant, MembershipRole
 from src.utils.datetime import utc_now
 from tests.database_target import require_owned_database
@@ -170,6 +172,103 @@ async def test_a_repeat_grants_nothing_and_a_revoked_grant_stays_revoked(
     assert await _live_grants(db_async, org.id, member.id) == []
 
 
+async def test_a_member_who_leaves_and_rejoins_gets_the_bundle_back(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner, member = await make_user(db_async), await make_user(db_async)
+    owner_id, member_id = owner.id, member.id
+    org = await make_org(
+        db_async,
+        "Rejoin Co",
+        members=((owner, MembershipRole.OWNER), (member, MembershipRole.MEMBER)),
+        apps=("bookings",),
+    )
+    org_id = org.id
+    membership = await _membership_of(db_async, org_id, member_id)
+    await apply_removal(
+        db_async, org_id, membership.id, actor_id=owner_id, actor_may_grant_owner=True
+    )
+    await db_async.commit()
+    assert await _live_grants(db_async, org_id, member_id) == []
+
+    await _rejoin_as_staff(db_async, monkeypatch, org_id, member_id)
+
+    # The same membership row comes back; its default bundle is a fresh grant.
+    assert await _live_grants(db_async, org_id, member_id) == [BUNDLE]
+
+
+async def _rejoin_as_staff(
+    db: AsyncSession, monkeypatch: pytest.MonkeyPatch, org_id: str, user_id: uuid.UUID
+) -> None:
+    monkeypatch.setattr(
+        admin_members.superuser_mfa, "require_superuser_mfa", lambda _u: None
+    )
+    staff = await make_user(db, superuser=True)
+    await admin_members.add(
+        db,
+        staff,
+        org_id,
+        user_id=user_id,
+        email=None,
+        role=MembershipRole.MEMBER,
+        reason="rejoin",
+    )
+    await db.commit()
+
+
+async def test_an_admin_revocation_survives_leaving_and_rejoining(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner, member = await make_user(db_async), await make_user(db_async)
+    owner_id, member_id = owner.id, member.id
+    org = await make_org(
+        db_async,
+        "Revoke Rejoin Co",
+        members=((owner, MembershipRole.OWNER), (member, MembershipRole.MEMBER)),
+        apps=("bookings",),
+    )
+    org_id = org.id
+    membership = await _membership_of(db_async, org_id, member_id)
+    membership_id = membership.id
+    grant = (
+        await db_async.scalars(
+            select(MembershipGrant).where(
+                MembershipGrant.membership_id == membership_id
+            )
+        )
+    ).one()
+    grant.revoked_at = utc_now()  # what an admin's revoke writes
+    await db_async.commit()
+
+    await apply_removal(
+        db_async, org_id, membership.id, actor_id=owner_id, actor_may_grant_owner=True
+    )
+    await _rejoin_as_staff(db_async, monkeypatch, org_id, member_id)
+
+    assert await _live_grants(db_async, org_id, member_id) == []
+
+
+async def test_default_grants_are_audited(db_async: AsyncSession) -> None:
+    owner, member = await make_user(db_async), await make_user(db_async)
+    member_id = member.id
+    org = await make_org(
+        db_async,
+        "Audit Co",
+        members=((owner, MembershipRole.OWNER), (member, MembershipRole.MEMBER)),
+        apps=("bookings",),
+    )
+    membership = await _membership_of(db_async, org.id, member_id)
+    entry = await db_async.scalar(
+        select(AuditEntry).where(
+            AuditEntry.record_type == "organisation_membership_grant",
+            AuditEntry.organisation_id == org.id,
+            AuditEntry.action == "create",
+        )
+    )
+    assert entry is not None
+    assert membership.id
+
+
 # --- the migration ---------------------------------------------------------------------
 
 
@@ -252,15 +351,22 @@ async def test_the_migration_backfills_existing_members_and_its_downgrade_undoes
     assert await _live_grants(db_async, org_id, ids[revoked]) == []
     assert await _live_grants(db_async, plain_id, ids[plain_member]) == []
 
-    # A grant an admin made by hand has a granter and is left alone by the downgrade.
+    # A grant an admin made by hand has a granter, even for the same bundle.
     by_hand = await _membership_of(db_async, org_id, ids[owner])
+    await db_async.execute(
+        text(
+            "DELETE FROM org.membership_grant WHERE membership_id = :id "
+            "AND granted_by IS NULL"
+        ),
+        {"id": by_hand.id},
+    )
     db_async.add(
         MembershipGrant(
             id="grant_byhandbookings",
             membership_id=by_hand.id,
             organisation_id=org_id,
-            role_key="bookings-bookings-cancel",
-            granted_by=owner.id,
+            role_key=BUNDLE,
+            granted_by=ids[owner],
             granted_at=utc_now(),
         )
     )
@@ -270,6 +376,11 @@ async def test_the_migration_backfills_existing_members_and_its_downgrade_undoes
     db_async.expire_all()
 
     assert await _live_grants(db_async, org_id, ids[member]) == []
-    assert await _live_grants(db_async, org_id, ids[owner]) == [
-        "bookings-bookings-cancel"
-    ]
+    # The manual row for the same role_key stays: the IS NULL filter is what spares it.
+    assert await _live_grants(db_async, org_id, ids[owner]) == [BUNDLE]
+
+    # The deleted rows leave nothing in the way: upgrading again grants them anew.
+    with engine.connect() as raw:
+        _run(raw.execution_options(isolation_level="AUTOCOMMIT"), migration.upgrade)
+    db_async.expire_all()
+    assert await _live_grants(db_async, org_id, ids[member]) == [BUNDLE]

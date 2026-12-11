@@ -58,7 +58,7 @@ export function bookingsUpdateServiceMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Change a service, or set `active` to false to stop new bookings.
+ * @description Change a service, or set `active` to false to stop new bookings. A member needs `bookings.services.update` (owners and admins hold it).
  * @summary Update a service
  * {@link /api/v1/bookings/org/services/:service_id}
  */

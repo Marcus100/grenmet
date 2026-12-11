@@ -14779,7 +14779,7 @@
           "bookings"
         ],
         "summary": "Create or update my booking profile",
-        "description": "Set the public booking address, timezone, currency and booking rules. Online booking stays off until `enabled` is true; a business that signed itself up gets 409 `SETUP_INCOMPLETE` until its setup checklist is done. `brand_color` and `logo_file_id` set the accent and logo used in the business's emails.",
+        "description": "Set the public booking address, timezone, currency and booking rules. Online booking stays off until `enabled` is true; a business that signed itself up gets 409 `SETUP_INCOMPLETE` until its setup checklist is done. `brand_color` and `logo_file_id` set the accent and logo used in the business's emails. A member needs `bookings.profile.update` (owners and admins hold it).",
         "operationId": "bookingsUpsertProfile",
         "security": [
           {
@@ -15098,7 +15098,7 @@
           "bookings"
         ],
         "summary": "Add a gallery photograph",
-        "description": "Add a completed `booking-gallery` upload of this business to the end of its gallery. At most 12 photographs; a further one, or a file that is not a finished upload of this business, is refused with 409. Adding a file that is already there answers the photograph that is there.",
+        "description": "Add a completed `booking-gallery` upload of this business to the end of its gallery. At most 12 photographs; a further one, or a file that is not a finished upload of this business, is refused with 409. Adding a file that is already there answers the photograph that is there. A member needs `bookings.gallery.add` (owners and admins hold it).",
         "operationId": "bookingsAddGalleryPhoto",
         "security": [
           {
@@ -15215,7 +15215,7 @@
           "bookings"
         ],
         "summary": "Reorder gallery photographs",
-        "description": "Set the gallery order: each photograph's `sort_order` becomes its position. Every id must be one of this business's photographs, else 404.",
+        "description": "Set the gallery order: each photograph's `sort_order` becomes its position. Every id must be one of this business's photographs, else 404. A member needs `bookings.gallery.reorder` (owners and admins hold it).",
         "operationId": "bookingsReorderGallery",
         "security": [
           {
@@ -15336,7 +15336,7 @@
           "bookings"
         ],
         "summary": "Remove a gallery photograph",
-        "description": "Take one photograph out of the gallery. The photographs that are left keep their order with no gap in it. Its address stops opening within about an hour, and the file is permanently deleted within 25 hours.",
+        "description": "Take one photograph out of the gallery. The photographs that are left keep their order with no gap in it. Its address stops opening within about an hour, and the file is permanently deleted within 25 hours. A member needs `bookings.gallery.remove` (owners and admins hold it).",
         "operationId": "bookingsRemoveGalleryPhoto",
         "security": [
           {
@@ -15548,7 +15548,7 @@
           "bookings"
         ],
         "summary": "Add a service",
-        "description": "A bookable service with its duration, buffers, price and deposit.",
+        "description": "A bookable service with its duration, buffers, price and deposit. A member needs `bookings.services.create` (owners and admins hold it).",
         "operationId": "bookingsCreateService",
         "security": [
           {
@@ -15665,7 +15665,7 @@
           "bookings"
         ],
         "summary": "Update a service",
-        "description": "Change a service, or set `active` to false to stop new bookings.",
+        "description": "Change a service, or set `active` to false to stop new bookings. A member needs `bookings.services.update` (owners and admins hold it).",
         "operationId": "bookingsUpdateService",
         "security": [
           {
@@ -15894,7 +15894,7 @@
           "bookings"
         ],
         "summary": "Add a provider",
-        "description": "Add a provider and the services they perform.",
+        "description": "Add a provider and the services they perform. A member needs `bookings.providers.create` (owners and admins hold it).",
         "operationId": "bookingsCreateProvider",
         "security": [
           {
@@ -16011,7 +16011,7 @@
           "bookings"
         ],
         "summary": "Update a provider",
-        "description": "Rename, deactivate, or replace the services a provider performs.",
+        "description": "Rename, deactivate, or replace the services a provider performs. A member needs `bookings.providers.update` (owners and admins hold it).",
         "operationId": "bookingsUpdateProvider",
         "security": [
           {
@@ -16252,7 +16252,7 @@
           "bookings"
         ],
         "summary": "Set a provider's own price or length for a service",
-        "description": "Give this provider their own price and/or length for a service they offer (a senior and a junior stylist, for example). A null field uses the service's own value; both null clears the offer. Bookings made from now on use the provider's values; bookings already made keep theirs.",
+        "description": "Give this provider their own price and/or length for a service they offer (a senior and a junior stylist, for example). A null field uses the service's own value; both null clears the offer. Bookings made from now on use the provider's values; bookings already made keep theirs. A member needs `bookings.provider_offers.set` (owners and admins hold it).",
         "operationId": "bookingsSetProviderOffer",
         "security": [
           {
@@ -16387,7 +16387,7 @@
           "bookings"
         ],
         "summary": "Clear a provider's own price and length for a service",
-        "description": "The service's own price and length apply to this provider again.",
+        "description": "The service's own price and length apply to this provider again. A member needs `bookings.provider_offers.clear` (owners and admins hold it).",
         "operationId": "bookingsClearProviderOffer",
         "security": [
           {
@@ -16619,7 +16619,7 @@
           "bookings"
         ],
         "summary": "Replace a provider's weekly hours",
-        "description": "Send the whole week. Several periods on one day make breaks between them; a day with no periods is a day off.",
+        "description": "Send the whole week. Several periods on one day make breaks between them; a day with no periods is a day off. A member needs `bookings.hours.replace` (owners and admins hold it).",
         "operationId": "bookingsReplaceWorkingHours",
         "security": [
           {
@@ -16896,7 +16896,7 @@
           "bookings"
         ],
         "summary": "Add time off or extra hours",
-        "description": "Block time (`time_off`) or open time outside the weekly plan (`extra_hours`).",
+        "description": "Block time (`time_off`) or open time outside the weekly plan (`extra_hours`). A member needs `bookings.exceptions.create` (owners and admins hold it).",
         "operationId": "bookingsCreateException",
         "security": [
           {
@@ -17023,7 +17023,7 @@
           "bookings"
         ],
         "summary": "Remove time off or extra hours",
-        "description": "Delete one dated exception.",
+        "description": "Delete one dated exception. A member needs `bookings.exceptions.delete` (owners and admins hold it).",
         "operationId": "bookingsDeleteException",
         "security": [
           {
@@ -17255,7 +17255,7 @@
           "bookings"
         ],
         "summary": "Enter a booking for a customer",
-        "description": "The business books a slot itself: a phone call, a walk-in or an appointment re-entered from another system. Requires an `Idempotency-Key` header (same key and body replays the first answer with `Idempotency-Replayed: true`, same key with another body is 409). The booking is `confirmed` with no deposit and is never limited by lead time, horizon or weekly hours, but a provider's time cannot be double-booked (409). `customer_email` is optional; the customer is emailed only when `send_confirmation` is true.",
+        "description": "The business books a slot itself: a phone call, a walk-in or an appointment re-entered from another system. Requires an `Idempotency-Key` header (same key and body replays the first answer with `Idempotency-Replayed: true`, same key with another body is 409). The booking is `confirmed` with no deposit and is never limited by lead time, horizon or weekly hours, but a provider's time cannot be double-booked (409). `customer_email` is optional; the customer is emailed only when `send_confirmation` is true. A member needs `bookings.bookings.create` (owners and admins hold it); an API key needs `bookings.write`.",
         "operationId": "bookingsCreateStudioBooking",
         "security": [
           {
@@ -17543,7 +17543,7 @@
           "bookings"
         ],
         "summary": "Close the business for whole days",
-        "description": "Closes local days for every provider (both ends inclusive, at most a year). The response lists the active bookings inside the closure, first name only, for the studio to follow up. Existing bookings are not cancelled.",
+        "description": "Closes local days for every provider (both ends inclusive, at most a year). The response lists the active bookings inside the closure, first name only, for the studio to follow up. Existing bookings are not cancelled. A member needs `bookings.closures.create` (owners and admins hold it).",
         "operationId": "bookingsCreateClosure",
         "security": [
           {
@@ -17660,7 +17660,7 @@
           "bookings"
         ],
         "summary": "Reopen the business for a closure",
-        "description": "Removes one closure. Deleting a closure already removed returns 204 again. Another business's closure answers 404.",
+        "description": "Removes one closure. Deleting a closure already removed returns 204 again. Another business's closure answers 404. A member needs `bookings.closures.delete` (owners and admins hold it).",
         "operationId": "bookingsDeleteClosure",
         "security": [
           {
@@ -17770,7 +17770,7 @@
           "bookings"
         ],
         "summary": "Show my calendar feed status",
-        "description": "Whether the business has a calendar feed, and when it was made or last rotated. The address is never shown again after it is created; rotate for a new one.",
+        "description": "Whether the business has a calendar feed, and when it was made or last rotated. The address is never shown again after it is created; rotate for a new one. A member needs `bookings.calendar.read` (owners and admins hold it).",
         "operationId": "bookingsGetCalendarFeedStatus",
         "security": [
           {
@@ -17865,7 +17865,7 @@
           "bookings"
         ],
         "summary": "Create my calendar feed",
-        "description": "Creates the business's private calendar feed and returns its https address once. Subscribing to it shows every booking (first names only) in Apple Calendar or Google Calendar. One feed per business: 409 if it exists, rotate it instead.",
+        "description": "Creates the business's private calendar feed and returns its https address once. Subscribing to it shows every booking (first names only) in Apple Calendar or Google Calendar. One feed per business: 409 if it exists, rotate it instead. A member needs `bookings.calendar_feed.create` (owners and admins hold it).",
         "operationId": "bookingsCreateCalendarFeed",
         "security": [
           {
@@ -17972,7 +17972,7 @@
           "bookings"
         ],
         "summary": "Rotate my calendar feed address",
-        "description": "Replaces the feed's address and returns the new one once. The old address stops working at once; subscribers must add the new one.",
+        "description": "Replaces the feed's address and returns the new one once. The old address stops working at once; subscribers must add the new one. A member needs `bookings.calendar_feed.rotate` (owners and admins hold it).",
         "operationId": "bookingsRotateCalendarFeed",
         "security": [
           {
@@ -18181,7 +18181,7 @@
           "bookings"
         ],
         "summary": "Add an external calendar",
-        "description": "Connect a provider's ICS calendar from another booking tool. Its busy time blocks slots once the worker has read it (within about 15 minutes, or use refresh). The address is stored and never shown in full. One calendar per provider: 409 if it exists.",
+        "description": "Connect a provider's ICS calendar from another booking tool. Its busy time blocks slots once the worker has read it (within about 15 minutes, or use refresh). The address is stored and never shown in full. One calendar per provider: 409 if it exists. A member needs `bookings.external_calendars.create` (owners and admins hold it).",
         "operationId": "bookingsCreateExternalCalendar",
         "security": [
           {
@@ -18298,7 +18298,7 @@
           "bookings"
         ],
         "summary": "Update an external calendar",
-        "description": "Turn it on or off, or change its stale window. To change the address, remove it and add it again.",
+        "description": "Turn it on or off, or change its stale window. To change the address, remove it and add it again. A member needs `bookings.external_calendars.update` (owners and admins hold it).",
         "operationId": "bookingsUpdateExternalCalendar",
         "security": [
           {
@@ -18423,7 +18423,7 @@
           "bookings"
         ],
         "summary": "Remove an external calendar",
-        "description": "Delete the calendar and the busy time it imported.",
+        "description": "Delete the calendar and the busy time it imported. A member needs `bookings.external_calendars.delete` (owners and admins hold it).",
         "operationId": "bookingsDeleteExternalCalendar",
         "security": [
           {
@@ -18533,7 +18533,7 @@
           "bookings"
         ],
         "summary": "Refresh an external calendar now",
-        "description": "Read the calendar now instead of waiting for the next 15-minute pass. 409 if it was read in the last minute.",
+        "description": "Read the calendar now instead of waiting for the next 15-minute pass. 409 if it was read in the last minute. A member needs `bookings.external_calendars.refresh` (owners and admins hold it).",
         "operationId": "bookingsRefreshExternalCalendar",
         "security": [
           {
@@ -18988,7 +18988,7 @@
           "bookings"
         ],
         "summary": "Read the business's private notes about a customer",
-        "description": "Colour formula, allergies, preferences: what staff keep about the person. For a signed-in member of the organisation only: an API key is refused, and the notes are never on a public page, a booking read or an email. Another business's customer is 404. At most 60 requests a minute.",
+        "description": "Colour formula, allergies, preferences: what staff keep about the person. For a signed-in member of the organisation only: an API key is refused, and the notes are never on a public page, a booking read or an email. Another business's customer is 404. At most 60 requests a minute. Needs `bookings.notes.read` (owners, admins and members given the Customer notes role).",
         "operationId": "bookingsGetCustomerNotes",
         "security": [
           {
@@ -19113,7 +19113,7 @@
           "bookings"
         ],
         "summary": "Replace the business's private notes about a customer",
-        "description": "Any signed-in member may write them (a stylist records a formula). Plain text up to 2000 characters; blank clears them. Erasing the contact clears them too, and merging two contacts keeps both customers' notes. An erased customer takes no new notes (409). An API key is refused. At most 30 requests a minute.",
+        "description": "Any signed-in member may write them (a stylist records a formula). Plain text up to 2000 characters; blank clears them. Erasing the contact clears them too, and merging two contacts keeps both customers' notes. An erased customer takes no new notes (409). An API key is refused. At most 30 requests a minute. Needs `bookings.notes.write` (owners, admins and members given the Customer notes role).",
         "operationId": "bookingsSetCustomerNotes",
         "security": [
           {
@@ -19260,7 +19260,7 @@
           "bookings"
         ],
         "summary": "Every saved version of a customer's private notes",
-        "description": "Newest first, at most 50: the text as saved (null when cleared), whether a team member saved it or two customers were merged, who and when. The same rules as the notes: a signed-in member only, never an API key; another business's customer is 404. Erasing the contact deletes every version. At most 60 requests a minute.",
+        "description": "Newest first, at most 50: the text as saved (null when cleared), whether a team member saved it or two customers were merged, who and when. The same rules as the notes: a signed-in member only, never an API key; another business's customer is 404. Erasing the contact deletes every version. At most 60 requests a minute. Needs `bookings.notes.read` (owners, admins and members given the Customer notes role).",
         "operationId": "bookingsGetCustomerNoteHistory",
         "security": [
           {
@@ -19614,7 +19614,7 @@
           "bookings"
         ],
         "summary": "Confirm a booking request",
-        "description": "Accepts a `pending` request and emails the customer. It becomes `confirmed`, or, when a card payment is due only after acceptance (`pay_after_acceptance` with a deposit not yet paid), `pending_payment`: the payment hold starts now and paying confirms it. 409 for any other status, including one still waiting for its payment.",
+        "description": "Accepts a `pending` request and emails the customer. It becomes `confirmed`, or, when a card payment is due only after acceptance (`pay_after_acceptance` with a deposit not yet paid), `pending_payment`: the payment hold starts now and paying confirms it. 409 for any other status, including one still waiting for its payment. A member needs `bookings.bookings.confirm` (owners and admins hold it); an API key needs `bookings.write`.",
         "operationId": "bookingsConfirmStudioBooking",
         "security": [
           {
@@ -19736,7 +19736,7 @@
           "bookings"
         ],
         "summary": "Move a booking to another time",
-        "description": "Moves a `pending` or `confirmed` booking to a new start with the same provider and service, and emails the customer. Staff are not held to opening hours, lead time or the horizon, but the time must be in the future, on a whole minute and free (409 on a clash, 409 for any other status, 422 for a time in the past or with seconds). The same time again changes nothing.",
+        "description": "Moves a `pending` or `confirmed` booking to a new start with the same provider and service, and emails the customer. Staff are not held to opening hours, lead time or the horizon, but the time must be in the future, on a whole minute and free (409 on a clash, 409 for any other status, 422 for a time in the past or with seconds). The same time again changes nothing. A member needs `bookings.bookings.reschedule` (owners and admins hold it); an API key needs `bookings.write`.",
         "operationId": "bookingsRescheduleStudioBooking",
         "security": [
           {
@@ -20262,7 +20262,7 @@
           "bookings"
         ],
         "summary": "Decline a booking request",
-        "description": "Cancels a `pending` request with a reason, releases the slot, refunds any captured deposit and emails the customer. 409 for any other status.",
+        "description": "Cancels a `pending` request with a reason, releases the slot, refunds any captured deposit and emails the customer. 409 for any other status. A member needs `bookings.bookings.decline` (owners and admins hold it); an API key needs `bookings.write`.",
         "operationId": "bookingsDeclineStudioBooking",
         "security": [
           {
@@ -20394,7 +20394,7 @@
           "bookings"
         ],
         "summary": "Cancel a booking as the business",
-        "description": "Cancels an active booking with a reason, releases the slot and emails the customer. A captured deposit is refunded unless the booking starts inside `cancel_cutoff_hours`; `refund_deposit` overrides that. 409 when the booking is already finished.",
+        "description": "Cancels an active booking with a reason, releases the slot and emails the customer. A captured deposit is refunded unless the booking starts inside `cancel_cutoff_hours`; `refund_deposit` overrides that. 409 when the booking is already finished. A member needs `bookings.bookings.cancel` (owners and admins hold it); an API key needs `bookings.write`.",
         "operationId": "bookingsCancelStudioBooking",
         "security": [
           {
@@ -20526,7 +20526,7 @@
           "bookings"
         ],
         "summary": "Mark a booking as a no-show",
-        "description": "Moves a `confirmed` booking to `no_show`. 409 for any other status.",
+        "description": "Moves a `confirmed` booking to `no_show`. 409 for any other status. A member needs `bookings.bookings.no_show` (owners and admins hold it); an API key needs `bookings.write`.",
         "operationId": "bookingsNoShowStudioBooking",
         "security": [
           {
@@ -20648,7 +20648,7 @@
           "bookings"
         ],
         "summary": "Mark a booking as completed",
-        "description": "Moves a `confirmed` booking to `completed` and queues the customer's reward when they have a linked account. 409 for any other status.",
+        "description": "Moves a `confirmed` booking to `completed` and queues the customer's reward when they have a linked account. 409 for any other status. A member needs `bookings.bookings.complete` (owners and admins hold it); an API key needs `bookings.write`.",
         "operationId": "bookingsCompleteStudioBooking",
         "security": [
           {

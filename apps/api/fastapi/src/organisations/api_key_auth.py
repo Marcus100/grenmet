@@ -220,6 +220,10 @@ def org_or_key(
     otherwise). The API key path is unchanged and still needs ``scope``."""
     if member_permission is not None and not grants.is_product_key(member_permission):
         raise ValueError(f"Not an organisation-bound product key: {member_permission}")
+    if member_permission is not None and minimum_role is not MembershipRole.MEMBER:
+        raise ValueError(
+            "member_permission replaces minimum_role on the member path; pass one"
+        )
     # Declared, not only active: a route of a switched-off product still builds.
     if not api_key_scopes.is_declared(scope):
         raise ValueError(f"Unknown API key scope: {scope}")

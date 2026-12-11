@@ -57,7 +57,7 @@ export function bookingsCreateServiceMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description A bookable service with its duration, buffers, price and deposit.
+ * @description A bookable service with its duration, buffers, price and deposit. A member needs `bookings.services.create` (owners and admins hold it).
  * @summary Add a service
  * {@link /api/v1/bookings/org/services}
  */

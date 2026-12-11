@@ -641,6 +641,7 @@ async def get_setup_checklist(*, session: SessionDep, org: BookingsOrgRead) -> A
         "itself up gets 409 `SETUP_INCOMPLETE` until its setup checklist is done. "
         "`brand_color` and "
         "`logo_file_id` set the accent and logo used in the business's emails."
+        " A member needs `bookings.profile.update` (owners and admins hold it)."
     ),
     operation_id="bookingsUpsertProfile",
     responses=WRITE_ERRORS,
@@ -683,6 +684,7 @@ async def list_gallery(*, session: SessionDep, org: BookingsOrgRead) -> Any:
         f"gallery. At most {gallery.MAX_PHOTOS} photographs; a further one, or a file "
         "that is not a finished upload of this business, is refused with 409. Adding "
         "a file that is already there answers the photograph that is there."
+        " A member needs `bookings.gallery.add` (owners and admins hold it)."
     ),
     operation_id="bookingsAddGalleryPhoto",
     responses=WRITE_ERRORS,
@@ -707,6 +709,7 @@ async def add_gallery_photo(
     description=(
         "Set the gallery order: each photograph's `sort_order` becomes its position. "
         "Every id must be one of this business's photographs, else 404."
+        " A member needs `bookings.gallery.reorder` (owners and admins hold it)."
     ),
     operation_id="bookingsReorderGallery",
     responses=WRITE_ERRORS,
@@ -732,6 +735,7 @@ async def reorder_gallery(
         "Take one photograph out of the gallery. The photographs that are left keep "
         "their order with no gap in it. Its address stops opening within about an hour, "
         "and the file is permanently deleted within 25 hours."
+        " A member needs `bookings.gallery.remove` (owners and admins hold it)."
     ),
     operation_id="bookingsRemoveGalleryPhoto",
     responses=WRITE_ERRORS,
@@ -768,7 +772,7 @@ async def list_services(*, session: SessionDep, org: BookingsOrgRead) -> Any:
     response_model=BookingServicePublic,
     status_code=status.HTTP_201_CREATED,
     summary="Add a service",
-    description="A bookable service with its duration, buffers, price and deposit.",
+    description="A bookable service with its duration, buffers, price and deposit. A member needs `bookings.services.create` (owners and admins hold it).",
     operation_id="bookingsCreateService",
     responses=WRITE_ERRORS,
 )
@@ -789,7 +793,7 @@ async def create_service(
     "/org/services/{service_id}",
     response_model=BookingServicePublic,
     summary="Update a service",
-    description="Change a service, or set `active` to false to stop new bookings.",
+    description="Change a service, or set `active` to false to stop new bookings. A member needs `bookings.services.update` (owners and admins hold it).",
     operation_id="bookingsUpdateService",
     responses=WRITE_ERRORS,
 )
@@ -828,7 +832,7 @@ async def list_providers(*, session: SessionDep, org: BookingsOrgRead) -> Any:
     response_model=BookingProviderPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Add a provider",
-    description="Add a provider and the services they perform.",
+    description="Add a provider and the services they perform. A member needs `bookings.providers.create` (owners and admins hold it).",
     operation_id="bookingsCreateProvider",
     responses=WRITE_ERRORS,
 )
@@ -849,7 +853,7 @@ async def create_provider(
     "/org/providers/{provider_id}",
     response_model=BookingProviderPublic,
     summary="Update a provider",
-    description="Rename, deactivate, or replace the services a provider performs.",
+    description="Rename, deactivate, or replace the services a provider performs. A member needs `bookings.providers.update` (owners and admins hold it).",
     operation_id="bookingsUpdateProvider",
     responses=WRITE_ERRORS,
 )
@@ -897,6 +901,7 @@ async def list_provider_offers(
         "(a senior and a junior stylist, for example). A null field uses the "
         "service's own value; both null clears the offer. Bookings made from now on "
         "use the provider's values; bookings already made keep theirs."
+        " A member needs `bookings.provider_offers.set` (owners and admins hold it)."
     ),
     operation_id="bookingsSetProviderOffer",
     responses=WRITE_ERRORS,
@@ -933,7 +938,7 @@ async def set_provider_offer(
     "/org/providers/{provider_id}/services/{service_id}/offer",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Clear a provider's own price and length for a service",
-    description="The service's own price and length apply to this provider again.",
+    description="The service's own price and length apply to this provider again. A member needs `bookings.provider_offers.clear` (owners and admins hold it).",
     operation_id="bookingsClearProviderOffer",
     responses=WRITE_ERRORS,
 )
@@ -977,6 +982,7 @@ async def get_working_hours(
     description=(
         "Send the whole week. Several periods on one day make breaks between "
         "them; a day with no periods is a day off."
+        " A member needs `bookings.hours.replace` (owners and admins hold it)."
     ),
     operation_id="bookingsReplaceWorkingHours",
     responses=WRITE_ERRORS,
@@ -1025,7 +1031,7 @@ async def list_exceptions(
     response_model=BookingExceptionPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Add time off or extra hours",
-    description="Block time (`time_off`) or open time outside the weekly plan (`extra_hours`).",
+    description="Block time (`time_off`) or open time outside the weekly plan (`extra_hours`). A member needs `bookings.exceptions.create` (owners and admins hold it).",
     operation_id="bookingsCreateException",
     responses=WRITE_ERRORS,
 )
@@ -1048,7 +1054,7 @@ async def create_exception(
     "/org/exceptions/{exception_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Remove time off or extra hours",
-    description="Delete one dated exception.",
+    description="Delete one dated exception. A member needs `bookings.exceptions.delete` (owners and admins hold it).",
     operation_id="bookingsDeleteException",
     responses=WRITE_ERRORS,
 )
@@ -1142,6 +1148,7 @@ async def list_closures(
         "Closes local days for every provider (both ends inclusive, at most a year). "
         "The response lists the active bookings inside the closure, first name only, "
         "for the studio to follow up. Existing bookings are not cancelled."
+        " A member needs `bookings.closures.create` (owners and admins hold it)."
     ),
     operation_id="bookingsCreateClosure",
     responses=WRITE_ERRORS,
@@ -1164,6 +1171,7 @@ async def create_closure(
     description=(
         "Removes one closure. Deleting a closure already removed returns 204 again. "
         "Another business's closure answers 404."
+        " A member needs `bookings.closures.delete` (owners and admins hold it)."
     ),
     operation_id="bookingsDeleteClosure",
     responses=WRITE_ERRORS,
@@ -1190,6 +1198,7 @@ async def delete_closure(
     description=(
         "Whether the business has a calendar feed, and when it was made or last rotated. "
         "The address is never shown again after it is created; rotate for a new one."
+        " A member needs `bookings.calendar.read` (owners and admins hold it)."
     ),
     operation_id="bookingsGetCalendarFeedStatus",
     responses=READ_ERRORS,
@@ -1214,6 +1223,7 @@ async def get_calendar_feed_status(
         "Creates the business's private calendar feed and returns its https address once. "
         "Subscribing to it shows every booking (first names only) in Apple Calendar or "
         "Google Calendar. One feed per business: 409 if it exists, rotate it instead."
+        " A member needs `bookings.calendar_feed.create` (owners and admins hold it)."
     ),
     operation_id="bookingsCreateCalendarFeed",
     responses=WRITE_ERRORS,
@@ -1236,6 +1246,7 @@ async def create_calendar_feed(
     description=(
         "Replaces the feed's address and returns the new one once. The old address stops "
         "working at once; subscribers must add the new one."
+        " A member needs `bookings.calendar_feed.rotate` (owners and admins hold it)."
     ),
     operation_id="bookingsRotateCalendarFeed",
     responses=WRITE_ERRORS,
@@ -1275,6 +1286,7 @@ async def list_external_calendars(*, session: SessionDep, org: BookingsOrgRead) 
         "Connect a provider's ICS calendar from another booking tool. Its busy time blocks "
         "slots once the worker has read it (within about 15 minutes, or use refresh). "
         "The address is stored and never shown in full. One calendar per provider: 409 if it exists."
+        " A member needs `bookings.external_calendars.create` (owners and admins hold it)."
     ),
     operation_id="bookingsCreateExternalCalendar",
     responses=WRITE_ERRORS,
@@ -1306,7 +1318,7 @@ async def create_external_calendar(
     "/org/external-calendars/{feed_id}",
     response_model=ExternalCalendarFeedPublic,
     summary="Update an external calendar",
-    description="Turn it on or off, or change its stale window. To change the address, remove it and add it again.",
+    description="Turn it on or off, or change its stale window. To change the address, remove it and add it again. A member needs `bookings.external_calendars.update` (owners and admins hold it).",
     operation_id="bookingsUpdateExternalCalendar",
     responses=WRITE_ERRORS,
 )
@@ -1336,7 +1348,7 @@ async def update_external_calendar(
     "/org/external-calendars/{feed_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Remove an external calendar",
-    description="Delete the calendar and the busy time it imported.",
+    description="Delete the calendar and the busy time it imported. A member needs `bookings.external_calendars.delete` (owners and admins hold it).",
     operation_id="bookingsDeleteExternalCalendar",
     responses=WRITE_ERRORS,
 )
@@ -1359,6 +1371,7 @@ async def delete_external_calendar(
     description=(
         "Read the calendar now instead of waiting for the next 15-minute pass. "
         "409 if it was read in the last minute."
+        " A member needs `bookings.external_calendars.refresh` (owners and admins hold it)."
     ),
     operation_id="bookingsRefreshExternalCalendar",
     responses=WRITE_ERRORS,
@@ -1469,6 +1482,7 @@ CustomerId = Annotated[uuid.UUID, Path(description="The customer's id.")]
         "For a signed-in member of the organisation only: an API key is refused, "
         "and the notes are never on a public page, a booking read or an email. "
         "Another business's customer is 404. At most 60 requests a minute."
+        " Needs `bookings.notes.read` (owners, admins and members given the Customer notes role)."
     ),
     operation_id="bookingsGetCustomerNotes",
     responses={
@@ -1499,6 +1513,7 @@ async def get_customer_notes(
         "rules as the notes: a signed-in member only, never an API key; another "
         "business's customer is 404. Erasing the contact deletes every version. At "
         "most 60 requests a minute."
+        " Needs `bookings.notes.read` (owners, admins and members given the Customer notes role)."
     ),
     operation_id="bookingsGetCustomerNoteHistory",
     responses={
@@ -1528,6 +1543,7 @@ async def get_customer_note_history(
         "them too, and merging two contacts keeps both customers' notes. An erased "
         "customer takes no new notes (409). An API key is refused. At most 30 "
         "requests a minute."
+        " Needs `bookings.notes.write` (owners, admins and members given the Customer notes role)."
     ),
     operation_id="bookingsSetCustomerNotes",
     responses={
@@ -1610,6 +1626,7 @@ async def get_studio_booking(
         "lead time, horizon or weekly hours, but a provider's time cannot be "
         "double-booked (409). `customer_email` is optional; the customer is "
         "emailed only when `send_confirmation` is true."
+        " A member needs `bookings.bookings.create` (owners and admins hold it); an API key needs `bookings.write`."
     ),
     operation_id="bookingsCreateStudioBooking",
     responses=WRITE_ERRORS,
@@ -1652,6 +1669,7 @@ async def create_studio_booking(
         "(`pay_after_acceptance` with a deposit not yet paid), `pending_payment`: "
         "the payment hold starts now and paying confirms it. 409 for any other "
         "status, including one still waiting for its payment."
+        " A member needs `bookings.bookings.confirm` (owners and admins hold it); an API key needs `bookings.write`."
     ),
     operation_id="bookingsConfirmStudioBooking",
     responses=WRITE_ERRORS,
@@ -1677,6 +1695,7 @@ async def confirm_studio_booking(
         "future, on a whole minute and free (409 on a clash, 409 for any other "
         "status, 422 for a time in the past or with seconds). The same time "
         "again changes nothing."
+        " A member needs `bookings.bookings.reschedule` (owners and admins hold it); an API key needs `bookings.write`."
     ),
     operation_id="bookingsRescheduleStudioBooking",
     responses=WRITE_ERRORS,
@@ -1812,6 +1831,7 @@ async def undo_deposit_received(
     description=(
         "Cancels a `pending` request with a reason, releases the slot, refunds "
         "any captured deposit and emails the customer. 409 for any other status."
+        " A member needs `bookings.bookings.decline` (owners and admins hold it); an API key needs `bookings.write`."
     ),
     operation_id="bookingsDeclineStudioBooking",
     responses=WRITE_ERRORS,
@@ -1844,6 +1864,7 @@ async def decline_studio_booking(
         "the customer. A captured deposit is refunded unless the booking starts "
         "inside `cancel_cutoff_hours`; `refund_deposit` overrides that. 409 when "
         "the booking is already finished."
+        " A member needs `bookings.bookings.cancel` (owners and admins hold it); an API key needs `bookings.write`."
     ),
     operation_id="bookingsCancelStudioBooking",
     responses=WRITE_ERRORS,
@@ -1872,7 +1893,10 @@ async def cancel_studio_booking(
     "/org/bookings/{booking_id}/no-show",
     response_model=BookingStudioDetail,
     summary="Mark a booking as a no-show",
-    description="Moves a `confirmed` booking to `no_show`. 409 for any other status.",
+    description=(
+        "Moves a `confirmed` booking to `no_show`. 409 for any other status."
+        " A member needs `bookings.bookings.no_show` (owners and admins hold it); an API key needs `bookings.write`."
+    ),
     operation_id="bookingsNoShowStudioBooking",
     responses=WRITE_ERRORS,
 )
@@ -1893,6 +1917,7 @@ async def no_show_studio_booking(
     description=(
         "Moves a `confirmed` booking to `completed` and queues the customer's "
         "reward when they have a linked account. 409 for any other status."
+        " A member needs `bookings.bookings.complete` (owners and admins hold it); an API key needs `bookings.write`."
     ),
     operation_id="bookingsCompleteStudioBooking",
     responses=WRITE_ERRORS,
