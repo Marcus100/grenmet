@@ -2182,3 +2182,94 @@ async def test_invoice_events_never_change_the_flag(
     )
     assert response.status_code == 200
     assert (await _fresh(db_async, row_id)).premium is True
+
+
+@pytest.mark.usefixtures("plan_seed", "premium_prices")
+@pytest.mark.parametrize(
+    "stripe_status",
+    ["canceled", "unpaid", "paused", "incomplete", "trialing"],
+)
+async def test_only_active_keeps_premium_through_a_status_that_is_not_paying(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    real_gateway: StripeSdkGateway,
+    stripe_status: str,
+) -> None:
+    """Every status except ``active`` and a dunning ``past_due`` clears Premium, even
+    while the Premium item is still on the subscription (#2898, #3536)."""
+    _ = real_gateway
+    both = (PRICE_ID, PREMIUM_PRICE_ID)
+    now = int(time.time())
+    _, org = await _org(db_async, MembershipRole.ADMIN)
+    row_id = await _row(db_async, org.id)
+    assert await _send(async_client, db_async, row_id, "evt_st_1", now, price_ids=both)
+    cleared = await _send(
+        async_client,
+        db_async,
+        row_id,
+        "evt_st_2",
+        now + 10,
+        price_ids=both,
+        status=stripe_status,
+    )
+    assert cleared is False
+
+
+@pytest.mark.usefixtures("plan_seed", "premium_prices")
+async def test_deleting_a_subscription_clears_premium_even_with_the_item(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    real_gateway: StripeSdkGateway,
+) -> None:
+    _ = real_gateway
+    both = (PRICE_ID, PREMIUM_PRICE_ID)
+    now = int(time.time())
+    _, org = await _org(db_async, MembershipRole.ADMIN)
+    row_id = await _row(db_async, org.id)
+    assert await _send(
+        async_client, db_async, row_id, "evt_del_p1", now, price_ids=both
+    )
+    obj = _subscription(row_id, sub_id="sub_premium_1", status="canceled")
+    obj["items"] = _items(*both)
+    response = await _post_event(
+        async_client,
+        _event(
+            "evt_del_p2",
+            "customer.subscription.deleted",
+            obj,
+            created=now + 10,
+        ),
+    )
+    assert response.status_code == 200
+    fresh = await _fresh(db_async, row_id)
+    assert (fresh.status, fresh.premium) == ("canceled", False)
+
+
+@pytest.mark.usefixtures("plan_seed", "premium_prices")
+async def test_a_refused_active_event_on_a_canceled_row_does_not_grant_premium(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    real_gateway: StripeSdkGateway,
+) -> None:
+    """A canceled row is terminal: the transition table refuses a later ``active``
+    event, and the stored Premium flag must not be turned on by that refused event."""
+    _ = real_gateway
+    both = (PRICE_ID, PREMIUM_PRICE_ID)
+    now = int(time.time())
+    _, org = await _org(db_async, MembershipRole.ADMIN)
+    row_id = await _row(db_async, org.id)
+    await _send(async_client, db_async, row_id, "evt_term_1", now, price_ids=both)
+    await _send(
+        async_client,
+        db_async,
+        row_id,
+        "evt_term_2",
+        now + 10,
+        price_ids=both,
+        status="canceled",
+    )
+    refused = await _send(
+        async_client, db_async, row_id, "evt_term_3", now + 20, price_ids=both
+    )
+    fresh = await _fresh(db_async, row_id)
+    assert (fresh.status, refused) == ("canceled", False)
