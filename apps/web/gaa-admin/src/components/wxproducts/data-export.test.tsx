@@ -19,11 +19,12 @@ import { DataExport } from "./data-export";
 
 const DOWNLOAD = { name: "Download" };
 const FIRST = /First date/u;
+const PREPARING = /Preparing/u;
 const LAST = /Last date/u;
 
 function grant(keys: string[], isSuperuser = false) {
   mocks.access.mockReturnValue({
-    data: { is_superuser: isSuperuser, permission_keys: keys },
+    data: { is_superuser: isSuperuser, all_scope_permission_keys: keys },
   });
 }
 
@@ -57,6 +58,18 @@ describe("visibility by permission", () => {
     mocks.access.mockReturnValue({ data: undefined });
     const second = render(<DataExport kind="register" />);
     expect(second.container).toBeEmptyDOMElement();
+  });
+
+  it("hides it for a department-scoped grant only", () => {
+    mocks.access.mockReturnValue({
+      data: {
+        is_superuser: false,
+        all_scope_permission_keys: [],
+        permission_keys: ["wxproducts.products.export"],
+      },
+    });
+    const { container } = render(<DataExport kind="products" />);
+    expect(container).toBeEmptyDOMElement();
   });
 
   it("shows both to a superuser", () => {
@@ -108,6 +121,25 @@ describe("downloading", () => {
     );
     expect(mocks.download).not.toHaveBeenCalled();
     expect(screen.getByRole("button", DOWNLOAD)).toBeEnabled();
+    expect(screen.getByLabelText(FIRST)).toHaveAccessibleDescription(
+      "You do not have permission to export this data."
+    );
+  });
+
+  it("marks the button busy while the file is prepared", async () => {
+    let finish: (value: Response) => void = () => undefined;
+    fetchMock.mockReturnValue(
+      new Promise<Response>((resolve) => {
+        finish = resolve;
+      })
+    );
+    render(<DataExport kind="register" />);
+    fireEvent.click(screen.getByRole("button", { name: "Download" }));
+    expect(
+      await screen.findByRole("button", { name: PREPARING })
+    ).toHaveAttribute("aria-busy", "true");
+    finish(new Response("x", { status: 200 }));
+    await waitFor(() => expect(mocks.download).toHaveBeenCalled());
   });
 
   it("reports a network failure and lets the user retry", async () => {

@@ -21,11 +21,11 @@ import {
 const COPY: Record<ExportKind, { title: string; hint: string }> = {
   products: {
     title: "Export published products",
-    hint: "Every published product revision in the dates you choose, with its forecaster name and fields.",
+    hint: "Every published product revision in the UTC dates you choose, with its forecaster name and fields.",
   },
   register: {
     title: "Export register observations",
-    hint: "Register observations in the dates you choose. Observer initials are left out.",
+    hint: "Register observations in the UTC dates you choose. Observer initials are left out.",
   },
 };
 
@@ -49,10 +49,16 @@ export function DataExport({ kind }: { kind: ExportKind }) {
   const [format, setFormat] = useState<ExportFormat>("csv");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const errorId = `${id}-error`;
+  const describedBy = error ? errorId : undefined;
 
+  // The server reads the role grant without assignment scope, so match it with
+  // the all-scope keys (as hr-setup-tabs does), not department-scoped ones.
   const allowed =
     access.data?.is_superuser === true ||
-    access.data?.permission_keys.includes(EXPORT_PERMISSION[kind]) === true;
+    access.data?.all_scope_permission_keys?.includes(
+      EXPORT_PERMISSION[kind]
+    ) === true;
   if (!allowed) return null;
 
   async function download() {
@@ -64,6 +70,8 @@ export function DataExport({ kind }: { kind: ExportKind }) {
     }
     setBusy(true);
     try {
+      // Plain fetch, not the generated client: the file is raw bytes to save
+      // (HR PDF precedent). The API caps rows at 200,000 and answers 413 first.
       const response = await fetch(exportUrl(kind, range, format), {
         credentials: "same-origin",
         cache: "no-store",
@@ -99,6 +107,7 @@ export function DataExport({ kind }: { kind: ExportKind }) {
         <div className="space-y-1">
           <Label htmlFor={`${id}-from`}>First date</Label>
           <Input
+            aria-describedby={describedBy}
             id={`${id}-from`}
             onChange={(event) => setFrom(event.target.value)}
             type="date"
@@ -108,6 +117,7 @@ export function DataExport({ kind }: { kind: ExportKind }) {
         <div className="space-y-1">
           <Label htmlFor={`${id}-to`}>Last date</Label>
           <Input
+            aria-describedby={describedBy}
             id={`${id}-to`}
             onChange={(event) => setTo(event.target.value)}
             type="date"
@@ -125,12 +135,17 @@ export function DataExport({ kind }: { kind: ExportKind }) {
             <option value="json">JSON</option>
           </NativeSelect>
         </div>
-        <Button disabled={busy} onClick={download} type="button">
+        <Button
+          aria-busy={busy}
+          disabled={busy}
+          onClick={download}
+          type="button"
+        >
           {busy ? "Preparing…" : "Download"}
         </Button>
       </div>
       {error ? (
-        <p className="text-destructive text-sm" role="alert">
+        <p className="text-destructive text-sm" id={errorId} role="alert">
           {error}
         </p>
       ) : null}

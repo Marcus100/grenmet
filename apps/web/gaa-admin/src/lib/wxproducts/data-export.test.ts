@@ -20,6 +20,12 @@ describe("exportRange", () => {
     expect(exportRange("2024-01-01", "2025-01-01").ok).toBe(false);
   });
 
+  it("refuses a day that does not exist", () => {
+    expect(exportRange("2026-02-31", "2026-03-02").ok).toBe(false);
+    expect(exportRange("2026-03-01", "2026-04-31").ok).toBe(false);
+    expect(exportRange("2024-02-29", "2024-03-01").ok).toBe(true);
+  });
+
   it("refuses a missing or reversed range", () => {
     expect(exportRange("", "2026-12-03").ok).toBe(false);
     expect(exportRange("2026-12-04", "2026-12-03").ok).toBe(false);

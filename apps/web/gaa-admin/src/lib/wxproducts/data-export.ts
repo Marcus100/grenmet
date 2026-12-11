@@ -7,8 +7,14 @@
  * query string carries only dates, a format and an optional station.
  */
 
+import type {
+  EregisterExportRegisterObservationsQuery,
+  ExportFormat as ExportFormatModel,
+  WxproductsExportProductsQuery,
+} from "@barrelsgd/api-client";
+
 export type ExportKind = "products" | "register";
-export type ExportFormat = "csv" | "json";
+export type ExportFormat = ExportFormatModel;
 
 /** Permission keys from the API (`src/auth/permissions.py`); the server enforces them. */
 export const EXPORT_PERMISSION: Record<ExportKind, string> = {
@@ -30,7 +36,9 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/u;
 function parseDay(value: string): number | null {
   if (!DATE.test(value)) return null;
   const time = Date.parse(`${value}T00:00:00Z`);
-  return Number.isNaN(time) ? null : time;
+  if (Number.isNaN(time)) return null;
+  // Date.parse rolls 2026-02-31 into March; only a round trip proves a real day.
+  return new Date(time).toISOString().slice(0, 10) === value ? time : null;
 }
 
 /**
@@ -67,11 +75,13 @@ export function exportUrl(
   range: { start: string; end: string },
   format: ExportFormat
 ): string {
-  const query = new URLSearchParams({
-    start: range.start,
-    end: range.end,
-    format,
-  });
+  const params: Pick<
+    WxproductsExportProductsQuery & EregisterExportRegisterObservationsQuery,
+    "start" | "end" | "format"
+  > = { start: range.start, end: range.end, format };
+  const query = new URLSearchParams(
+    Object.entries(params).map(([key, value]) => [key, String(value)])
+  );
   return `${EXPORT_PATH[kind]}?${query.toString()}`;
 }
 
