@@ -4,7 +4,7 @@ Additive: a new ``opspicture`` schema with one table. Nothing existing changes.
 Hand-written so every constraint and index name is explicit.
 
 Revision ID: opspicture20261210
-Revises: capcancelexpire20261210
+Revises: sessionconfirmed20261211
 """
 
 import sqlalchemy as sa
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "opspicture20261210"
-down_revision = "capcancelexpire20261210"
+down_revision = "sessionconfirmed20261211"
 branch_labels = None
 depends_on = None
 
