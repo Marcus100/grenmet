@@ -904,6 +904,14 @@
       "audit_reads": false,
       "description": "Manage employment records"
     },
+    "hr.organisations.create": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Register an employer organisation in HR"
+    },
     "hr.payroll.approve": {
       "binding": "global",
       "entitlement": "hr",

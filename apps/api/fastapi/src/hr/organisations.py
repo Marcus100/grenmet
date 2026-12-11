@@ -16,6 +16,7 @@ from src.auth.organisation_scope import (
 from src.auth.organisation_scope import (
     require_organisation_permission as require_organisation_permission,
 )
+from src.auth.policy import require_permission
 from src.exceptions import AppException
 from src.hr.models import (
     EmploymentRecord,
@@ -150,8 +151,7 @@ async def resolve_organisation(
 async def create_organisation(
     session: AsyncSession, actor: User, *, organisation_id: str, code: str, name: str
 ) -> Organisation:
-    if not actor.is_superuser:
-        raise AppException("Only a superuser can register an organisation", 403)
+    require_permission(current_user=actor, permission_key="hr.organisations.create")
     audit_service.set_actor(session, actor.id)
     clean_name = name.strip()
     if not clean_name:
