@@ -291,6 +291,8 @@ jobs:
   # outputs or .git/config reaches here except the outputs validated below.
   publish:
     name: Open or update the fix PR
+    # Branch-locked environment holds these secrets (#3436, docs/operations/secrets-to-environments.md).
+    environment: image-fix
     needs: fix
     if: ${{ always() && needs.fix.outputs.branch != '' && vars.IMAGE_FIX_APP_ID != '' }}
     runs-on: ubuntu-latest

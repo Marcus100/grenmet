@@ -24,6 +24,8 @@ permissions:
 jobs:
   sweep:
     name: Sweep staging GET endpoints
+    # Branch-locked environment holds these secrets (#3436, docs/operations/secrets-to-environments.md).
+    environment: staging-contract
     # Never run privileged steps from another ref.
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
@@ -58,6 +60,7 @@ jobs:
           set +e
           python3 scripts/monitoring/contract.py --environment staging --mode sweep \
             --contract "$RUNNER_TEMP/openapi.json" --contract-sha "$CONTRACT_SHA" \
+            --require-roles member,staff \
             --out "$RUNNER_TEMP/contract.md"
           echo "code=$?" >> "$GITHUB_OUTPUT"
           if [ ! -s "$RUNNER_TEMP/contract.md" ]; then

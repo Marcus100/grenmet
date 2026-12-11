@@ -4950,6 +4950,20 @@ export type {
   EregisterEmailRegisterObservationStatus422,
 } from "./EregisterEmailRegisterObservation.js";
 export type {
+  EregisterExportRegisterObservationsOptions,
+  EregisterExportRegisterObservationsQuery,
+  EregisterExportRegisterObservationsResponse,
+  EregisterExportRegisterObservationsResponses,
+  EregisterExportRegisterObservationsStatus200,
+  EregisterExportRegisterObservationsStatus200Csv,
+  EregisterExportRegisterObservationsStatus200Json,
+  EregisterExportRegisterObservationsStatus401,
+  EregisterExportRegisterObservationsStatus403,
+  EregisterExportRegisterObservationsStatus413,
+  EregisterExportRegisterObservationsStatus422,
+  EregisterExportRegisterObservationsStatus429,
+} from "./EregisterExportRegisterObservations.js";
+export type {
   EregisterGetRegistryStationOptions,
   EregisterGetRegistryStationPath,
   EregisterGetRegistryStationResponse,
@@ -6054,6 +6068,8 @@ export type {
   EventsUpdateSuggestionStatus422,
   EventsUpdateSuggestionStatus429,
 } from "./EventsUpdateSuggestion.js";
+export type { ExportFormat } from "./ExportFormat.js";
+export { exportFormat } from "./ExportFormat.js";
 export type { ExternalCalendarFeedCreate } from "./ExternalCalendarFeedCreate.js";
 export type { ExternalCalendarFeedPublic } from "./ExternalCalendarFeedPublic.js";
 export type { ExternalCalendarFeedUpdate } from "./ExternalCalendarFeedUpdate.js";
@@ -13782,6 +13798,21 @@ export type {
   WxproductsCreateTropicalSystemStatus422,
   WxproductsCreateTropicalSystemStatus503,
 } from "./WxproductsCreateTropicalSystem.js";
+export type {
+  WxproductsExportProductsOptions,
+  WxproductsExportProductsQuery,
+  WxproductsExportProductsResponse,
+  WxproductsExportProductsResponses,
+  WxproductsExportProductsStatus200,
+  WxproductsExportProductsStatus200Csv,
+  WxproductsExportProductsStatus200Json,
+  WxproductsExportProductsStatus401,
+  WxproductsExportProductsStatus403,
+  WxproductsExportProductsStatus413,
+  WxproductsExportProductsStatus422,
+  WxproductsExportProductsStatus429,
+  WxproductsExportProductsStatus503,
+} from "./WxproductsExportProducts.js";
 export type {
   WxproductsGetPublicProductOptions,
   WxproductsGetPublicProductPath,
