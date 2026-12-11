@@ -6,6 +6,10 @@ import {
 } from "@playwright/test";
 import { claimTotp } from "../kit/totp";
 import {
+  accessHeadersFor,
+  type CloudflareAccessCredentials,
+} from "./access-headers";
+import {
   conditionsFor,
   type NetworkProfileName,
   SLOW_PAINT_DEADLINE_MS,
@@ -39,6 +43,12 @@ export interface StagingOptions {
   adminAccount: StagingAccount | undefined;
   /** The staging basic-auth gate, for browser contexts a spec opens itself. */
   basicAuth: { username: string; password: string } | undefined;
+  /**
+   * The Cloudflare Access service token for the Events site (CF_ACCESS_CLIENT_ID
+   * and CF_ACCESS_CLIENT_SECRET). Undefined sends nothing. Sent only to the exact
+   * Events origin (access-headers.ts); never printed.
+   */
+  cloudflareAccess: CloudflareAccessCredentials | undefined;
   /**
    * "slow" throttles the browser to the #2872 baseline (400 ms, 400 kbit/s) and
    * records paint and load times; set per project from NETWORK_PROFILE (#2905).
@@ -133,6 +143,43 @@ export const test = base.extend<StagingOptions & { slowNetwork: undefined }>({
   requireAccount: [false, { option: true }],
   stagingDomain: ["staging.barrels.gd", { option: true }],
   basicAuth: [undefined, { option: true }],
+  cloudflareAccess: [undefined, { option: true }],
+  // Adds the Access headers to requests for the Events origin only. A redirect is
+  // returned to the browser unfollowed (maxRedirects 0), so the headers never reach
+  // the Access login host (the rule in scripts/production/smoke.mjs).
+  accessHeaders: [
+    async ({ context, cloudflareAccess, stagingDomain }, use) => {
+      if (
+        accessHeadersFor(
+          `https://events.${stagingDomain}/`,
+          stagingDomain,
+          cloudflareAccess
+        )
+      ) {
+        await context.route(
+          `https://events.${stagingDomain}/**`,
+          async (route) => {
+            const extra = accessHeadersFor(
+              route.request().url(),
+              stagingDomain,
+              cloudflareAccess
+            );
+            if (!extra) {
+              await route.fallback();
+              return;
+            }
+            const response = await route.fetch({
+              headers: { ...route.request().headers(), ...extra },
+              maxRedirects: 0,
+            });
+            await route.fulfill({ response });
+          }
+        );
+      }
+      await use(undefined);
+    },
+    { auto: true },
+  ],
   printixRehearsal: [undefined, { option: true }],
 });
 
