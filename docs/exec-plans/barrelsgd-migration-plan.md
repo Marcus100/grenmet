@@ -1,10 +1,20 @@
 # Barrels Grenada Migration Plan
 
-**Status:** Partially executed — baseline landed; transition boundaries 1–2 complete
+> **Historical record (11 Dec 2026).** Phases 1 and 2 landed; phases 3 and 4 were
+> overtaken. The repository stays `barrels-grenada/grenmet`, the Compose projects
+> stay `grenmet` and `grenmet-api` (root `package.json`), Python is 3.14
+> (`.python-version`), the Hono API is retired (ADR-0015) and per-app cookies
+> replaced the shared session (ADR-0017). Commit SHAs below predate the history
+> rewrite of 11 Oct 2026. Nothing here is current guidance: use
+> [docs/ports.md](../ports.md), the ADRs and
+> [backlog-queue.md](backlog-queue.md). The file stays at this path because
+> `scripts/docs/check-portfolio-coverage.mjs` scans it.
+
+**Status:** Historical; partially executed (baseline landed; transition boundaries 1–2 complete)
 **Recorded:** 2026-07-25
-**Reconciled:** 2026-08-16 — portfolio sequencing and client boundaries moved to  
-**Last updated:** 2026-08-19
+**Reconciled:** 2026-08-16 — portfolio sequencing and client boundaries moved to
 the authoritative portfolio views
+**Last updated:** 2026-08-19 (banner 2026-12-11)
 **Owner:** Repository maintainers
 **Companion documents:**
 [Barrels Grenada Platform Transition](barrelsgd-transition.md) (target
