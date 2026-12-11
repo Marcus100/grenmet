@@ -92,9 +92,8 @@ async def test_a_problem_report_notifies_only_supervisors_of_its_building(
     assert await outbox.drain(db_async, only_topics={TOPIC}) == 1
 
     assert await _notified(db_async) == [terminal]  # not the tower's, not the viewer
-    assert tower not in await _notified(db_async) and viewer not in await _notified(
-        db_async
-    )
+    assert tower not in await _notified(db_async)
+    assert viewer not in await _notified(db_async)
     notice = await db_async.scalar(select(Notification))
     assert notice is not None
     assert "Restrooms" in notice.title
@@ -187,7 +186,8 @@ async def test_event_payloads_hold_ids_and_labels_only(
     }
     problem_data, problem_key = by_event[janitorial_events.PROBLEM_REPORTED]
     assert problem_key == problem["id"]
-    assert problem_data["category"] == "spill" and problem_data["building_id"] == 1
+    assert problem_data["category"] == "spill"
+    assert problem_data["building_id"] == 1
     assert "description" not in problem_data
     assert "Water" not in str(problem_data)
 

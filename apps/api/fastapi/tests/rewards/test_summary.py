@@ -542,4 +542,5 @@ async def test_check_in_row_belongs_to_its_person(db_async: AsyncSession) -> Non
     org = await _org(db_async, (person, MembershipRole.MEMBER))
     await _check_in(db_async, person, org.id)
     rows = (await db_async.scalars(select(CheckIn))).all()
-    assert len(rows) == 1 and rows[0].user_id == person.id
+    assert len(rows) == 1
+    assert rows[0].user_id == person.id
