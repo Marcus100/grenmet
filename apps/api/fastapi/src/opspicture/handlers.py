@@ -134,3 +134,43 @@ async def on_incident(session: AsyncSession, event: IntegrationEvent) -> None:
             index_elements=_KEY, set_={"active": False, "updated_at": now}
         )
     await session.execute(statement)
+
+
+OPSLOG = "opslog"
+OPSLOG_ENTRY_POSTED = "opslog.entry_posted"
+
+
+async def on_opslog_entry(session: AsyncSession, event: IntegrationEvent) -> None:
+    """Keep the ops log section: a posted entry adds an item titled with its text
+    (cut to the picture limit). A private entry, another event, or one with no
+    organisation is ignored. A repeat changes nothing."""
+    data = event.data.model_dump()
+    entry_id = data.get("entry_id")
+    organisation_id = event.organisation_id
+    if (
+        event.name != OPSLOG_ENTRY_POSTED
+        or data.get("private")
+        or not organisation_id
+        or not entry_id
+    ):
+        logger.info(
+            "Ops picture ignored an event it has no handler for",
+            extra={"area": "opspicture"},
+        )
+        return
+    statement = (
+        pg_insert(PictureItem)
+        .values(
+            organisation_id=organisation_id,
+            section=OPSLOG,
+            source_id=str(entry_id),
+            title=str(data.get("text", ""))[:200],
+            severity="info",
+            occurred_at=_naive(event.occurred_at),
+            valid_until=None,
+            active=True,
+            updated_at=utc_now(),
+        )
+        .on_conflict_do_nothing(index_elements=_KEY)
+    )
+    await session.execute(statement)
