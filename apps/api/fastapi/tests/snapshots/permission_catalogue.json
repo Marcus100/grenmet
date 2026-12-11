@@ -1816,6 +1816,22 @@
       "audit_reads": false,
       "description": "Change another person's username after their self-service window (audited, needs a fresh step-up sign-in)"
     },
+    "webhooks.admin.disable": {
+      "binding": "global",
+      "entitlement": "webhooks",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Disable any organisation's webhook endpoint"
+    },
+    "webhooks.admin.read": {
+      "binding": "global",
+      "entitlement": "webhooks",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List webhook endpoints across all organisations"
+    },
     "webhooks.read": {
       "binding": "organisation",
       "entitlement": "webhooks",

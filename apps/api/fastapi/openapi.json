@@ -54297,7 +54297,7 @@
           "webhooks-out"
         ],
         "summary": "List webhook endpoints across organisations",
-        "description": "Superusers only. Optionally filter by organisation.",
+        "description": "Needs `webhooks.admin.read` (superusers hold it). Optionally filter by organisation.",
         "operationId": "webhooksOutAdminListEndpoints",
         "security": [
           {
@@ -54421,7 +54421,7 @@
           "webhooks-out"
         ],
         "summary": "Disable a webhook endpoint",
-        "description": "Superusers only. Stops deliveries and emails the organisation's admins.",
+        "description": "Needs `webhooks.admin.disable` (superusers hold it). Stops deliveries and emails the organisation's admins.",
         "operationId": "webhooksOutAdminDisableEndpoint",
         "security": [
           {

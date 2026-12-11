@@ -20,7 +20,7 @@ Usage Example:
 """
 
 import uuid
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from typing import Annotated, Any, cast
 
 import sentry_sdk
@@ -458,6 +458,22 @@ async def require_console_step_up(
 
 
 ConsoleStepUp = Annotated[None, Depends(require_console_step_up)]
+
+
+def require_global_permission(permission_key: str) -> Callable[..., Awaitable[User]]:
+    """Route dependency: the caller holds one global key (a superuser holds every one).
+
+    For platform-wide routes that were superuser-only: the key lets an administrator be
+    given a single action through a role (#3424). Declare the key ``risk="elevated"`` so
+    its holders sign in with two-step verification."""
+
+    async def dependency(current_user: CurrentUser) -> User:
+        from src.auth.policy import require_permission
+
+        require_permission(current_user=current_user, permission_key=permission_key)
+        return current_user
+
+    return dependency
 
 
 async def get_current_mfa_user_manager(

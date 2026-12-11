@@ -3619,8 +3619,8 @@ an account deletes its photo row (`ON DELETE CASCADE`) and its stored files.
 `/webhooks-out/org/*` (owner or admin of an organisation entitled to `webhooks`):
 `POST`/`GET /endpoints`, `PATCH`/`DELETE /endpoints/{endpoint_id}`,
 `POST .../rotate-secret`, `POST .../test`, `GET .../deliveries` and
-`GET /event-types`; superusers also get `GET /webhooks-out/admin/endpoints` and
-`POST .../{endpoint_id}/disable`. The signing secret (`whsec_...`) appears only in
+`GET /event-types`; holders of `webhooks.admin.read` and `webhooks.admin.disable` (every superuser) also get
+`GET /webhooks-out/admin/endpoints` and `POST .../{endpoint_id}/disable`. The signing secret (`whsec_...`) appears only in
 the create and rotate responses. Receivers get `POST` JSON
 `{id, type, created_at, organisation_id, data}` with `Barrels-Signature:
 t=<unix>,v1=<hex HMAC-SHA256 of "t.body">`, `Barrels-Event-Id` and
