@@ -63,16 +63,24 @@ CAP operations rely on permission keys:
 | Permission | Typical use |
 | --- | --- |
 | `cap.alert.read` | Read CAP alert records and audit events |
-| `cap.alert.create` | Create or duplicate alerts |
+| `cap.alert.create` | Create or duplicate alerts, issue an Update, draft from a hazard profile |
+| `cap.alert.import` | Import an alert from XML or a URL (split from create, #3424) |
+| `cap.alert.escalate` | Raise a saved GMS alert to a warning draft (split from create, #3424) |
 | `cap.alert.edit` | Edit draft, submitted, or approved alerts |
 | `cap.alert.submit` | Move draft alerts to submitted for approval (ADR-0023) |
 | `cap.alert.approve` | Approve submitted alerts; never the author (ADR-0023). Privileged MFA applies |
+| `cap.alert.review` | Record a colleague review of an alert (split from approve, #3424). Privileged MFA applies |
 | `cap.alert.publish` | Publish approved alerts (a Cancel message also needs `cap.alert.cancel`). Privileged MFA applies |
 | `cap.alert.cancel` | Cancel a published alert. Privileged MFA applies, like publish |
 | `cap.alert.expire` | Expire a published alert by hand. Privileged MFA applies, like publish |
 | `cap.alert.publish_emergency` | Duty supervisor only: publish without approval with a mandatory reason, always audited as `emergency_publish`. Privileged MFA applies |
-| `cap.settings.manage` | Manage CAP settings and predefined areas |
-| `cap.integrations.manage` | Read integration and job-event state |
+| `cap.settings.manage` | Read and change CAP settings |
+| `cap.areas.manage` | Create, edit and delete predefined areas (split from settings, #3424) |
+| `cap.integrations.manage` | Legacy umbrella for integrations; no route checks it since #3424 |
+| `cap.integrations.read` | Read integration and job-event state |
+| `cap.webhooks.manage` | Register, change and disable CAP webhooks |
+| `cap.feed.manage` | List, add and change external feed sources |
+| `cap.feed.delete` | Delete an external feed source (split from feed.manage, #3424) |
 
 ## Deployment And Infrastructure
 
