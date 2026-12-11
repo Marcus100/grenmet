@@ -178,15 +178,18 @@ export function withEdgeCredentials(fetcher, domain, credentials) {
 }
 
 // Events sits behind Cloudflare Access on staging. With a service token set, its
-// two headers go to exactly events.<domain>: never to the API or any other host.
+// two headers go only on requests whose origin is exactly https://events.<domain>
+// (never the API or another host), and those requests never follow redirects:
+// Node would resend custom headers to the redirect target, so a 3xx fails the check.
 export function withAccessToken(fetcher, domain, clientId, clientSecret) {
   if (!(clientId && clientSecret)) return fetcher;
   return (url, init = {}) => {
-    if (new URL(url).hostname !== `events.${domain}`) return fetcher(url, init);
+    if (new URL(url).origin !== `https://events.${domain}`)
+      return fetcher(url, init);
     const headers = new Headers(init.headers);
     headers.set("CF-Access-Client-Id", clientId);
     headers.set("CF-Access-Client-Secret", clientSecret);
-    return fetcher(url, { ...init, headers });
+    return fetcher(url, { ...init, headers, redirect: "manual" });
   };
 }
 

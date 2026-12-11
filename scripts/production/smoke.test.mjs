@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+
 const functionalFailure = /Functional smoke failed/u;
 const cmsFailure = /CMS sign-in destination failed/u;
 const authFailure = /auth.staging.example.test/u;
@@ -291,6 +293,37 @@ test("Access token headers go to the events host only and never leak", async () 
   assert.equal(withAccessToken(fetcher, domain, "", "secret-01"), fetcher);
   assert.equal(withAccessToken(fetcher, domain, "id-01", undefined), fetcher);
   assert.equal(withAccessToken(fetcher, domain, undefined, undefined), fetcher);
+});
+
+test("Access token requests never follow a redirect to another origin", async () => {
+  const received = [];
+  const target = createServer((req, res) => {
+    received.push(req.headers);
+    res.end("target");
+  });
+  await new Promise((r) => target.listen(0, "127.0.0.1", r));
+  const { port } = target.address();
+  const origin = createServer((_req, res) => {
+    res.writeHead(302, { location: `http://127.0.0.1:${port}/` });
+    res.end();
+  });
+  await new Promise((r) => origin.listen(0, "127.0.0.1", r));
+  const url = `http://127.0.0.1:${origin.address().port}/`;
+  try {
+    // Stand in for events.<domain>: route that origin to the local server.
+    const domain = "staging.example.test";
+    const routed = (u, init) =>
+      fetch(u.replace(`https://events.${domain}/`, url), init);
+    const wrapped = withAccessToken(routed, domain, "id-01", "secret-01");
+    const res = await wrapped(`https://events.${domain}/`, {
+      redirect: "follow",
+    });
+    assert.equal(res.status, 302);
+    assert.equal(received.length, 0);
+  } finally {
+    origin.close();
+    target.close();
+  }
 });
 
 test("Access token secret is not logged", async () => {
