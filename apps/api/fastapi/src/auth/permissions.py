@@ -175,8 +175,12 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         "HR administrator: full HR + workflow management",
         (
             "user.manage",
+            "auth.roles.read",
             "hr.employment.manage",
             "hr.setup.manage",
+            "hr.staff.offboard",
+            "hr.staff.approve_registration",
+            "hr.catalogue.apply",
             "hr.document.create",
             "hr.document.read.department",
             "hr.training.read.department",

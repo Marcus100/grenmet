@@ -753,7 +753,7 @@ route. Only these self-service routes accept unapproved accounts (`AccountUser`)
 (`GET /setup/staff`) lists approved staff plus accounts that asked.
 HR setup under `/hr/setup/*` (staff, grades, policies, balances, catalogue,
 registration approval) is open to holders of `hr.setup.manage` for the organisation
-they administer only: the request names that organisation (`organisation_id`, or the
+they administer only (offboarding needs `hr.staff.offboard`, registration approval `hr.staff.approve_registration` and the catalogue import `hr.catalogue.apply`, split from it in #3424; `hr-admin` holds all of them). `GET /api/v1/auth/org/roles?organisation_id=` (`auth.roles.read`) lists the ordinary roles the caller may assign there, capped by their own delegation ceiling: the request names that organisation (`organisation_id`, or the
 department or employee it acts on), and anything else gets 404, while a missing
 organisation gets 403 (the OpenAPI 403 and 404 descriptions on these operations say the same).
 Superusers keep every organisation. Role bundles

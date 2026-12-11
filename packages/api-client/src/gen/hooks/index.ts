@@ -419,6 +419,11 @@ export {
   useAuthListAccountApps,
 } from "./useAuthListAccountApps.js";
 export {
+  authListAssignableRolesQueryKey,
+  authListAssignableRolesQueryOptions,
+  useAuthListAssignableRoles,
+} from "./useAuthListAssignableRoles.js";
+export {
   authListPasskeysQueryKey,
   authListPasskeysQueryOptions,
   useAuthListPasskeys,

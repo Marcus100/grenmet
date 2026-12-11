@@ -1049,6 +1049,16 @@ export {
   authListAccountAppsStatus422Schema,
 } from "./authListAccountAppsSchema.js";
 export {
+  authListAssignableRolesErrorSchema,
+  authListAssignableRolesQueryOrganisationIdSchema,
+  authListAssignableRolesQuerySchema,
+  authListAssignableRolesResponseSchema,
+  authListAssignableRolesStatus200Schema,
+  authListAssignableRolesStatus401Schema,
+  authListAssignableRolesStatus403Schema,
+  authListAssignableRolesStatus422Schema,
+} from "./authListAssignableRolesSchema.js";
+export {
   authListPasskeysErrorSchema,
   authListPasskeysResponseSchema,
   authListPasskeysStatus200Schema,
@@ -12169,6 +12179,7 @@ export { roleConfigurationSchema } from "./roleConfigurationSchema.js";
 export { roleCreateSchema } from "./roleCreateSchema.js";
 export { rolePermissionsInputSchema } from "./rolePermissionsInputSchema.js";
 export { rolePublicSchema } from "./rolePublicSchema.js";
+export { rolesPublicSchema } from "./rolesPublicSchema.js";
 export { roleUpdateSchema } from "./roleUpdateSchema.js";
 export { rosterAssignmentBulkCreateSchema } from "./rosterAssignmentBulkCreateSchema.js";
 export { rosterAssignmentInputSchema } from "./rosterAssignmentInputSchema.js";

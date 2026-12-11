@@ -140,6 +140,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "auth.users",
     "auth.twofa",
     "auth.roles",
+    "auth.org_roles",
     "auth.permissions",
     "auth.role_assignments",
     "auth.admin",

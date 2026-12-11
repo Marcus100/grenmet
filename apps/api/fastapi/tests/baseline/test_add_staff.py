@@ -29,7 +29,12 @@ from tests.factories import (
 URL = "/api/v1/hr/org/staff"
 DEPT = "dept_add_staff"
 GRADE = "GRADE_ADD_STAFF"
-ALL_KEYS = ("hr.employment.manage", "user.manage", "hr.setup.manage")
+ALL_KEYS = (
+    "hr.employment.manage",
+    "user.manage",
+    "hr.setup.manage",
+    "hr.staff.approve_registration",
+)
 
 
 def _headers(user: User) -> dict[str, str]:

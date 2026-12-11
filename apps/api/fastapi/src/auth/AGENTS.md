@@ -33,6 +33,8 @@
 - Any code path that changes `User.email` or deletes a user calls `contacts.service.unlink_account` through the service (ADR-0058, #1384). Any new path changing `user.email` to a new real address must also call `totp_enrolment.ensure_email_change_allowed` (anonymisation writes a placeholder without it) and re-set `email_verification_required` (detail: `docs/api/auth-decisions.md`).
 - Activation uses hashed, expiring, one-use challenges; audit events carry no secrets (`docs/operations/staff-onboarding.md`). Step-up and passkeys as two-step (`second_factor.py`, `passkeys/two_step.py`; never for superusers): `docs/security.md`. First password: `password_add.py` docstring.
 
+- **Assignable roles (#3424):** `GET /auth/org/roles?organisation_id=` (org zone, `auth.roles.read` for that organisation, `org_roles.py`) lists ordinary roles within the caller's own delegation ceiling (organisation-wide assignments holding `user.manage`; superusers see all ordinary roles). It never lists a role the caller could not grant. Tests `tests/auth/test_org_assignable_roles.py`. Role definition and assignment routes stay superuser-only (later slice).
+
 ## Change checklist
 - New permission: declare in its module's manifest (three-part name, `risk`, `entitlement` for an organisation key) and update the snapshot.
 - Session/cookie behaviour: verify `packages/auth`, `apps/web/auth` and every delegating app (root Blast-Radius).
