@@ -67,6 +67,11 @@ token without Environments read makes the job exit 2 ("could not run"), not 1.
 | `only.<env>` | Required in that environment alone; each name has a reason | fails | passes; fails in any other environment |
 | `pending.<env>` | Known drift, tolerated until someone resolves it; each name has a reason | listed | listed |
 
+`shared` entries are plain names without a reason. The Cloudflare Workers deploy
+settings are in `shared`: secret `CLOUDFLARE_API_TOKEN` and variable
+`CLOUDFLARE_ACCOUNT_ID`, read from `staging` and `production` by
+`deploy-{gmsdash,gms,bookings,account,events}-workers.yml` (ADR-0073).
+
 Any name that is in an environment but not in the manifest fails as
 `UNEXPECTED`. A name listed twice for the same environment, an invalid name,
 or an unknown environment makes the manifest invalid.
