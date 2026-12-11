@@ -42,6 +42,10 @@
               "integration_id": 15368
             },
             {
+              "context": "Apply risk tier",
+              "integration_id": 15368
+            },
+            {
               "context": "Biome Check",
               "integration_id": 15368
             },
