@@ -665,7 +665,7 @@ function disarmAfterFailedLookup() {
 function skipIdleSlot() {
   // Git-only check first: most hourly slots find nothing new, and need no API call.
   git(["fetch", "--quiet", "origin", BASE, HEAD]);
-  const range = "origin/..origin/";
+  const range = `origin/${BASE}..origin/${HEAD}`;
   if (Number(git(["rev-list", "--count", range])) === 0) {
     summary("Promotion skipped: dev is not ahead of staging.");
     return true;
@@ -673,7 +673,7 @@ function skipIdleSlot() {
   const busy = stagingBusy();
   if (busy.length > 0) {
     summary(
-      "Promotion skipped: a staging deploy or smoke is still running; the next slot retries.\n- "
+      `Promotion skipped: a staging deploy or smoke is still running; the next slot retries.\n- ${busy.join("\n- ")}`
     );
     return true;
   }
