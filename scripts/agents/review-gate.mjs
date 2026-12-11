@@ -349,7 +349,8 @@ export function checkCi(data, required = data.required) {
     name,
     checkOutcome(name, data.checkRuns, data.statuses),
   ]);
-  // Judge only the newest run of each check name (#3522).
+  // Judge only the newest run of each check name (#3522). The REST check runs
+  // name no workflow, so same-named checks of two workflows share one key here.
   const newest = newestChecks(data.checkRuns);
   const running = newest.some((run) => run.status !== "completed");
   const waiting = (outcome) =>

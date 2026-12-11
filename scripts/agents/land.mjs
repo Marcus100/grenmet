@@ -66,7 +66,7 @@ export const EXIT = {
 const BASE = "dev";
 const PULL_FIELDS =
   "number,title,state,isDraft,baseRefName,headRefOid,mergeStateStatus,labels,body,changedFiles,mergedAt";
-const CHECK_FIELDS = "name,state,bucket,workflow";
+const CHECK_FIELDS = "name,state,bucket,workflow,startedAt,link";
 const GH_TIMEOUT_MS = 60_000;
 const GH_MAX_BUFFER = 64 * 1024 * 1024;
 // GitHub works out a PR's merge state on first request and answers UNKNOWN

@@ -182,9 +182,9 @@ test("CI is judged by the newest run of each check (#3522)", () => {
     startedAt,
     status,
   });
-  const other = run("Build Web Apps", "SUCCESS", "2026-12-11T10:00:00Z");
-  const old = "2026-12-11T10:00:00Z";
-  const recent = "2026-12-11T10:05:00Z";
+  const other = run("Build Web Apps", "SUCCESS", "2026-12-11T08:00:00Z");
+  const old = "2026-12-11T08:00:00Z";
+  const recent = "2026-12-11T08:05:00Z";
   // old failure or cancelled run + newer success = green, in either list order
   for (const first of ["FAILURE", "CANCELLED"]) {
     assert.deepEqual(
@@ -234,6 +234,37 @@ test("CI is judged by the newest run of each check (#3522)", () => {
     ),
     ["CI Success"]
   );
+});
+
+test("a newer queued run waits and another workflow's success hides nothing (#3522)", () => {
+  const done = {
+    conclusion: "SUCCESS",
+    name: "CI Success",
+    startedAt: "2026-12-11T08:00:00Z",
+    status: "COMPLETED",
+  };
+  const queued = {
+    conclusion: null,
+    name: "CI Success",
+    startedAt: "0001-01-01T00:00:00Z",
+    status: "QUEUED",
+  };
+  const other = { ...done, name: "Build Web Apps" };
+  assert.deepEqual(ciBlockers([done, queued, other], CI), ["CI Success"]);
+  assert.deepEqual(ciBlockers([queued, done, other], CI), ["CI Success"]);
+  const failedInA = {
+    ...done,
+    conclusion: "FAILURE",
+    workflowName: "A",
+  };
+  const passedInB = {
+    ...done,
+    startedAt: "2026-12-11T08:05:00Z",
+    workflowName: "B",
+  };
+  assert.deepEqual(ciBlockers([failedInA, passedInB, other], CI), [
+    "CI Success",
+  ]);
 });
 
 test("missing, pending, failed or skipped required CI blocks review", () => {
