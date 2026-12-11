@@ -932,9 +932,9 @@ async def update_employment_for_user(
             employment_update.status is not None
             and employment_update.status != employment.status
         )
-        # Reinstating must not revive anything left paused (organisation-wide
-        # roles a department admin could not end), so those end now: ended
-        # roles stay ended, an admin re-grants what is needed.
+        # Reinstating ends the organisation-wide roles still live (ended roles
+        # stay ended, an admin re-grants what is needed). A department admin is
+        # refused before this point when the person holds any (#3352).
         reinstated_employment = (
             employment.status != EmploymentStatus.ACTIVE
             and employment_update.status == EmploymentStatus.ACTIVE
