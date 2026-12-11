@@ -13,13 +13,17 @@ import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 const ROOT = new URL("../../", import.meta.url);
-const JOBS_LINE = /^jobs:\s*$/mu;
+const JOBS_LINE = /^(?:"jobs"|'jobs'|jobs):[ \t]*(?:#.*)?$/mu;
 const TOP_LEVEL_KEY = /^\S/u;
 const JOB_KEY = /^ {2}([A-Za-z0-9_-]+):\s*(?:#.*)?$/u;
 const JOB_NAME = /^ {4}name:\s*(.+?)\s*$/u;
 const TRAILING_COMMENT = /\s+#.*$/u;
 const QUOTED = /^(["'])(.*)\1$/u;
-const ON_BLOCK = /^(?:"on"|on):[ \t]*(.*)$/mu;
+const ON_BLOCK = /^(?:"on"|'on'|on):[ \t]*(.*)$/mu;
+const ON_BLOCKS = /^(?:"on"|'on'|on):/gmu;
+// What a plain trigger list may contain; anything else (an anchor `&`, an
+// alias `*`, a tag `!`, a colon, ...) is not read and counts as the ordinary family.
+const PLAIN_TRIGGERS = /^[a-z_,\s[\]{}'"]*$/u;
 const WORD = /[a-z_]+/gu;
 
 /** Check names defined by each workflow's jobs: [{ file, job, name }]. */
@@ -65,12 +69,18 @@ export function workflowTriggers(text) {
   if (!start) {
     return [];
   }
+  if ((text.match(ON_BLOCKS) ?? []).length > 1) {
+    return [UNRECOGNISED];
+  }
   let rest = start[1].trim();
   if (COMMENT_START.test(rest)) {
     rest = "";
   }
   rest = rest.replace(TRAILING_COMMENT, "");
   if (rest !== "") {
+    if (!PLAIN_TRIGGERS.test(rest)) {
+      return [UNRECOGNISED];
+    }
     const opens = (rest.match(FLOW_OPEN) ?? []).length;
     const closes = (rest.match(FLOW_CLOSE) ?? []).length;
     return opens === closes ? (rest.match(WORD) ?? []) : [UNRECOGNISED];
@@ -223,9 +233,25 @@ test("trigger families: every misreadable form counts as the ordinary family", (
     "on: {merge_group: {},\n  pull_request: {}}",
     "on: [merge_group, pull_request]",
     "on: merge_group, push",
+    // YAML features the reader does not follow: anchor, alias, tag, duplicate key
+    "on: &merge_group\n  pull_request:",
+    "on: &merge_group\n  push:",
+    "on: *merge_group",
+    "on: !!seq [merge_group]",
+    "on: merge_group\non:\n  pull_request:",
+    "on:\n  merge_group:\n'on':\n  pull_request:",
   ];
   for (const on of events) {
     assert.equal(triggerFamily(wf(on)), "events", on);
+  }
+  const jobsText = (jobs) =>
+    `on:\n  pull_request:\n${jobs}\n  a:\n    name: CI Success\n`;
+  for (const jobs of ["jobs:", "jobs: # note", '"jobs":', "'jobs':  # x"]) {
+    assert.deepEqual(
+      jobChecks("f.yml", jobsText(jobs)).map((j) => j.name),
+      ["CI Success"],
+      jobs
+    );
   }
   const only = [
     "on:\n  merge_group:",
