@@ -19,7 +19,9 @@ describe("GoogleSignInLink", () => {
   it("is a full-page link to the Google start route", () => {
     render(<GoogleSignInLink returnTo="/continue" />);
 
-    const link = screen.getByRole("link", { name: "Continue with Google" });
+    const link = screen.getByRole("link", {
+      name: "Agree and continue with Google",
+    });
     expect(link.getAttribute("href")).toContain("/google/start");
     // The start route redirects off-origin; a client fetch of it is blocked.
     expect(link.hasAttribute("data-next-link")).toBe(false);

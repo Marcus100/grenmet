@@ -30,6 +30,85 @@ describe("parseHandoffRequest", () => {
   });
 });
 
+const CHALLENGE = "c".repeat(43);
+const REDIRECT = "https://salesbus.barrels.gd/auth/return";
+const pkce = {
+  codeChallenge: CHALLENGE,
+  codeChallengeMethod: "S256",
+  redirectUri: REDIRECT,
+};
+
+describe("public client (PKCE) requests", () => {
+  it("keeps challenge and return address, and carries them through sign-in", () => {
+    const parsed = parseHandoffRequest("salesbus", STATE, pkce);
+    expect(parsed).toEqual({
+      app: "salesbus",
+      state: STATE,
+      codeChallenge: CHALLENGE,
+      redirectUri: REDIRECT,
+    });
+    const path = continuePath(parsed as NonNullable<typeof parsed>);
+    expect(path).toContain("code_challenge_method=S256");
+    expect(handoffRequestFromReturnTo(path)).toEqual(parsed);
+  });
+
+  it("refuses plain, a partial set and a malformed challenge", () => {
+    for (const bad of [
+      { ...pkce, codeChallengeMethod: "plain" },
+      { ...pkce, codeChallengeMethod: null },
+      { ...pkce, redirectUri: null },
+      { ...pkce, codeChallenge: null },
+      { ...pkce, codeChallenge: "short" },
+    ]) {
+      expect(parseHandoffRequest("salesbus", STATE, bad)).toBeNull();
+    }
+  });
+
+  it("sends the challenge to FastAPI and redirects only to the address it returns", async () => {
+    authApiFetch.mockResolvedValueOnce({
+      code: "one-use",
+      callback_url: REDIRECT,
+    });
+    const parsed = parseHandoffRequest("salesbus", STATE, pkce);
+    const result = await startHandoff(
+      parsed as NonNullable<typeof parsed>,
+      "account-session"
+    );
+    expect(authApiFetch.mock.calls[0]?.[3]?.body).toEqual({
+      session_token: "account-session",
+      state: STATE,
+      join: false,
+      code_challenge: CHALLENGE,
+      code_challenge_method: "S256",
+      redirect_uri: REDIRECT,
+    });
+    expect(result).toEqual({
+      kind: "redirect",
+      url: `${REDIRECT}?code=one-use&state=${STATE}`,
+    });
+  });
+
+  it("shows the unavailable notice when FastAPI refuses the address", async () => {
+    authApiFetch.mockRejectedValueOnce(
+      new AuthApiError(
+        400,
+        "That return address is not registered for this app."
+      )
+    );
+    expect(
+      await startHandoff(
+        {
+          app: "salesbus",
+          state: STATE,
+          codeChallenge: CHALLENGE,
+          redirectUri: REDIRECT,
+        },
+        "account-session"
+      )
+    ).toEqual({ kind: "unavailable" });
+  });
+});
+
 describe("handoffRequestFromReturnTo", () => {
   it("reads the request only from a local /continue address", () => {
     expect(handoffRequestFromReturnTo(continuePath(request))).toEqual(request);

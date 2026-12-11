@@ -110,11 +110,11 @@ async def holders(
                 )
 
 
-def test_the_revision_follows_the_hr_setup_splits_head() -> None:
+def test_the_revision_follows_the_terms_acceptance_head() -> None:
     script = ScriptDirectory.from_config(Config("alembic.ini"))
     target = script.get_revision(REVISION)
     assert target is not None
-    assert target.down_revision == "hrsetupsplits20261211"
+    assert target.down_revision == "termsaccept20261210"
 
 
 def test_every_old_key_holder_gains_exactly_the_split_keys(

@@ -9,11 +9,15 @@ import {
   continuePath,
   type HandoffRequest,
   parseHandoffRequest,
+  pkceFromQuery,
   startHandoff,
 } from "@/lib/handoff";
 import { readQueryParam } from "@/lib/return-to";
 import { readSessionCookie } from "@/lib/session";
+import { agreeDestinationForSession } from "@/lib/terms-api";
 import { joinApp } from "./actions";
+
+const ACCOUNT_APP = "account";
 
 export const metadata: Metadata = { title: "Continue — Barrels account" };
 export const dynamic = "force-dynamic";
@@ -46,7 +50,8 @@ export default async function ContinuePage({ searchParams }: PageProps) {
   const params = await searchParams;
   const request = parseHandoffRequest(
     readQueryParam(params.app),
-    readQueryParam(params.state)
+    readQueryParam(params.state),
+    pkceFromQuery((name) => readQueryParam(params[name]) ?? null)
   );
   if (!request) {
     return (
@@ -58,6 +63,16 @@ export default async function ContinuePage({ searchParams }: PageProps) {
 
   const sessionToken = await readSessionCookie();
   if (!sessionToken) redirect(signInPath(request));
+
+  // A new Terms or Privacy Notice version shows the one "Agree" screen first, then
+  // comes back here (#3419).
+  // The account app is exempt: a person who will not agree must still reach it to
+  // delete their account, see their sessions and sign out.
+  const agree =
+    request.app === ACCOUNT_APP
+      ? null
+      : await agreeDestinationForSession(sessionToken, continuePath(request));
+  if (agree) redirect(agree);
 
   // A self-service app needs no question: the API hands the code over and the
   // app's own callback (which checks `state`) does the joining (#3081). Only a
@@ -148,6 +163,25 @@ export default async function ContinuePage({ searchParams }: PageProps) {
           <form action={joinApp} className="grid grid-cols-2 gap-3">
             <input name="app" type="hidden" value={request.app} />
             <input name="state" type="hidden" value={request.state} />
+            {request.codeChallenge && request.redirectUri ? (
+              <>
+                <input
+                  name="code_challenge"
+                  type="hidden"
+                  value={request.codeChallenge}
+                />
+                <input
+                  name="code_challenge_method"
+                  type="hidden"
+                  value="S256"
+                />
+                <input
+                  name="redirect_uri"
+                  type="hidden"
+                  value={request.redirectUri}
+                />
+              </>
+            ) : null}
             <a
               className="border-border hover:bg-muted inline-flex h-10 items-center justify-center rounded-lg border text-sm font-medium"
               href="/"

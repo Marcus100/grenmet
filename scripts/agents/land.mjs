@@ -41,6 +41,7 @@ import {
 } from "../../.claude/hooks/block-dangerous-git.mjs";
 import { riskTier } from "../guardrails/risk-tier.mjs";
 import { baseChangeProblem } from "../lib/base-change.mjs";
+import { newestChecks } from "../lib/newest-checks.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
 import { hasSecurityReview } from "../ops/promote-staging.mjs";
 import {
@@ -65,7 +66,7 @@ export const EXIT = {
 const BASE = "dev";
 const PULL_FIELDS =
   "number,title,state,isDraft,baseRefName,headRefOid,mergeStateStatus,labels,body,changedFiles,mergedAt";
-const CHECK_FIELDS = "name,state,bucket,workflow";
+const CHECK_FIELDS = "name,state,bucket,workflow,startedAt,link";
 const GH_TIMEOUT_MS = 60_000;
 const GH_MAX_BUFFER = 64 * 1024 * 1024;
 // GitHub works out a PR's merge state on first request and answers UNKNOWN
@@ -270,22 +271,20 @@ function bucketOf(check) {
 }
 
 /**
- * Check counts by state, and the names that fail or still run. A cancelled
- * run counts as failing unless the same check of the same workflow also has
- * a run that was not cancelled: a new push or label event cancels the run
- * before it and starts another, and only the newer one says anything.
+ * Check counts by state, and the names that fail or still run. Only the newest
+ * run of each check of a workflow counts: a rerun, or a new push or label event
+ * that cancelled the run before it, leaves older runs that say nothing (#3522).
  */
-export function summariseChecks(checks) {
+export function summariseChecks(rawChecks) {
   const counts = Object.fromEntries(BUCKETS.map((bucket) => [bucket, 0]));
   const names = { cancel: [], fail: [], pending: [] };
-  const key = (check) => `${check.workflow ?? ""}\n${check.name}`;
-  const rerun = new Set(
-    checks.filter((check) => bucketOf(check) !== "cancel").map(key)
+  const checks = newestChecks(
+    rawChecks,
+    (check) => `${check.workflow ?? ""}\n${check.name}`
   );
   for (const check of checks) {
     const bucket = bucketOf(check);
     counts[bucket]++;
-    if (bucket === "cancel" && rerun.has(key(check))) continue;
     if (bucket in names) names[bucket].push(clean(check.name));
   }
   const unique = (list) => [...new Set(list)].sort();

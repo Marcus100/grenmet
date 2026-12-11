@@ -617,6 +617,9 @@ async def accept_invitation(
     invitation.accepted_at = utc_now()
     invitation.accepted_by_user_id = user.id
     await session.flush()
+    await grants.ensure_default_grants(
+        session, organisation_id=organisation.id, membership_id=membership.id
+    )
     return membership, organisation
 
 

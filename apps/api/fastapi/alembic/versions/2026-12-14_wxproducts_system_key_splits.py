@@ -7,7 +7,7 @@ already exists, hence this data migration. Additive; re-running is harmless.
 - ``wxproducts.systems.manage`` -> ``wxproducts.systems.merge``, ``wxproducts.systems.close``
 
 Revision ID: wxsystemsplits20261214
-Revises: hrsetupsplits20261211
+Revises: termsaccept20261210
 """
 
 import uuid
@@ -17,7 +17,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "wxsystemsplits20261214"
-down_revision = "hrsetupsplits20261211"
+down_revision = "termsaccept20261210"
 branch_labels = None
 depends_on = None
 

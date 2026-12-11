@@ -115,9 +115,9 @@ skip.
   `pnpm check:ci` or `pnpm type-check` locally (promotion reuses dev's results when
   the tree matches; a local full run is killed by the memory cap, use
   `turbo run <task> --concurrency=2` if one is ever needed).
-- Every merge into `dev` restarts dev CI and changes an open promotion PR. Land the
-  last PRs back to back, open the promotion PR, and hold further merges into `dev`
-  until the owner has merged staging.
+- Merges into `dev` carry on at any time; the automatic cuts take whatever is on
+  `dev` at 09:17 and 17:17 (`docs/scrum.md` → Release). In a manual promotion,
+  land the last PRs back to back before opening the promotion PR.
 - Run the `land` skill's pre-merge checklist (types, lint, Docker names, env drift, API-client
   sync, Actions pinning). Fix findings before promoting.
 - `git status` clean, `dev` pushed.
@@ -220,7 +220,7 @@ job and nothing writes the new tag. To let that release through:
    (read-only):
 
    ```bash
-   GITHUB_REPOSITORY_OWNER=Marcus100 GITHUB_REPOSITORY=Marcus100/grenmet \
+   GITHUB_REPOSITORY_OWNER=barrels-grenada GITHUB_REPOSITORY=barrels-grenada/grenmet \
      node scripts/ci/promote-images.mjs list-legacy-verified
    ```
 
@@ -251,8 +251,8 @@ job and nothing writes the new tag. To let that release through:
 - Tag convention: `vX.Y.Z`, strictly increasing (v1.0.0, v1.0.1, …). Releases
   before v1.0.0 used `vN.M` (up to v0.31). The tag IS the image tag — it must be new.
 - Easiest: run the **Draft Release** workflow (`gh workflow run draft-release.yml`).
-  It picks the next `vX.Y.Z` (patch plus one; pass `-f tag=vX.Y.Z` for a minor or
-  major release), creates a **draft** release on `main` with notes
+  It picks the next `vX.Y.Z` (patch plus one, also for a nightly release; the
+  owner passes `-f tag=vX.Y.Z` for a minor or major release, `docs/scrum.md` → Release), creates a **draft** release on `main` with notes
   generated from the PRs merged since the previous release, and prints its URL.
   A draft does not deploy anything; review the notes, then **human publishes**
   it from the Releases page.

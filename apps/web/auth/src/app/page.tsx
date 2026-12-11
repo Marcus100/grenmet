@@ -30,6 +30,7 @@ import {
   type SessionAccessTokenResponse,
 } from "@/lib/session";
 import { signInPath } from "@/lib/sign-in-links";
+import { agreeDestination } from "@/lib/terms-api";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -143,6 +144,12 @@ export default async function Home({ searchParams }: PageProps) {
     readQueryParam(params.reauth) === "1"
       ? { pageError: null, sessionData: null }
       : await loadSessionState();
+
+  // A new Terms or Privacy Notice version shows the one "Agree" screen first (#3419).
+  if (sessionData) {
+    const agree = await agreeDestination(sessionData.access_token, returnTo);
+    if (agree) redirect(agree);
+  }
 
   if (sessionData && returnTo) {
     redirect(returnTo);
