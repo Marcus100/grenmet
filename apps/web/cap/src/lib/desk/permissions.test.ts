@@ -18,6 +18,27 @@ describe("deskPermissions", () => {
     expect(perms.publish).toBe(false);
   });
 
+  it("gives cancel and expire their own keys, not publish's", () => {
+    const publishOnly = deskPermissions({
+      is_superuser: false,
+      permission_keys: ["cap.alert.publish"],
+    });
+    expect(publishOnly.cancel).toBe(false);
+    expect(publishOnly.expire).toBe(false);
+    const cancelOnly = deskPermissions({
+      is_superuser: false,
+      permission_keys: ["cap.alert.cancel"],
+    });
+    expect(cancelOnly.cancel).toBe(true);
+    expect(cancelOnly.expire).toBe(false);
+    const expireOnly = deskPermissions({
+      is_superuser: false,
+      permission_keys: ["cap.alert.expire"],
+    });
+    expect(expireOnly.expire).toBe(true);
+    expect(expireOnly.cancel).toBe(false);
+  });
+
   it("gives a superuser every permission", () => {
     const perms = deskPermissions({ is_superuser: true, permission_keys: [] });
     expect(perms.integrationsManage).toBe(true);

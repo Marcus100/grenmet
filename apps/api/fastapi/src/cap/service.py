@@ -965,6 +965,10 @@ async def _publish(
     note: str | None,
     emergency_reason: str | None = None,
 ) -> tuple[CapAlertPublic, CapSnapshotPublic]:
+    if alert.msg_type == CapMessageType.CANCEL:
+        # Publishing a Cancel message withdraws the alert it references, so it
+        # needs the cancel key as well as publish (#3424).
+        require_permission(current_user=current_user, permission_key="cap.alert.cancel")
     public = await _to_public(session=session, alert=alert)
     validation = validate_cap_alert(public)
     if not validation.is_valid:
