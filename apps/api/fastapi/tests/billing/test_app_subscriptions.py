@@ -1916,82 +1916,207 @@ def _items(*price_ids: str) -> dict[str, Any]:
     }
 
 
-@pytest.mark.usefixtures("plan_seed")
-@pytest.mark.parametrize(
-    ("items", "metadata_premium", "expected"),
-    [
-        (_items(PRICE_ID, PREMIUM_PRICE_ID), False, True),
-        (_items(PRICE_ID), False, False),
-        # Items are the stronger signal: stale checkout metadata does not grant Premium.
-        (_items(PRICE_ID), True, False),
-        # Not expanded: the checkout's metadata is the fallback.
-        (None, True, True),
-        (None, False, False),
-    ],
-)
-async def test_subscription_event_records_the_premium_add_on(
-    async_client: httpx.AsyncClient,
-    db_async: AsyncSession,
-    real_gateway: StripeSdkGateway,
-    monkeypatch: pytest.MonkeyPatch,
-    items: dict[str, Any] | None,
-    metadata_premium: bool,
-    expected: bool,
-) -> None:
-    _ = real_gateway
+@pytest.fixture
+def premium_prices(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         billing_settings,
         "STRIPE_PRICES",
-        {
-            f"{PLAN}:XCD": PRICE_ID,
-            f"{PLAN}-premium:XCD": PREMIUM_PRICE_ID,
-        },
+        {f"{PLAN}:XCD": PRICE_ID, f"{PLAN}-premium:XCD": PREMIUM_PRICE_ID},
     )
-    _, org = await _org(db_async, MembershipRole.ADMIN)
-    row_id = await _row(db_async, org.id)
-    obj = _subscription(row_id, sub_id="sub_premium_1", status="active")
-    if items is not None:
-        obj["items"] = items
+
+
+async def _send(
+    client: httpx.AsyncClient,
+    db: AsyncSession,
+    row_id: uuid.UUID,
+    event_id: str,
+    created: int,
+    *,
+    price_ids: tuple[str, ...] | None,
+    status: str = "active",
+    event_type: str = "customer.subscription.updated",
+    metadata_premium: bool = False,
+) -> bool:
+    obj = _subscription(row_id, sub_id="sub_premium_1", status=status)
+    if price_ids is not None:
+        obj["items"] = _items(*price_ids)
     if metadata_premium:
         obj["metadata"]["premium"] = "true"
-
     response = await _post_event(
-        async_client, _event("evt_premium_1", "customer.subscription.updated", obj)
+        client, _event(event_id, event_type, obj, created=created)
     )
-
     assert response.status_code == 200
-    assert (await _fresh(db_async, row_id)).premium is expected
+    return (await _fresh(db, row_id)).premium
 
 
-@pytest.mark.usefixtures("plan_seed")
-async def test_dropping_the_premium_item_clears_the_flag(
+@pytest.mark.usefixtures("plan_seed", "premium_prices")
+async def test_items_decide_premium_and_dropping_the_item_clears_it(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
     real_gateway: StripeSdkGateway,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _ = real_gateway
-    monkeypatch.setattr(
-        billing_settings,
-        "STRIPE_PRICES",
-        {f"{PLAN}-premium:XCD": PREMIUM_PRICE_ID},
-    )
     _, org = await _org(db_async, MembershipRole.ADMIN)
     row_id = await _row(db_async, org.id)
     now = int(time.time())
-    for n, (price_ids, expected) in enumerate(
-        [((PRICE_ID, PREMIUM_PRICE_ID), True), ((PRICE_ID,), False)]
-    ):
-        obj = _subscription(row_id, sub_id="sub_premium_2", status="active")
-        obj["items"] = _items(*price_ids)
-        response = await _post_event(
+    both = (PRICE_ID, PREMIUM_PRICE_ID)
+    sent = await _send(async_client, db_async, row_id, "evt_p_1", now, price_ids=both)
+    assert sent is True
+    # Checkout metadata still says premium, but the item is gone: cleared.
+    sent = await _send(
+        async_client,
+        db_async,
+        row_id,
+        "evt_p_2",
+        now + 10,
+        price_ids=(PRICE_ID,),
+        metadata_premium=True,
+    )
+    assert sent is False
+
+
+@pytest.mark.usefixtures("plan_seed", "premium_prices")
+async def test_metadata_alone_never_grants_premium(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    real_gateway: StripeSdkGateway,
+) -> None:
+    _ = real_gateway
+    _, org = await _org(db_async, MembershipRole.ADMIN)
+    row_id = await _row(db_async, org.id)
+    assert (
+        await _send(
             async_client,
-            _event(
-                f"evt_premium_drop_{n}",
-                "customer.subscription.updated",
-                obj,
-                created=now + n * 10,
-            ),
+            db_async,
+            row_id,
+            "evt_p_3",
+            int(time.time()),
+            price_ids=None,
+            metadata_premium=True,
         )
-        assert response.status_code == 200
-        assert (await _fresh(db_async, row_id)).premium is expected
+        is False
+    )
+
+
+@pytest.mark.usefixtures("plan_seed", "premium_prices")
+async def test_an_event_without_items_keeps_the_stored_flag(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    real_gateway: StripeSdkGateway,
+) -> None:
+    _ = real_gateway
+    _, org = await _org(db_async, MembershipRole.ADMIN)
+    row_id = await _row(db_async, org.id)
+    now = int(time.time())
+    both = (PRICE_ID, PREMIUM_PRICE_ID)
+    await _send(async_client, db_async, row_id, "evt_p_4", now, price_ids=both)
+    assert (
+        await _send(async_client, db_async, row_id, "evt_p_5", now + 10, price_ids=None)
+        is True
+    )
+
+
+@pytest.mark.usefixtures("plan_seed", "premium_prices")
+async def test_a_trial_has_the_base_plan_but_not_premium(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    real_gateway: StripeSdkGateway,
+) -> None:
+    _ = real_gateway
+    _, org = await _org(db_async, MembershipRole.ADMIN)
+    row_id = await _row(db_async, org.id)
+    now = int(time.time())
+    both = (PRICE_ID, PREMIUM_PRICE_ID)
+    trial = await _send(
+        async_client,
+        db_async,
+        row_id,
+        "evt_p_6",
+        now,
+        price_ids=both,
+        status="trialing",
+    )
+    assert trial is False
+    assert (await _fresh(db_async, row_id)).status == "active"
+    paid = await _send(
+        async_client, db_async, row_id, "evt_p_7", now + 10, price_ids=both
+    )
+    assert paid is True
+
+
+@pytest.mark.usefixtures("plan_seed", "premium_prices")
+async def test_a_same_second_tie_keeps_the_stored_flag(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    real_gateway: StripeSdkGateway,
+) -> None:
+    _ = real_gateway
+    _, org = await _org(db_async, MembershipRole.ADMIN)
+    row_id = await _row(db_async, org.id)
+    now = int(time.time())
+    both = (PRICE_ID, PREMIUM_PRICE_ID)
+    await _send(async_client, db_async, row_id, "evt_p_8", now, price_ids=both)
+    tied = await _send(
+        async_client, db_async, row_id, "evt_p_9", now, price_ids=(PRICE_ID,)
+    )
+    assert tied is True
+    # The next event, a second later, settles it.
+    later = await _send(
+        async_client, db_async, row_id, "evt_p_10", now + 1, price_ids=(PRICE_ID,)
+    )
+    assert later is False
+
+
+@pytest.mark.usefixtures("plan_seed", "premium_prices")
+async def test_an_older_event_cannot_change_the_flag(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    real_gateway: StripeSdkGateway,
+) -> None:
+    _ = real_gateway
+    _, org = await _org(db_async, MembershipRole.ADMIN)
+    row_id = await _row(db_async, org.id)
+    now = int(time.time())
+    await _send(
+        async_client,
+        db_async,
+        row_id,
+        "evt_p_11",
+        now,
+        price_ids=(PRICE_ID, PREMIUM_PRICE_ID),
+    )
+    older = await _send(
+        async_client, db_async, row_id, "evt_p_12", now - 60, price_ids=(PRICE_ID,)
+    )
+    assert older is True
+
+
+@pytest.mark.usefixtures("plan_seed", "premium_prices")
+async def test_invoice_events_never_change_the_flag(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    real_gateway: StripeSdkGateway,
+) -> None:
+    _ = real_gateway
+    _, org = await _org(db_async, MembershipRole.ADMIN)
+    row_id = await _row(db_async, org.id)
+    now = int(time.time())
+    await _send(
+        async_client,
+        db_async,
+        row_id,
+        "evt_p_13",
+        now,
+        price_ids=(PRICE_ID, PREMIUM_PRICE_ID),
+    )
+    response = await _post_event(
+        async_client,
+        _event(
+            "evt_p_14",
+            "invoice.payment_failed",
+            {"subscription": "sub_premium_1", "metadata": {}},
+            created=now + 10,
+        ),
+    )
+    assert response.status_code == 200
+    assert (await _fresh(db_async, row_id)).premium is True
