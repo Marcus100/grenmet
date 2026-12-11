@@ -3,11 +3,13 @@
 import type { CleanerShift, CleanerVisit } from "@barrelsgd/api-client";
 import { InstallHint } from "@barrelsgd/pwa-kit/components/install-hint";
 import { markInstallValue } from "@barrelsgd/pwa-kit/lib/install-state";
+import type { WorkOutbox } from "@barrelsgd/pwa-kit/lib/work-outbox";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/buttons";
 import { MyReports } from "@/components/my-reports";
 import { ProblemForm } from "@/components/problem-form";
 import { ScanPanel } from "@/components/scan-panel";
+import { useJobs, WaitingWork } from "@/components/waiting-work";
 import {
   clockIn,
   completeVisit,
@@ -19,6 +21,7 @@ import {
 } from "@/lib/cleaner-api";
 import { type Problem, problemMessage } from "@/lib/problems";
 import type { JanitorSession } from "@/lib/session";
+import type { WorkPayload } from "@/lib/work-queue";
 
 type Load =
   | { readonly name: "loading" }
@@ -75,6 +78,38 @@ function reportableAreas(data: TodayData) {
   return data.shifts.flatMap((shift) => shift.areas);
 }
 
+/** One area's state: Done, done and waiting to send, "Mark done", or not visited. */
+function VisitState(props: {
+  readonly areaName: string;
+  readonly busy: string | null;
+  readonly onDone: (visit: CleanerVisit) => void;
+  readonly visit: CleanerVisit | undefined;
+  readonly waiting: boolean;
+}) {
+  const { visit } = props;
+  if (!visit) {
+    return <span className="text-pwa-muted text-base">Not visited yet</span>;
+  }
+  if (visit.completedAt) {
+    return <span className="text-base font-semibold">Done</span>;
+  }
+  if (props.waiting) {
+    return (
+      <span className="text-base font-semibold">Done, waiting to send</span>
+    );
+  }
+  return (
+    <button
+      className={PRIMARY_BUTTON}
+      disabled={props.busy !== null}
+      onClick={() => props.onDone(visit)}
+      type="button"
+    >
+      {props.busy === visit.id ? "Saving…" : `Mark ${props.areaName} done`}
+    </button>
+  );
+}
+
 /** A shift's clock-in: a live region that is always mounted, the button and any refusal. */
 function ClockInRow(props: {
   readonly clockedIn: boolean;
@@ -112,14 +147,27 @@ function ClockInRow(props: {
 
 /**
  * Today: the signed-in cleaner's shifts and areas, scanning an area's label to
- * record a visit, and reporting a problem. Online only; nothing is stored on the
- * phone. A failed load says so with "Try again" and never shows sample data.
+ * record a visit, and reporting a problem. With no signal a scan, a "done" and a
+ * report wait in the work queue (sessionStorage) and go out once on reconnect. A failed load says so with "Try again" and never shows sample data.
  */
 export function TodayTab(props: {
   readonly now?: () => Date;
+  /** The work queue made above the tabs; without it nothing is kept for later. */
+  readonly queue?: WorkOutbox<WorkPayload> | null;
   readonly session: JanitorSession;
 }) {
-  const { session } = props;
+  const { session, queue } = props;
+  const jobs = useJobs(queue);
+  const pendingCount = jobs.filter((job) => job.status === "pending").length;
+  const lastPending = useRef(0);
+  // Visits marked done on this phone that the server has not heard about yet.
+  const doneWaiting = new Set(
+    jobs.flatMap((job) =>
+      job.status === "pending" && job.payload.type === "complete"
+        ? [job.payload.visitId]
+        : []
+    )
+  );
   const clock = props.now;
   const [load, setLoad] = useState<Load>({ name: "loading" });
   const [panel, setPanel] = useState<Panel>("none");
@@ -144,16 +192,42 @@ export function TodayTab(props: {
     if (outcome.ok) {
       setActionProblem(null);
     }
-    setLoad(
-      outcome.ok
-        ? { name: "ready", data: outcome.value }
-        : { name: "failed", problem: outcome.problem }
-    );
+    // A refresh that fails keeps what is on screen (the phone may have lost
+    // signal since it loaded), so a visit can still be saved for later.
+    setLoad((previous) => {
+      if (outcome.ok) {
+        return { name: "ready", data: outcome.value };
+      }
+      return previous.name === "ready"
+        ? previous
+        : { name: "failed", problem: outcome.problem };
+    });
   }, [session, clock]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // Waiting work that has just gone out changes the list: load it again.
+  useEffect(() => {
+    if (pendingCount < lastPending.current) {
+      void refresh();
+    }
+    lastPending.current = pendingCount;
+  }, [pendingCount, refresh]);
+
+  /** Saves work for later when there is no signal. True when it was kept. */
+  async function keep(
+    problem: Problem | null,
+    payload: WorkPayload,
+    key?: string
+  ): Promise<boolean> {
+    if (queue && problem?.kind === "no-signal") {
+      await queue.enqueue(payload.type, payload, key);
+      return true;
+    }
+    return false;
+  }
 
   async function onToken(token: string) {
     if (busy.current) {
@@ -163,9 +237,26 @@ export function TodayTab(props: {
     setScanning(true);
     setScanProblem(null);
     setActionProblem(null);
-    const outcome = await startVisit(session, token);
+    // One key for the first try and any retry from the queue.
+    const key = crypto.randomUUID();
+    const offline = typeof navigator !== "undefined" && !navigator.onLine;
+    const outcome = offline
+      ? ({ ok: false, problem: { kind: "no-signal" } } as const)
+      : await startVisit(session, token, key);
+    const kept = await keep(
+      outcome.ok ? null : outcome.problem,
+      { type: "scan", qrToken: token },
+      key
+    );
     busy.current = false;
     setScanning(false);
+    if (kept) {
+      setPanel("none");
+      setNotice(
+        "Saved on this phone. The visit is recorded when you have signal."
+      );
+      return;
+    }
     if (outcome.ok) {
       markInstallValue("janitor");
       setPanel("none");
@@ -220,9 +311,23 @@ export function TodayTab(props: {
     setDoneId(visit.id);
     setNotice(null);
     setActionProblem(null);
-    const outcome = await completeVisit(session, visit.id);
+    const offline = typeof navigator !== "undefined" && !navigator.onLine;
+    const outcome = offline
+      ? ({ ok: false, problem: { kind: "no-signal" } } as const)
+      : await completeVisit(session, visit.id);
+    const kept = await keep(outcome.ok ? null : outcome.problem, {
+      type: "complete",
+      visitId: visit.id,
+      areaName: visit.areaName,
+    });
     busy.current = false;
     setDoneId(null);
+    if (kept) {
+      setNotice(
+        `${visit.areaName} is saved as done. It sends when you have signal.`
+      );
+      return;
+    }
     if (outcome.ok) {
       setNotice(`${visit.areaName} is done.`);
       await refresh();
@@ -232,7 +337,30 @@ export function TodayTab(props: {
   }
 
   async function sendReport(report: Parameters<typeof reportProblem>[1]) {
-    const outcome = await reportProblem(session, report);
+    const areaName =
+      load.name === "ready"
+        ? (reportableAreas(load.data).find((area) => area.id === report.areaId)
+            ?.name ?? "this area")
+        : "this area";
+    // One key for the first try and any retry from the queue, so the server
+    // files the report once even when an answer is lost.
+    const key = crypto.randomUUID();
+    const offline = typeof navigator !== "undefined" && !navigator.onLine;
+    const outcome = offline
+      ? ({ ok: false, problem: { kind: "no-signal" } } as const)
+      : await reportProblem(session, { ...report, idempotencyKey: key });
+    const kept = await keep(
+      outcome.ok ? null : outcome.problem,
+      { type: "report", areaName, ...report },
+      key
+    );
+    if (kept) {
+      setPanel("none");
+      setNotice(
+        "Saved on this phone. Your report is sent when you have signal."
+      );
+      return null;
+    }
     if (outcome.ok) {
       setPanel("none");
       setNotice("Your report was sent to your supervisor.");
@@ -280,6 +408,8 @@ export function TodayTab(props: {
         </p>
       ) : null}
 
+      {queue ? <WaitingWork queue={queue} /> : null}
+
       {load.name === "ready" &&
       load.data.shifts.length === 0 &&
       orphans(load.data).length === 0 ? (
@@ -305,16 +435,13 @@ export function TodayTab(props: {
             {orphans(load.data).map((visit) => (
               <li className="flex flex-col gap-2" key={visit.id}>
                 <span className="text-lg">{visit.areaName}</span>
-                <button
-                  className={PRIMARY_BUTTON}
-                  disabled={doneId !== null}
-                  onClick={() => void markDone(visit)}
-                  type="button"
-                >
-                  {doneId === visit.id
-                    ? "Saving…"
-                    : `Mark ${visit.areaName} done`}
-                </button>
+                <VisitState
+                  areaName={visit.areaName}
+                  busy={doneId}
+                  onDone={(open) => void markDone(open)}
+                  visit={visit}
+                  waiting={doneWaiting.has(visit.id)}
+                />
               </li>
             ))}
           </ul>
@@ -357,26 +484,13 @@ export function TodayTab(props: {
                       key={area.id}
                     >
                       <span className="text-lg">{area.name}</span>
-                      {visit?.completedAt ? (
-                        <span className="text-base font-semibold">Done</span>
-                      ) : null}
-                      {visit && !visit.completedAt ? (
-                        <button
-                          className={PRIMARY_BUTTON}
-                          disabled={doneId !== null}
-                          onClick={() => void markDone(visit)}
-                          type="button"
-                        >
-                          {doneId === visit.id
-                            ? "Saving…"
-                            : `Mark ${area.name} done`}
-                        </button>
-                      ) : null}
-                      {visit ? null : (
-                        <span className="text-pwa-muted text-base">
-                          Not visited yet
-                        </span>
-                      )}
+                      <VisitState
+                        areaName={area.name}
+                        busy={doneId}
+                        onDone={(open) => void markDone(open)}
+                        visit={visit}
+                        waiting={visit ? doneWaiting.has(visit.id) : false}
+                      />
                     </li>
                   );
                 })}

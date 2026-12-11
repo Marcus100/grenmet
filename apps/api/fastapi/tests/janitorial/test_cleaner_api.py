@@ -7,13 +7,12 @@ from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
+from sqlalchemy import text
+from sqlalchemy.engine import Engine
 
 from src.janitorial.work import qr
 from src.janitorial.work import service as work_service
 from src.main import app
-
-from sqlalchemy import text
-from sqlalchemy.engine import Engine
 
 from .test_portal_api import BASE, MANAGER, Accounts
 
@@ -225,6 +224,25 @@ async def test_scanning_a_signed_code_records_a_visit_with_server_time(
     assert done.status_code == 200 and done.json()["completedAt"] is not None
     assert again.json()["completedAt"] == done.json()["completedAt"]
     assert [row["id"] for row in listed] == [visit["id"]]
+
+
+async def test_a_start_retried_with_the_same_key_returns_the_first_visit(
+    api: Callable[..., httpx.AsyncClient], accounts: Accounts
+) -> None:
+    ids = await _roster(api, accounts)
+    token = await _area_code(api, 10)
+    other = await _area_code(api, 11)
+    body = {"qrToken": token, "idempotencyKey": "outbox-visit-0001"}
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        first = await client.post(f"{BASE}/me/visits", json=body)
+        done = await client.post(f"{BASE}/me/visits/{first.json()['id']}/complete")
+        again = await client.post(f"{BASE}/me/visits", json=body)
+        wrong = await client.post(f"{BASE}/me/visits", json={**body, "qrToken": other})
+        listed = (await client.get(f"{BASE}/me/visits")).json()
+    assert first.status_code == again.status_code == 201, again.text
+    assert again.json()["id"] == first.json()["id"] and done.status_code == 200
+    assert wrong.status_code == 409
+    assert len(listed) == 1  # no second visit, even after the first was finished
 
 
 async def test_an_unfinished_visit_stays_listed_after_midnight(
