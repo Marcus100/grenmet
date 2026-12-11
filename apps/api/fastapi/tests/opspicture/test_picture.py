@@ -259,3 +259,22 @@ async def test_it_is_refused_without_a_session(
     async_client: httpx.AsyncClient,
 ) -> None:
     assert (await async_client.get(URL)).status_code == 401
+
+
+async def test_a_member_of_one_organisation_is_refused_with_anothers_header(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    _, owner, _, _ = await _org(db_async, "opspicture", "aviationmet")
+    other = (await _org(db_async, "opspicture", "aviationmet"))[0]
+    await _add(db_async, other, "theirs")
+    response = await async_client.get(URL, headers=headers_for(owner, other))
+    assert response.status_code in {403, 404}, response.text
+    assert "theirs" not in response.text
+
+
+def test_opspicture_read_stays_a_member_key_not_an_api_key_scope() -> None:
+    from src.organisations import api_key_scopes, entitlements, grants
+
+    assert "opspicture" in entitlements.NO_API_KEY_PRODUCTS
+    assert "opspicture.read" not in api_key_scopes.declared_scopes()
+    assert grants.is_product_key("opspicture.read")

@@ -20,8 +20,8 @@ from .models import PictureItem
 logger = logging.getLogger(__name__)
 
 AVIATIONMET = "aviationmet"
-#: Step suffix to whether the warning is active afterwards. A new step (``amended``,
-#: #3492) is one entry here plus one event in ``register._STEPS``.
+#: Step suffix to whether the warning is active afterwards. ``amended`` (#3492) needs
+#: more than an entry here: the superseded item (``supersedes_id``) must be ended too.
 _STEPS = {"issued": True, "cancelled": False, "expired": False}
 _KINDS = {
     "aerodrome_warning": "Aerodrome warning",
