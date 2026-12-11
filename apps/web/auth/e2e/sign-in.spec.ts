@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { accountPool, processEnv } from "../../../../tests/kit";
+import { agreeIfAsked } from "./agree";
 
 // Requires: pnpm start (Docker/FastAPI) + pnpm dev:web:auth running.
 // These are the dedicated page sign-in tests (every other journey starts from
@@ -38,7 +39,9 @@ test.describe("Sign-in page", { tag: "@journey-sign-in" }, () => {
     await expect(
       page.getByRole("heading", { name: "Sign in or create an account" })
     ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Agree and create account" })
+    ).toBeVisible();
     await expect(password(page)).toHaveCount(0);
     await page.getByText("More ways to sign in").click();
     await page.getByRole("link", { name: "Sign in with a password" }).click();
@@ -61,7 +64,9 @@ test.describe("Sign-in page", { tag: "@journey-sign-in" }, () => {
     await password(page).fill(secret);
     await page.getByRole("button", { name: "Sign in" }).click();
 
-    // A session now exists: auth sends the signed-in person to the account app.
+    // A session now exists: auth sends the signed-in person to the account app
+    // (by way of the Agree screen when the account has not agreed yet).
+    await agreeIfAsked(page, ACCOUNT_HOME);
     await expect(page).toHaveURL(ACCOUNT_HOME);
     await expect(
       page.getByRole("heading", { level: 1, name: "Account home" })

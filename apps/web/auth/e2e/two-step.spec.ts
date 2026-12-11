@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { accountPool, claimTotp, processEnv } from "../../../../tests/kit";
+import { agreeIfAsked } from "./agree";
 
 // The one real two-step sign-in through the page: password, then a code from
 // the authenticator secret. It never bypasses the second step. It needs an
@@ -43,5 +44,6 @@ test("a two-step account signs in with its password and an authenticator code", 
   await page.getByLabel(AUTHENTICATOR_CODE).fill(code);
   await page.getByRole("button", { name: VERIFY_AND_SIGN_IN }).click();
 
+  await agreeIfAsked(page, ACCOUNT_HOME);
   await expect(page).toHaveURL(ACCOUNT_HOME);
 });

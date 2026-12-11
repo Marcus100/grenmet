@@ -13,7 +13,7 @@ test.use({
   },
 });
 
-const CONTINUE = /^continue$/iu;
+const CONTINUE = /^agree and create account$/iu;
 const SIX_DIGITS = /^[0-9]{6}$/u;
 const CODE_SUBJECT = /is your Barrels code/iu;
 
