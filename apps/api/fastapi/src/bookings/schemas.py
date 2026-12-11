@@ -858,9 +858,13 @@ class BookingServiceUpdate(BaseModel):
     duration_min: Annotated[int, Field(ge=5, le=720)] | None = None
     buffer_before_min: Annotated[int, Field(ge=0, le=240)] | None = None
     buffer_after_min: Annotated[int, Field(ge=0, le=240)] | None = None
-    price_minor: Minor | None = None
+    price_minor: Minor | None = Field(
+        default=None, description="Leave it out to keep it; null is refused (422)."
+    )
     price_varies: bool | None = None
-    deposit_minor: Minor | None = None
+    deposit_minor: Minor | None = Field(
+        default=None, description="Leave it out to keep it; null is refused (422)."
+    )
     active: bool | None = None
     sort_order: Annotated[int, Field(ge=0, le=10_000)] | None = None
     is_add_on: bool | None = None
