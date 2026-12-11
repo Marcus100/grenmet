@@ -255,3 +255,28 @@ class ReceivablesPublic(BaseModel):
 
 class InvoiceIssueBody(RootModel[InvoiceIssue | None]):
     """Optional issue request. An absent body and null are both accepted."""
+
+
+# --- Bookings price list (#2898) ------------------------------------------------------
+
+
+class BookingsPriceQuote(BaseModel):
+    staff_logins: int
+    extra_logins: int
+    premium: bool
+    base_minor: int
+    extra_logins_minor: int
+    premium_minor: int
+    total_minor: int
+
+
+class BookingsPricing(BaseModel):
+    """The Bookings price list in XCD minor units, with an optional worked quote."""
+
+    currency: Literal["XCD"]
+    base_monthly_minor: int
+    extra_login_monthly_minor: int
+    premium_monthly_minor: int
+    premium_messages_included: int
+    premium_features: list[str]
+    quote: BookingsPriceQuote | None = None

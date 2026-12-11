@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  BUILDER_AGENT,
   chooseRoute,
   formatReport,
   HUMAN_ONLY,
@@ -295,7 +296,7 @@ test("the checked-in routing.json is a complete, parseable route table", () => {
   for (const area of ["web", "api", "docs", "ci"]) {
     const route = routing.areas[area];
     assert.ok(route, `${area} route`);
-    assert.ok(["claude", "codex"].includes(route.agent), `${area} agent`);
+    assert.equal(route.agent, BUILDER_AGENT, `${area} agent`);
     assert.equal(typeof route.model, "string", `${area} model`);
     assert.equal(typeof route.measured, "boolean", `${area} measured`);
     assert.equal(typeof route.evidence, "string", `${area} evidence`);
@@ -303,4 +304,27 @@ test("the checked-in routing.json is a complete, parseable route table", () => {
   assert.equal(routing.human_only.includes("ci"), false);
   for (const area of ["infra", "security"])
     assert.ok(routing.human_only.includes(area), `${area} is human only`);
+});
+
+test("routeFor refuses a route whose agent is not the builder", () => {
+  const routing = {
+    areas: { web: { agent: "codex", measured: false, model: LUNA } },
+    human_only: HUMAN_ONLY,
+  };
+  assert.equal(routeFor(["area:web", "risk:low"], routing).human, true);
+});
+
+test("an unmeasured area falls back to the builder even when the preference names another agent", () => {
+  const routes = chooseRoute([], {
+    preferences: { web: { agent: "codex", model: LUNA } },
+  });
+  assert.equal(routes.web.agent, BUILDER_AGENT);
+});
+
+test("routing.json names only the builder agent", () => {
+  const routing = JSON.parse(
+    readFileSync(join(root, "docs/agents/routing.json"), "utf8")
+  );
+  for (const [area, route] of Object.entries(routing.areas))
+    assert.equal(route.agent, BUILDER_AGENT, `${area} agent`);
 });

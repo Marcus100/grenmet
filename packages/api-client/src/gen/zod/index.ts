@@ -1733,6 +1733,15 @@ export {
   billingDownloadInvoicePdfStatus422Schema,
 } from "./billingDownloadInvoicePdfSchema.js";
 export {
+  billingGetBookingsPricingErrorSchema,
+  billingGetBookingsPricingQueryPremiumSchema,
+  billingGetBookingsPricingQuerySchema,
+  billingGetBookingsPricingQueryStaffLoginsSchema,
+  billingGetBookingsPricingResponseSchema,
+  billingGetBookingsPricingStatus200Schema,
+  billingGetBookingsPricingStatus422Schema,
+} from "./billingGetBookingsPricingSchema.js";
+export {
   billingGetCustomerErrorSchema,
   billingGetCustomerPathCustomerIdSchema,
   billingGetCustomerPathSchema,
@@ -2790,6 +2799,8 @@ export {
   bookingsNoShowStudioBookingStatus409Schema,
   bookingsNoShowStudioBookingStatus422Schema,
 } from "./bookingsNoShowStudioBookingSchema.js";
+export { bookingsPriceQuoteSchema } from "./bookingsPriceQuoteSchema.js";
+export { bookingsPricingSchema } from "./bookingsPricingSchema.js";
 export {
   bookingsRecordManualDepositBodySchema,
   bookingsRecordManualDepositErrorSchema,

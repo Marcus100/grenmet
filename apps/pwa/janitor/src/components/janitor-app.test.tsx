@@ -16,7 +16,6 @@ const LOGOUT = "POST /api/v1/auth/sessions/logout";
 const AUTH_START = "POST /api/v1/auth/apps/janitor/email-code/start";
 const AUTH_VERIFY = "POST /api/v1/auth/apps/janitor/email-code/verify";
 
-const RE_COMING_NOT_YET = /Not available yet\. They will show here/u;
 // Cleaners never read an issue number; those stay in code comments.
 const RE_ISSUE_NUMBER = /#\d/u;
 const RE_ASK_YOUR_SUPERVISOR = /Ask your supervisor/u;
@@ -199,9 +198,17 @@ describe("Janitor Me", () => {
     expect(screen.getByRole("heading", { name: "Me" })).toBeInTheDocument();
     expect(screen.getByText("Test Cleaner")).toBeInTheDocument();
     expect(screen.getByText("cleaner@example.test")).toBeInTheDocument();
-    const coming = screen.getByRole("region", { name: "Coming to Me" });
-    expect(coming).toHaveTextContent("Clock in and out");
-    expect(coming).toHaveTextContent(RE_COMING_NOT_YET);
+    // The shared Me tab (packages/pwa-kit) is on screen: the
+    // sections, with no payslip section for a contractor cleaner.
+    // Clock-in is hidden until cleaners have one of their own (#2892): the HR
+    // clock would refuse them.
+    expect(
+      screen.queryByRole("region", { name: "Clock in or out" })
+    ).toBeNull();
+    expect(
+      screen.getByRole("region", { name: "My roster" })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Payslips" })).toBeNull();
     expect(document.body.textContent).not.toMatch(RE_ISSUE_NUMBER);
 
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
