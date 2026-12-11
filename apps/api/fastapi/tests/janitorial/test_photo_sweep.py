@@ -11,8 +11,8 @@ only records deletions; the attach path runs through the real API.
 import logging
 import re
 import uuid
-from collections.abc import AsyncGenerator, Callable, Iterator
-from datetime import timedelta
+from collections.abc import AsyncGenerator, Callable
+from datetime import datetime, timedelta
 from typing import cast
 
 import httpx
@@ -67,10 +67,10 @@ class FakeStore(StorageService):
 
 
 @pytest.fixture(autouse=True)
-def store(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeStore]:
+def store(monkeypatch: pytest.MonkeyPatch) -> FakeStore:
     fake = FakeStore()
     monkeypatch.setattr(storage, "storage_service", fake)
-    yield fake
+    return fake
 
 
 @pytest.fixture
@@ -137,10 +137,12 @@ async def some_photo_is_attached(
     orgs: dict[str, str],
     db_async: AsyncSession,
     every_file_is_a_finished_upload: None,
+    clock: Callable[[datetime], None],
 ) -> None:
     """One old photo attached to a visit, so ``proof_photos`` is not empty (the sweep
     refuses to run against an empty proof table)."""
     _ = every_file_is_a_finished_upload
+    _ = clock  # the shift window is checked against the fixed 10:00, not the real hour
     ids = await _roster(api, accounts)
     await _own(api, "CleanCo", "cleanco")
     kept = await _upload(db_async, orgs["cleanco"])
