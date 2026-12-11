@@ -107,4 +107,4 @@ Live mode stays off until the payout route is confirmed.
 
 Owner decision, 11 December 2026. Barrels' own subscription billing for Bookings plans (`src/billing`, [ADR-0065](0065-barrels-app-subscriptions.md)) is live-intended and runs behind `BILLING_STRIPE_LIVE_ENABLED`. The "Open before live money" gate in this record does not hold it back; ADR-0065's amendment of the same date records the switch.
 
-Everything in this record stays test-only: the Stripe adapter of the payments core (`providers/stripe.py` refuses any key that does not start with `sk_test_`), Stripe Connect and Events paid tiers. Bookings deposits through WiPay are still in testing; a business's live WiPay account takes real customers only after the owner approves it, as the 21 November amendment says.
+The Stripe parts of this record stay test-only: the Stripe adapter of the payments core (`providers/stripe.py` refuses any key that does not start with `sk_test_`), Stripe Connect and Events paid tiers. Bookings deposits through WiPay are still in testing; a business's live WiPay account takes real customers only after the owner approves it, as the 21 November amendment says.
