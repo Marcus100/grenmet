@@ -12,8 +12,8 @@ and the organisation rewards admin. Sign-in stays on `auth.barrels.gd`
 - Single sign-on (ADR-0017): `/auth/start` hands off to `auth.barrels.gd`,
   `/auth/callback` redeems the one-use code with `ACCOUNT_SSO_CLIENT_SECRET`,
   `/auth/logout` ends this app's session only. Registry key `account`
-  (`apps/api/fastapi/src/auth/apps.py`). Production sign-in was reported live in a
-  2 Dec 2026 audit (not re-verified; no record of it is kept in the repository).
+  (`apps/api/fastapi/src/auth/apps.py`). Live status: `https://account.barrels.gd/api/health`
+  (Better Stack monitor, below).
   `ACCOUNT_SSO_CLIENT_SECRET` exists in the staging and production GitHub
   environments (checked by name, 8 Dec 2026; agents cannot read the value). The
   callback returns 503 while the secret is empty. The account app asks no "Join" question: its default role is granted on
@@ -57,6 +57,9 @@ src/app/
   page.tsx                     ← account home (Google Account pattern): hero (avatar + edit-photo badge, name, email), search, shortcut chips, "Finish your profile" only while a step is left (#2476), then the card groups (every row links to its page; a row without `href` would show "Coming soon"). Nothing is filled in here; `LegacyHomeAnchor` sends the old `/#profile-photo` and `/#appearance` links on
   profile/page.tsx             ← Personal info (#2476): photo upload/replace/remove (`#profile-photo`), then Details rows (name, email, phone, username, member since) with their edit links, the staff request or note; `?saved=` line after a save; each read on its own (`loading.tsx`)
   profile/username/page.tsx    ← Choose your username (#2680): warning before the first save, suggestions from the API, the one 14-day fix; the API decides the state (`first`/`fix`/`locked`) and the web app only mirrors it; `saveUsernameAction`
+  profile/date-of-birth/page.tsx ← optional date of birth (#3425, ADR-0085 s5): `saveDateOfBirthAction` PATCHes `date_of_birth`; the copy states the later-only rule up front, a 403 shows it (not a sign-out), and a person who removed their date sees why they cannot add one; the date is never reported
+  welcome/page.tsx             ← onboarding (#3427): `?step=name|phone|address|dob|photo|preferences` (default: first empty field, so it resumes on any device); reuses `NameForm`/`PhoneForm`/`AddressForm`/`DateOfBirthForm` with `onboarding` (a hidden field makes `saveNameAction`/`savePhoneAction`/`saveAddressAction` go to the next fixed `/welcome?step=` instead of `/profile`); every step has a plain "Skip this step" link and "Skip setup" posts `finishOnboardingAction`, which sets the `account_onboarding_done` cookie (this device only, no personal data). Home redirects to it once while `name_is_placeholder` and no cookie; nothing blocks sign-in. The date-of-birth step (also at `/profile/date-of-birth`) shows the later-only rule and, after a removal, why none can be added; a 403 stays on the step. Not built yet: preferred name, XP, server-side skip state across devices
+  profile/address/page.tsx     ← optional postal address in Grenada (#3427): `AddressForm` (street, optional second line, town or village, parish or island from a fixed list; the country is Grenada and not sent), `saveAddressAction` PATCHes `address` as a whole (the "Remove address" button posts `intent=remove` and sends null); the purpose is said beside the field; nothing typed is reported. Works without scripts (a plain form post, "Skip" a plain link)
   profile/name|phone/page.tsx  ← one-field editors; server actions in `profile/actions.ts` PATCH `/auth/users/me/profile`, then `/profile?saved=…`
   appearance/page.tsx          ← Appearance (#2476): the theme choice (`ThemeChoice`); a "Data & privacy" row beside notification preferences
   security/page.tsx            ← Security: two-step sign-in, recovery codes, sign-in methods, email change (server read, client mutations)
@@ -87,7 +90,7 @@ src/app/
 
 ## Finish your profile
 
-`ProfileChecklist` (email, name, phone, photo; `src/lib/profile-checklist.ts`; home only, renders nothing when complete) reads `GET /auth/users/me/profile`; the API decides `name_is_placeholder`. The phone is a contact number (`user.contact_phone`), not the sign-in number; the UI says nothing about verification. Actions report failures with no typed value. States and copy: `docs/design/account.md`.
+`ProfileChecklist` (email, username, name, phone, address, photo; `src/lib/profile-checklist.ts`; home only, renders nothing when complete) reads `GET /auth/users/me/profile`; the API decides `name_is_placeholder`. The phone is a contact number (`user.contact_phone`), not the sign-in number; the UI says nothing about verification. Actions report failures with no typed value. States and copy: `docs/design/account.md`.
 
 ## My bookings (ADR-0058, slice 1)
 
@@ -146,15 +149,12 @@ src/app/
 - Everything on the #2272 move list is built and `auth` redirects its old paths.
   Delete my account and notification preferences shipped in slice 4.
 - Content-Security-Policy: this app enforces a nonce-based policy (`ENFORCED_APPS` and `NONCE_APPS` in `packages/ui/src/lib/content-security-policy.ts`, set per request in `src/proxy.ts`; `script-src` has `'nonce-<n>' 'strict-dynamic'`, no `'unsafe-inline'`, so every page renders dynamically; `style-src` keeps `'unsafe-inline'`; #2348), with the Report-Only header kept for reports. The root layout passes the nonce (`scriptNonceFromHeaders`) to `ThemeProvider`; never add an inline `<script>` without it. The proxy adds `no-transform` to `Cache-Control` so Cloudflare injects no un-nonced script (Email Obfuscation). `img-src` and `connect-src` list the API origins and the Spaces origin (`UPLOADED_IMAGES` and `OBJECT_STORE`, #1622). The enforcement depends on the deployed `STORAGE_ENDPOINT_URL` being `https://nyc3.digitaloceanspaces.com` (owner: the secret is not readable by agents). Do not add a third-party origin without listing it there; see `docs/security.md`.
-- Go-live leftovers (#1335, ADR-0057 step 5): sign-in was reported live on
-  production (2 Dec 2026 audit, not re-verified). The audit did not confirm these,
-  so check before relying on them: the Cloudflare origin-secret rule for the
-  `account` host (`scripts/production/cloudflare-origin-header.py --environment
-  production --apply`, `docs/operations/cloudflare-proxy.md` step 3), and the Better
-  Stack monitor for `account.barrels.gd/api/health`, which is not in
-  `scripts/monitoring/betterstack.json` (owner-only path; the file records a limit
-  of 10 monitors and already lists 14 URLs, so adding one is an owner plan decision
-  first).
+- Go-live check (ADR-0057 step 5): the Better Stack monitor for
+  `account.barrels.gd/api/health` is in `scripts/monitoring/betterstack.json`.
+  The Cloudflare origin-secret rule for the `account` host
+  (`scripts/production/cloudflare-origin-header.py --environment production
+  --apply`, `docs/operations/cloudflare-proxy.md` step 3) is applied outside the
+  repository; check it before relying on it.
 - No "Join" prompt for this app: `join_prompt=False` in the API registry (#1335).
 
 ## Tests

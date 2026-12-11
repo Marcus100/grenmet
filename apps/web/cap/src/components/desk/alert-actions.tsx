@@ -338,7 +338,7 @@ export function AlertActions({
                 Approve
               </Button>
             ) : null}
-            {permissions.approve && !isAuthor && awaitingReview ? (
+            {permissions.review && !isAuthor && awaitingReview ? (
               <>
                 <Button
                   onClick={() => run("reviewed")}
@@ -406,19 +406,21 @@ export function AlertActions({
               </p>
             </div>
           ) : null}
-          {permissions.publish ? (
+          {permissions.cancel || permissions.expire ? (
             <>
-              <div className="space-y-2">
-                <Label htmlFor={`${id}-reason`}>Cancellation reason</Label>
-                <Textarea
-                  id={`${id}-reason`}
-                  maxLength={2000}
-                  onChange={(event) => setNote(event.target.value)}
-                  value={note}
-                />
-              </div>
+              {permissions.cancel ? (
+                <div className="space-y-2">
+                  <Label htmlFor={`${id}-reason`}>Cancellation reason</Label>
+                  <Textarea
+                    id={`${id}-reason`}
+                    maxLength={2000}
+                    onChange={(event) => setNote(event.target.value)}
+                    value={note}
+                  />
+                </div>
+              ) : null}
               <div className="flex flex-wrap gap-2">
-                {can(alert, "cancel") ? (
+                {permissions.cancel && can(alert, "cancel") ? (
                   <Button
                     disabled={!reason}
                     onClick={() => setDialog("cancel")}
@@ -428,7 +430,7 @@ export function AlertActions({
                     Cancel alert
                   </Button>
                 ) : null}
-                {can(alert, "expire") ? (
+                {permissions.expire && can(alert, "expire") ? (
                   <Button
                     onClick={() => setDialog("expire")}
                     type="button"

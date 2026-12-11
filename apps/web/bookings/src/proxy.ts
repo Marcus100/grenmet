@@ -22,6 +22,45 @@ function isProtectedPath(pathname: string): boolean {
 /** The header for any response to a request that carries the session cookie. */
 export const PRIVATE_NO_STORE = "private, no-store";
 
+/** Route handlers at fixed addresses that set their own Cache-Control. */
+const HANDLER_PATHS: ReadonlySet<string> = new Set([
+  "/studio-manifest.webmanifest",
+  "/robots.txt",
+  "/sitemap.xml",
+  "/llms.txt",
+  "/csp-report",
+]);
+
+/**
+ * Whether a request is for a route handler that sets its own caching: the
+ * `/files/<id>` logos (`public, max-age=60`), the studio manifest
+ * (`public, max-age=3600`), robots, sitemap, llms.txt, the report intake,
+ * `/api/*`, the `/studio-icons/<name>.png` static files and the
+ * `/<business-slug>/booking/<token>/ics` file. Headers a proxy sets on
+ * the response override the handler's, so these are left alone (#3462).
+ * Everything else is a document. This is an explicit list, never a guess from
+ * the shape of the path: a signed token has dots (`v1.<hex>.<expires>.<tag>`)
+ * and a business may be called `ics`.
+ */
+export function isHandlerPath(pathname: string): boolean {
+  if (HANDLER_PATHS.has(pathname)) {
+    return true;
+  }
+  const segments = pathname.split("/").filter(Boolean);
+  const [first, second, third, fourth] = segments;
+  return (
+    first === "api" ||
+    (first === "files" && segments.length === 2) ||
+    (first === "studio-icons" && segments.length === 2) ||
+    (segments.length === 4 &&
+      first !== undefined &&
+      isBusinessSlug(first) &&
+      second === "booking" &&
+      third !== undefined &&
+      fourth === "ics")
+  );
+}
+
 /** Next's own not-found route: rendered on the server, status 404. */
 export const NOT_FOUND_PATH = "/_not-found";
 
@@ -112,10 +151,14 @@ export async function proxy(request: NextRequest) {
   }
   // A signed-in person's page holds their name, email and phone: no shared
   // cache or back-forward cache may keep it for someone else.
-  if (request.cookies.get(env.BOOKINGS_SESSION_COOKIE_NAME)?.value) {
+  const isDocument = !isHandlerPath(request.nextUrl.pathname);
+  if (
+    isDocument &&
+    request.cookies.get(env.BOOKINGS_SESSION_COOKIE_NAME)?.value
+  ) {
     response.headers.set("Cache-Control", PRIVATE_NO_STORE);
   }
-  if (csp.length > 0 && !response.headers.has("location")) {
+  if (isDocument && csp.length > 0 && !response.headers.has("location")) {
     // Stop Cloudflare's HTML rewrites, whose scripts carry no nonce.
     response.headers.set(
       "Cache-Control",

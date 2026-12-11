@@ -85,6 +85,10 @@ async def test_the_account_app_reads_and_saves_its_own_profile(
         "phone": None,
         "title": None,
         "middle_name": None,
+        "date_of_birth": None,
+        "kid_safe_defaults": True,
+        "date_of_birth_ever_set": False,
+        "address": None,
     }
 
     saved = await async_client.patch(

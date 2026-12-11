@@ -21,10 +21,15 @@ TWO_STEP_KEYS = {
     "janitorial.scope.manage",  # elevated for #2926 (the organisation link)
     "user.manage",
     "cap.alert.approve",
+    "cap.alert.review",
     "cap.alert.publish",
+    "cap.alert.cancel",
+    "cap.alert.expire",
     "cap.alert.publish_emergency",
     "cap.library.manage",
     "app.barrels-admin.access",
+    "user.date_of_birth.read",  # privileged for #3425 (ADR-0085 s8)
+    "user.date_of_birth.override",
 }
 
 
@@ -42,10 +47,15 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
         "user.manage": "privileged",
         "app.barrels-admin.access": "privileged",
         "cap.alert.approve": "elevated",
+        "cap.alert.review": "elevated",
         "cap.alert.publish": "elevated",
+        "cap.alert.cancel": "elevated",
+        "cap.alert.expire": "elevated",
         "cap.alert.publish_emergency": "elevated",
         "cap.library.manage": "elevated",
         "janitorial.scope.manage": "elevated",
+        "user.date_of_birth.read": "privileged",
+        "user.date_of_birth.override": "privileged",
     }
 
 

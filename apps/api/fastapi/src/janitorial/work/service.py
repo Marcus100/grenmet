@@ -24,6 +24,7 @@ from src.janitorial.models import (
     Building,
     Contractor,
     ShiftAssignment,
+    ShiftClockIn,
     ShiftPattern,
     Staff,
     Visit,
@@ -42,6 +43,7 @@ GRACE_BEFORE = timedelta(minutes=15)
 GRACE_AFTER = timedelta(minutes=30)
 NOT_STAFF = "You are not on the active cleaning staff list"
 NOT_ON_SHIFT = "This area is not on one of your shifts"
+NOT_ON_SHIFT_NOW = "This shift is not on now"
 BAD_CODE = "This QR code is not valid"
 
 
@@ -193,6 +195,89 @@ async def current_assignment(
         )
         raise AuthorizationError(NOT_ON_SHIFT)
     return assignment
+
+
+def _clock_in(row: ShiftClockIn, duplicate: bool) -> schemas.CleanerClockIn:
+    return schemas.CleanerClockIn(
+        id=row.id,
+        shiftAssignmentId=row.shift_assignment_id,
+        clockedInAt=row.clocked_in_at,
+        duplicate=duplicate,
+    )
+
+
+async def clock_in(
+    session: AsyncSession,
+    user: User,
+    assignment_id: UUID,
+    payload: schemas.ClockInRequest,
+) -> schemas.CleanerClockIn:
+    """Clock the caller in on their own scheduled shift while it is on.
+
+    Idempotent: one record per assignment, and a key already used by this cleaner
+    returns its record. Another cleaner's or unknown assignment is a 404. The
+    time is the database clock.
+    """
+    staff = await cleaner(session, user)
+    key = payload.idempotencyKey
+    if key is not None:
+        keyed = await session.scalar(
+            select(ShiftClockIn).where(
+                ShiftClockIn.staff_id == staff.id, ShiftClockIn.idempotency_key == key
+            )
+        )
+        if keyed is not None:
+            if keyed.shift_assignment_id != assignment_id:
+                raise JanitorialConflict("This key was used for another shift")
+            return _clock_in(keyed, True)
+    found = (
+        await session.execute(
+            select(ShiftAssignment, ShiftPattern, Zone.active)
+            .join(ShiftPattern, ShiftPattern.id == ShiftAssignment.shift_pattern_id)
+            .join(Zone, Zone.id == ShiftAssignment.zone_id)
+            .where(
+                ShiftAssignment.id == assignment_id,
+                ShiftAssignment.staff_id == staff.id,
+                ShiftAssignment.status == "scheduled",
+            )
+            .with_for_update(of=ShiftAssignment)
+        )
+    ).first()
+    if found is None:
+        raise NotFoundError("Shift not found")
+    assignment, pattern, zone_active = found
+    existing = await session.scalar(
+        select(ShiftClockIn).where(ShiftClockIn.shift_assignment_id == assignment.id)
+    )
+    if existing is not None:
+        return _clock_in(existing, True)
+    # As for visits, a deactivated zone is no longer worked: refuse a new clock-in.
+    if not zone_active or not _shift_is_on(assignment, pattern, _now()):
+        logger.warning(
+            "Refused a clock-in outside the shift window",
+            extra={"user_id": str(user.id)},
+        )
+        raise AuthorizationError(NOT_ON_SHIFT_NOW)
+    row = ShiftClockIn(
+        shift_assignment_id=assignment.id,
+        staff_id=staff.id,
+        idempotency_key=key,
+        device_time=payload.deviceTime,
+    )
+    session.add(row)
+    await history.flush(session, "You are already clocked in on this shift")
+    await session.refresh(row)
+    history.record(
+        session,
+        entity="shift_clock_in",
+        entity_id=row.id,
+        revision=1,
+        action="clocked_in",
+        actor_id=user.id,
+        changes={"shiftAssignmentId": [None, str(assignment.id)]},
+    )
+    await history.commit(session, "You are already clocked in on this shift")
+    return _clock_in(row, False)
 
 
 async def start_visit(

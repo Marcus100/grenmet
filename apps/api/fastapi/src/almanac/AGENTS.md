@@ -44,5 +44,5 @@ provisional, not for navigation** table; every tides response says so.
   `tests/almanac/fixtures/usno_oneday_grenada.json` is committed (the sandbox
   could not reach aa.usno.navy.mil). `test_tides.py` uses a synthetic CSV.
   `test_almanac_api.py` covers idempotent writes and the endpoints (real DB).
-- Related: `docs/operations/almanac-and-tides.md`, issue #1200 (next year's table),
-  `docs/api/contracts.md`.
+- Related: `docs/operations/almanac-and-tides.md`, `docs/operations/tides-2027.md`
+  (the 2027 table, #1200), `docs/api/contracts.md`.

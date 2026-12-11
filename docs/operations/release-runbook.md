@@ -7,8 +7,8 @@
 How a change ships from `dev` to production. Agents (Claude Code / Codex) run
 local verification, push their task branch, open a PR into `dev` and merge it
 once CI is green and the review is clean. The `dev → staging` PR is automatic
-(owner, 2-3 Dec 2026): `promote-staging.yml` opens and merges it at the 09:00
-and 17:00 cuts (`PROMOTE_STAGING_ENABLED=true`; `docs/scrum.md` → Daily release
+(owner, 2-3 Dec 2026): `promote-staging.yml` opens and merges it at the 09:17
+and 17:17 cuts (`PROMOTE_STAGING_ENABLED=true`; `docs/scrum.md` → Daily release
 train). Agents never open, edit or merge it by hand while that is on, and do
 not arm auto-merge; a manual cut (section 2) happens only when the owner asks
 with the automation off or held. Staging is checked the same evening and the
@@ -137,7 +137,7 @@ skip.
 ## 2. Promote dev → staging
 
 - **Automated (when `PROMOTE_STAGING_ENABLED` is `true`):** `promote-staging.yml`
-  creates or updates the `dev` to `staging` PR every day at 09:00 and 17:00
+  creates or updates the `dev` to `staging` PR every day at 09:17 and 17:17
   Grenada time and arms auto-merge on it (staging only). Agents then do not open, edit or
   merge that PR. `staging-smoke.yml` tests the deployed staging and comments the
   result; review that and do the signed-in checks. Setup, hold and recovery:
@@ -173,7 +173,7 @@ Production receives a commit only if the `Staging Smoke` run for it passed both
 the smoke and the journeys jobs (the end-to-end testing decision (#3077), owner decision 9 Dec 2026). Only the
 final `verify` job of that run adds `staging-journeys-verified-tree-<tree>`, so a red or
 aborted run leaves the tree unverified and `promote production` fails with "no
-staging-journeys-verified-tree digests". It never blocks the next 09:00 or 17:00 staging
+staging-journeys-verified-tree digests". It never blocks the next 09:17 or 17:17 staging
 cut: the next tree is verified on its own run. Residual risk: the journeys test the
 commit staging serves (checked by the ready `release` field), not a recorded list of
 digests; `verify` tags the digests in the `staging-sha-<commit>` tags that only
@@ -1119,7 +1119,7 @@ The pending candidate removes package-manager tooling from final Node runtime
 and migration stages and adds a fail-closed filesystem check to the shared image
 smoke command. The shared Python lockfile updates only cryptography to 50.0.1
 and PyOpenSSL to 26.4.0. Isolated CAP signing tests (2) and scraper tests (38)
-passed. See [security remediation evidence](../security.md#cryptography-remediation-candidate).
+passed. See [security remediation evidence](../archive/security-image-baseline-2026-09.md#cryptography-remediation-candidate).
 
 Real image build/scan acceptance is pending; FastAPI/Starlette and CMS embedded
 tool vulnerabilities are still unresolved. Keep the security policy enforced;
@@ -1179,7 +1179,7 @@ Operator rebuild: 376.3 seconds total, dependency installation 137.5s, API-clien
 build 25.3s, production packaging 106.8s, node_modules copy 20.4s and export
 38.3s. Caches differ from the previous run, so this is not a controlled speedup.
 Extended offline migration smoke passed. Trivy policy then reported one MEDIUM
-Payload finding, zero blockers and zero exceptions. See [security review](../security.md#september-8-verification-update).
+Payload finding, zero blockers and zero exceptions. See [security review](../archive/security-image-baseline-2026-09.md#september-8-verification-update).
 Database migration execution still requires CI/staging acceptance.
 
 The [dependency audit](dependency-audit-2026-09-08.md) tracks remaining Python,

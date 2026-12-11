@@ -10,13 +10,13 @@ NULL, so the first such change after the deploy asks the person to confirm again
 The downgrade drops the column.
 
 Revision ID: sessionconfirmed20261211
-Revises: aviationmet20261209
+Revises: useraddress20261212
 """
 
 from alembic import op
 
 revision = "sessionconfirmed20261211"
-down_revision = "aviationmet20261209"
+down_revision = "useraddress20261212"
 branch_labels = None
 depends_on = None
 

@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { parseNetworkProfile } from "./network-profile";
 import type { StagingOptions } from "./staging";
 
 /** The staging basic-auth gate, from STAGING_BASIC_AUTH ("user:password"). */
@@ -43,6 +44,10 @@ const PRODUCTION_OR_QUARANTINE = new RegExp(
 const SKIP_IN_CI = productionOnly ? QUARANTINE : PRODUCTION_OR_QUARANTINE;
 const SKIP_LOCALLY = productionOnly ? undefined : PRODUCTION_SITE;
 
+// NETWORK_PROFILE=slow swaps the projects for one slow phone project (#2905);
+// unset, the run selects exactly the tests it always did.
+const networkProfile = parseNetworkProfile(process.env.NETWORK_PROFILE);
+
 const stagingDomain = process.env.STAGING_DOMAIN ?? "staging.barrels.gd";
 
 /**
@@ -82,6 +87,7 @@ export default defineConfig<StagingOptions>({
   forbidOnly: Boolean(process.env.CI),
   use: {
     account: account(),
+    requireAccount: process.env.STAGING_REQUIRE_ACCOUNT === "1",
     stagingDomain,
     basicAuth: basicAuth(),
     printixRehearsal: printixRehearsal(),
@@ -114,13 +120,30 @@ export default defineConfig<StagingOptions>({
     trace: "on-first-retry",
     screenshot: "only-on-failure",
   },
-  projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    {
-      name: "phone",
-      use: { ...devices["Pixel 7"] },
-      // Layout on a phone matters for the public site only.
-      testMatch: /public\.spec\.ts/u,
-    },
-  ],
+  projects:
+    networkProfile === "slow"
+      ? [
+          {
+            // Pixel 7 is 412 px wide; the baseline on #2872 is 390 px.
+            name: "phone-slow",
+            use: {
+              ...devices["Pixel 7"],
+              viewport: { width: 390, height: 844 },
+              networkProfile,
+            },
+            // Public pages only: signed-in screens are not measured (#2905).
+            testMatch: /(?:public|sites)\.spec\.ts/u,
+            // Two page loads at 400 kbit/s outlast the default 60 s.
+            timeout: 120_000,
+          },
+        ]
+      : [
+          { name: "desktop", use: { ...devices["Desktop Chrome"] } },
+          {
+            name: "phone",
+            use: { ...devices["Pixel 7"] },
+            // Layout on a phone matters for the public site only.
+            testMatch: /public\.spec\.ts/u,
+          },
+        ],
 });

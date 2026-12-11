@@ -5,9 +5,9 @@ to `out/`), a Barrels product (ADR-0063). Built on the shared phone-app kit
 `packages/pwa-kit`: read `packages/pwa-kit/AGENTS.md` before changing a
 shared part. Public address: `https://shopkeeper.barrels.gd`, staging
 `https://shopkeeper.staging.barrels.gd` (ADR-0073: Cloudflare Pages, one project
-per environment). Ready, not live: the Pages projects, custom domains and
-redirect allowlist entries are owner steps (`docs/deployment.md`, "Shop Keeper
-and Salesbus (Cloudflare Pages)"). Lane spec: `docs/design/shopkeeper.md` (Plain brand). Decision record:
+per environment). Nothing in the repository deploys it; the Pages projects,
+custom domains and redirect allowlist entries are owner steps, and their status
+is kept in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)". Lane spec: `docs/design/shopkeeper.md` (Plain brand). Decision record:
 `docs/adr/0063-shopkeeper-salesbus-commerce-core.md`.
 
 ## What exists (slice 9, #2522; till screens #2668)

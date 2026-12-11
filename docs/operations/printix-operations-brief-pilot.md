@@ -1,6 +1,6 @@
 # Printix operations brief pilot
 
-**Status:** Pilot procedure
+**Status:** Archived (11 Dec 2026). The 26 Dec 2026 event is off (#2538, owner decision 7 Dec 2026). Kept for the Barrels Events ticket scanner.
 
 **Owner:** Barrels Grenada operations
 

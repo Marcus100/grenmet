@@ -1,4 +1,5 @@
 import uuid
+from datetime import date
 from typing import Annotated, Literal
 
 from pydantic import (
@@ -13,7 +14,7 @@ from src.models import BaseModel, UtcDateTime
 from src.utils.phone import normalise_phone
 from src.utils.text import clean_reason
 
-from .models import RoleAssignmentScope, Title, UserBase
+from .models import AddressParish, RoleAssignmentScope, Title, UserBase
 from .password_policy import PASSWORD_DESCRIPTION, BcryptSafe
 
 
@@ -84,6 +85,58 @@ def clean_name(value: str) -> str:
     return " ".join((clean_reason(value) or "").split())
 
 
+MIN_BIRTH_YEAR = 1900
+
+
+def check_birth_date(value: date | None) -> date | None:
+    """A real birth date: not in the future (Grenada time) and not before 1900."""
+    if value is None:
+        return None
+    from src.auth.dob import today_in_grenada
+
+    if value > today_in_grenada() or value.year < MIN_BIRTH_YEAR:
+        raise ValueError("Enter a real date of birth")
+    return value
+
+
+def _clean_address_text(value: object) -> object:
+    if not isinstance(value, str):
+        return value
+    if "\x00" in value:
+        raise ValueError("Enter a valid address")
+    return " ".join((clean_reason(value) or "").split())
+
+
+class GrenadaAddress(BaseModel):
+    """A postal address in Grenada. The country is always Grenada and is not sent."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    line_1: str = Field(min_length=1, max_length=255, description="Street and number")
+    line_2: str | None = Field(
+        default=None, max_length=255, description="Optional: apartment, building"
+    )
+    town: str = Field(min_length=1, max_length=100, description="Town or village")
+    parish: AddressParish
+
+    @field_validator("line_1", "line_2", "town", mode="before")
+    @classmethod
+    def _text(cls, value: object) -> object:
+        return _clean_address_text(value)
+
+    @field_validator("line_2", mode="after")
+    @classmethod
+    def _line_2(cls, value: str | None) -> str | None:
+        return value or None
+
+    @field_validator("line_1", "town", mode="after")
+    @classmethod
+    def _required(cls, value: str) -> str:
+        if not value:
+            raise ValueError("This is required")
+        return value
+
+
 class AccountProfileUpdate(BaseModel):
     """The fields a person fills in after a quick sign-up. A field left out is not
     changed; a blank or null ``phone`` removes the number. A one-word name is
@@ -101,6 +154,28 @@ class AccountProfileUpdate(BaseModel):
         max_length=40,
         description="With the country code, e.g. +1 473 440 1234. Stored as E.164.",
     )
+    date_of_birth: date | None = Field(
+        default=None,
+        description=(
+            "Optional, never asked at sign-up. Once set it can only be moved later; "
+            "an earlier date, or a re-add after removal, is refused (403). Null "
+            "removes it and returns the account to the kid-safe defaults."
+        ),
+    )
+
+    address: GrenadaAddress | None = Field(
+        default=None,
+        description=(
+            "Optional postal address in Grenada, saved as a whole. Null removes it. "
+            "Only the person reads it back; the audit log records that it changed, "
+            "never what it said."
+        ),
+    )
+
+    @field_validator("date_of_birth")
+    @classmethod
+    def _date_of_birth(cls, value: date | None) -> date | None:
+        return check_birth_date(value)
 
     @field_validator("middle_name", mode="before")
     @classmethod
@@ -150,6 +225,47 @@ class AccountProfilePublic(BaseModel):
     phone: str | None = None
     title: Title | None = None
     middle_name: str | None = None
+    #: The person's own date of birth, or null. Only they and holders of
+    #: ``user.date_of_birth.read`` ever see it.
+    date_of_birth: date | None = None
+    #: True with no date of birth, or under 13 today: apps read this, never the date.
+    kid_safe_defaults: bool = True
+    #: True once a date was ever set. Then only a removal or a later date is open to
+    #: the person; a re-add or an earlier date needs Barrels support.
+    date_of_birth_ever_set: bool = False
+    #: The person's own postal address in Grenada, or null.
+    address: GrenadaAddress | None = None
+
+
+class DateOfBirthStaffSet(BaseModel):
+    """Staff set a date on someone's behalf (earlier date or re-add)."""
+
+    date_of_birth: date
+    #: Why; stored in the audit entry only (3 to 500 characters).
+    reason: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)
+    ]
+
+    @field_validator("date_of_birth")
+    @classmethod
+    def _date_of_birth(cls, value: date) -> date:
+        checked = check_birth_date(value)
+        assert checked is not None
+        return checked
+
+    @field_validator("reason", mode="before")
+    @classmethod
+    def _clean_reason(cls, value: object) -> object:
+        if isinstance(value, str):
+            return clean_reason(value)
+        return value
+
+
+class DateOfBirthStaffView(BaseModel):
+    user_id: uuid.UUID
+    date_of_birth: date | None
+    kid_safe_defaults: bool
+    date_of_birth_ever_set: bool
 
 
 class UsernameStatus(BaseModel):

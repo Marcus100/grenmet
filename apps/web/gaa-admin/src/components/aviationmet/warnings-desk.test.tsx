@@ -1,6 +1,7 @@
 import { configureApiClient } from "@barrelsgd/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -25,6 +26,7 @@ const RE_10 = /Failed to send/u;
 
 const RE_MORE = /More warnings exist/u;
 const RE_TGZZ = /TGZZ thunderstorm/u;
+const RE_ACCESS_FAILED = /could not check what you may do/u;
 const RE_WHO = /could not tell who you are/u;
 const RE_TIMELINE_CANCEL = /Cancelled by you: Storm moved away\./u;
 const RE_VALIDITY_ENDED = /Validity ended/u;
@@ -114,7 +116,16 @@ function page(data: unknown[]) {
 }
 
 let me = "bob";
+let keys: string[] = [
+  "aviationmet.warnings.read",
+  "aviationmet.warnings.check",
+  "aviationmet.warnings.issue",
+  "aviationmet.warnings.cancel",
+];
 const server = setupServer(
+  http.get("http://localhost/api/v1/aviationmet/org/access/me", () =>
+    HttpResponse.json({ permission_keys: keys })
+  ),
   http.get("http://localhost/api/v1/organisations/mine", () =>
     HttpResponse.json([ORG])
   ),
@@ -133,7 +144,15 @@ beforeAll(() => {
   configureApiClient({ baseURL: BASE });
   server.listen({ onUnhandledRequest: "error" });
 });
-afterEach(() => server.resetHandlers());
+afterEach(() => {
+  server.resetHandlers();
+  keys = [
+    "aviationmet.warnings.read",
+    "aviationmet.warnings.check",
+    "aviationmet.warnings.issue",
+    "aviationmet.warnings.cancel",
+  ];
+});
 afterAll(() => server.close());
 
 function renderDesk() {
@@ -302,6 +321,28 @@ describe("WarningsDesk states", () => {
     expect(screen.queryByText(RE_1)).toBeNull();
   });
 
+  it("explains a failed access read and brings the actions back on retry", async () => {
+    let fail = true;
+    server.use(
+      serve([]),
+      http.get("http://localhost/api/v1/aviationmet/org/access/me", () =>
+        fail
+          ? HttpResponse.json({ detail: "boom" }, { status: 500 })
+          : HttpResponse.json({ permission_keys: keys })
+      )
+    );
+    renderDesk();
+    expect(await screen.findByText(RE_ACCESS_FAILED)).toBeTruthy();
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() =>
+      expect(screen.queryByText(RE_ACCESS_FAILED)).toBeNull()
+    );
+    expect(
+      screen.getByRole("button", { name: "Draft a warning" })
+    ).toBeTruthy();
+  });
+
   it("explains an identity failure without signing the user out", async () => {
     server.use(
       serve([]),
@@ -400,7 +441,74 @@ describe("WarningsDesk check and issue", () => {
     expect(body).toBeNull();
     fireEvent.change(reason, { target: { value: "Storm moved away." } });
     fireEvent.click(screen.getByRole("button", { name: "Cancel warning" }));
+    // The reason is valid, but nothing is sent until it is confirmed.
+    const dialog = await screen.findByRole("alertdialog");
+    expect(body).toBeNull();
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Keep warning" })
+    );
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(body).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel warning" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Confirm cancel" })
+    );
     await waitFor(() => expect(body).toEqual({ reason: "Storm moved away." }));
+  });
+
+  it("hides Issue and Cancel from a user without the issue key", async () => {
+    keys = ["aviationmet.warnings.read", "aviationmet.warnings.check"];
+    me = "carol";
+    open("checked", { checked_by: "bob" });
+    renderDesk();
+    fireEvent.click(await screen.findByText(RE_4));
+    expect(await screen.findByRole("button", { name: "Check" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Issue" })).toBeNull();
+    cleanup();
+    open("issued", { issued_by: "bob" });
+    renderDesk();
+    fireEvent.click(await screen.findByText(RE_4));
+    await screen.findByText("Transmission log");
+    expect(screen.queryByLabelText("Cancel reason")).toBeNull();
+  });
+
+  it("shows Cancel to a cancel-only holder and not to an issue-only holder", async () => {
+    me = "carol";
+    keys = ["aviationmet.warnings.read", "aviationmet.warnings.issue"];
+    open("issued", { issued_by: "bob" });
+    renderDesk();
+    fireEvent.click(await screen.findByText(RE_4));
+    await screen.findByText("Transmission log");
+    expect(screen.queryByLabelText("Cancel reason")).toBeNull();
+    cleanup();
+    keys = ["aviationmet.warnings.read", "aviationmet.warnings.cancel"];
+    open("issued", { issued_by: "bob" });
+    renderDesk();
+    fireEvent.click(await screen.findByText(RE_4));
+    expect(await screen.findByLabelText("Cancel reason")).toBeTruthy();
+  });
+
+  it("hides Check from a user without the check key", async () => {
+    keys = ["aviationmet.warnings.read", "aviationmet.warnings.issue"];
+    me = "carol";
+    open("checked", { checked_by: "bob" });
+    renderDesk();
+    fireEvent.click(await screen.findByText(RE_4));
+    expect(await screen.findByRole("button", { name: "Issue" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Check" })).toBeNull();
+  });
+
+  it("hides Issue and Cancel while access is unknown", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/aviationmet/org/access/me", () =>
+        HttpResponse.json({ detail: "no" }, { status: 500 })
+      )
+    );
+    open("issued", { issued_by: "bob" });
+    renderDesk();
+    fireEvent.click(await screen.findByText(RE_4));
+    await screen.findByText("Transmission log");
+    expect(screen.queryByLabelText("Cancel reason")).toBeNull();
   });
 
   it("shows the transmission log in words", async () => {
