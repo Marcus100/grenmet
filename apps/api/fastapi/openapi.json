@@ -82104,7 +82104,7 @@
           "auth"
         ],
         "summary": "Start single sign-on into an app",
-        "description": "Exchange the auth.barrels.gd account session for a one-use, 60-second code bound to this app and the caller's state (ADR-0017).",
+        "description": "Exchange the auth.barrels.gd account session for a one-use, 60-second code bound to this app and the caller's state (ADR-0017). A public client (a phone app, ADR-0086) also sends an S256 `code_challenge` and a registered `redirect_uri`, and gets that URI back as `callback_url`.",
         "operationId": "authAppHandoffStart",
         "parameters": [
           {
@@ -82226,7 +82226,7 @@
           "auth"
         ],
         "summary": "Redeem a single sign-on code",
-        "description": "Exchange a handoff code and its state for a new session in this app only.",
+        "description": "Exchange a handoff code and its state for a new session in this app only. A confidential app presents its client secret; a public client (ADR-0086) presents the PKCE `code_verifier` and the same `redirect_uri` instead.",
         "operationId": "authAppHandoffRedeem",
         "parameters": [
           {
@@ -82310,7 +82310,7 @@
             }
           },
           "401": {
-            "description": "Wrong app client secret",
+            "description": "Wrong or missing app client secret",
             "content": {
               "application/json": {
                 "schema": {
@@ -103442,17 +103442,49 @@
             "title": "State"
           },
           "client_secret": {
-            "type": "string",
-            "maxLength": 200,
-            "minLength": 1,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Client Secret"
+          },
+          "code_verifier": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 43,
+                "pattern": "^[A-Za-z0-9._~-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Verifier"
+          },
+          "redirect_uri": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Redirect Uri"
           }
         },
         "type": "object",
         "required": [
           "code",
-          "state",
-          "client_secret"
+          "state"
         ],
         "title": "AppHandoffRedeem"
       },
@@ -103474,6 +103506,44 @@
             "type": "boolean",
             "title": "Join",
             "default": false
+          },
+          "code_challenge": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 43,
+                "minLength": 43,
+                "pattern": "^[A-Za-z0-9_-]{43}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Challenge"
+          },
+          "code_challenge_method": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "S256"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Challenge Method"
+          },
+          "redirect_uri": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Redirect Uri"
           }
         },
         "type": "object",
