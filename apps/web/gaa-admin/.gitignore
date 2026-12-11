@@ -42,3 +42,6 @@ next-env.d.ts
 .open-next
 .wrangler
 .dev.vars
+
+# content-collections (generated at dev/build time)
+/.content-collections
