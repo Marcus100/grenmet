@@ -555,3 +555,21 @@ async def test_an_extra_login_price_equal_to_any_other_price_is_refused(
     assert (result.unconfigured, result.changed) == (1, 0)
     assert gateway.order == []
     assert "misconfigured" in caplog.text
+
+
+async def test_no_organisation_tag_is_left_on_the_sentry_scope(
+    db_async: AsyncSession,
+) -> None:
+    """The org_id tag is set on a throwaway scope: after the run (and so on the run's
+    final error) no organisation tag from the per-subscription log lines remains."""
+    import sentry_sdk
+
+    await _business(db_async, logins=3, sub_id="sub_test_a")
+    await _business(db_async, logins=2, sub_id="sub_test_b")
+    gateway = FakeSeatGateway()
+    gateway.fail_next = 1
+
+    with sentry_sdk.isolation_scope() as outer:
+        result = await seat_sync.reconcile_bookings_seats(db_async, gateway)
+        assert (result.changed, result.failed) == (1, 1)
+        assert "org_id" not in outer._tags

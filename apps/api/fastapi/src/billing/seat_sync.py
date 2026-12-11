@@ -164,9 +164,12 @@ async def sync_target(gateway: SeatGateway, target: SeatTarget) -> bool | None:
 
 @contextmanager
 def _organisation_log(organisation_id: str) -> Iterator[None]:
-    """Stamp log lines with one organisation. The Sentry ``org_id`` tag is set on a
-    throwaway scope, so it never leaks onto the run's final error for another one."""
-    with sentry_sdk.new_scope():
+    """Stamp log lines with one organisation.
+
+    The Sentry ``org_id`` tag goes on a throwaway isolation scope (``bind_organisation_id``
+    tags the isolation scope, which ``new_scope`` would share), so it never leaks onto
+    the run's final error."""
+    with sentry_sdk.isolation_scope():
         token = bind_organisation_id(organisation_id)
         try:
             yield
