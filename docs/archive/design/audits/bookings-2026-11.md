@@ -1,5 +1,7 @@
 # Design audit: Barrels Bookings (2026-11)
 
+> Archived 2026-12-11: November 2026 read-only design audit (open proposals belong in issues); current source: [design/bookings.md](../../../design/bookings.md).
+
 **Status:** Phase 1 audit, read only. Nothing was changed in the app; every fix below is a proposal for the owner.  
 **Owner:** Barrels Grenada engineering (design mastery programme, issue #1453, section 8)  
 **Last updated:** 2026-11-15
@@ -12,7 +14,7 @@ Surfaces audited, all in `apps/web/bookings` and the shared package `packages/bo
 - the error and not-found pages, the home page and the Studio sign-in hand-off;
 - the Studio: business picker, agenda (day and week), booking detail, New booking and Settings.
 
-The rule for judging: a defect is a gap against this app's own lane spec ([`docs/design/bookings.md`](../bookings.md)) or a rule from a design skill, never a difference from another app. Babydoll Beauty Bar has its own look and is audited separately ([babydoll-2026-11.md](babydoll-2026-11.md)).
+The rule for judging: a defect is a gap against this app's own lane spec ([`docs/design/bookings.md`](../../../design/bookings.md)) or a rule from a design skill, never a difference from another app. Babydoll Beauty Bar has its own look and is audited separately ([babydoll-2026-11.md](./babydoll-2026-11.md)).
 
 Method:
 

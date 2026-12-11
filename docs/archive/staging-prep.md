@@ -1,5 +1,7 @@
 # FastAPI → Staging/Production prep
 
+> Archived 2026-12-11: historical staging prep checklist, done (do not follow its baseline-squash recipe); current source: [deployment.md](../deployment.md).
+
 **Status:** Historical record  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-11-18

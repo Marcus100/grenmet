@@ -1,5 +1,7 @@
 # Design audit: GMS Dashboard (2026-11)
 
+> Archived 2026-12-11: November 2026 read-only design audit (open proposals belong in issues); current source: [design/gms.md](../../../design/gms.md).
+
 **Status:** Phase 1 audit, read only. Nothing was changed in the app; every fix below is a proposal for the owner.  
 **Owner:** Barrels Grenada engineering (design mastery programme, issue #1453)  
 **Last updated:** 2026-11-23
@@ -11,7 +13,7 @@ Surfaces audited, all in `apps/web/gmsdash`:
 - the home page (`/`), the meteogram page (`/meteogram`: organisation, point and model pickers, five charts, the values table, the attribution line), the access page (`/access`: status, request form), the sign-in hand-off and failure page, and the error and not-found pages;
 - the states a technical user meets: signed out, no organisation, organisation without access, access requested, no model run stored yet, model fetching switched off, and a normal run.
 
-The rule for judging: a defect is a gap against a rule from a design skill or the shared layers this app imports, never a difference from another app. **This app has no lane spec of its own** (`docs/design/` has no `gmsdash.md`; the editor `cms` has none either, see [cms-2026-11.md](cms-2026-11.md)). It borrows the GMS palette and brand layer (`@barrelsgd/gms/styles/foundation` and `brand`, imported in `src/app/globals.css`) and is judged here against [`docs/design/gms.md`](../gms.md) where that applies. That the app has no spec of its own is itself a finding (finding 12).
+The rule for judging: a defect is a gap against a rule from a design skill or the shared layers this app imports, never a difference from another app. **This app has no lane spec of its own** (`docs/design/` has no `gmsdash.md`; the editor `cms` has none either, see [cms-2026-11.md](./cms-2026-11.md)). It borrows the GMS palette and brand layer (`@barrelsgd/gms/styles/foundation` and `brand`, imported in `src/app/globals.css`) and is judged here against [`docs/design/gms.md`](../../../design/gms.md) where that applies. That the app has no spec of its own is itself a finding (finding 12).
 
 Method:
 

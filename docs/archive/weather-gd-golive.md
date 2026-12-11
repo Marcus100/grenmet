@@ -1,11 +1,13 @@
 # weather.gd go-live runbook
 
+> Archived 2026-12-11: superseded on 2026-07-25 by the barrels.gd migration plan, kept for the weather.gd DNS history; current source: [barrelsgd-migration-plan.md](../exec-plans/barrelsgd-migration-plan.md).
+
 **Status:** Superseded (2026-07-25)  
 **Owner:** GMS (operational content); maintained by Barrels Grenada  
 **Last updated:** 2026-10-21
 
 > **Superseded on 2026-07-25** by the
-> [Barrels Grenada Migration Plan](exec-plans/barrelsgd-migration-plan.md).
+> [Barrels Grenada Migration Plan](../exec-plans/barrelsgd-migration-plan.md).
 > Two assignments below are no longer correct: `api.barrels.gd` is the canonical
 > API host, not `api.weather.gd`; and Hurricane Plan folds into GMS `/sops`
 > rather than serving from `hurricane.weather.gd`. GMS goes live on

@@ -1,5 +1,7 @@
 # Design audit: Elections Grenada (2026-11)
 
+> Archived 2026-12-11: November 2026 read-only design audit (open proposals belong in issues); current source: [design/elections.md](../../../design/elections.md).
+
 **Status:** Phase 1 audit, read only. Nothing was changed in the app; every fix below is a proposal for the owner.  
 **Owner:** Barrels Grenada engineering (design mastery programme, issue #1453, section 8)  
 **Last updated:** 2026-11-23
@@ -15,7 +17,7 @@ Surfaces audited, all in `apps/web/elections` (a static site on Cloudflare Pages
 - the learning and tool pages (Learn, Trends, How close was it?, Forecast, Make your map), Voter register, Updates, Sources, Search;
 - the masthead, phone menu, footer, the not-found, error and loading pages.
 
-The rule for judging: a defect is a gap against this app's own lane spec ([`docs/design/elections.md`](../elections.md)), its `AGENTS.md`, or a rule from a design skill, never a difference from another app. The main journey judged: a voter finds their constituency and sees who won and by how much, before, during and after polling day.
+The rule for judging: a defect is a gap against this app's own lane spec ([`docs/design/elections.md`](../../../design/elections.md)), its `AGENTS.md`, or a rule from a design skill, never a difference from another app. The main journey judged: a voter finds their constituency and sees who won and by how much, before, during and after polling day.
 
 Method:
 

@@ -34,4 +34,4 @@ recorded**. No deployment or external submission has been performed by this agen
 Supporting records: [delivery plan](../portfolio/gaa-gms-september-delivery.md),
 [findings](launch-findings.md), [recovery checklist](september-launch-recovery.md),
 [pilot proposals](../products/gaa-clean-quality-cms-proposals.md) and
-[FastAPI schema review](../api/schema-review-2026-09-23.md).
+[FastAPI schema review](../archive/schema-review-2026-09-23.md).

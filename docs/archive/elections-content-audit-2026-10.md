@@ -1,5 +1,7 @@
 # Elections Grenada content audit — October 2026
 
+> Archived 2026-12-11: implemented October 2026 content pass; current source: [`apps/web/elections/AGENTS.md`](../../apps/web/elections/AGENTS.md).
+
 Status: Implemented; validation recorded in the task PR
 Owner: Barrels Grenada
 Last updated: 2026-10-28

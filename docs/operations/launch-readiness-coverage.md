@@ -220,7 +220,7 @@ alone do not assess the working diff; consumer searches and focused regression
 tests supply the affected-layer verification. Concurrent HR/audit/notification
 work is owned by the other model and excluded from these implementation claims.
 
-The [schema review](../api/schema-review-2026-09-23.md) records reproduced CAP,
+The [schema review](../archive/schema-review-2026-09-23.md) records reproduced CAP,
 eRegister, public product and account-security contract weaknesses, distinguishes
 service-layer validation from schema acceptance, and proposes an observation
 lifecycle. [Aviation evaluation](aviation-converter-evaluation.md) records the

@@ -1,5 +1,7 @@
 # Design inspiration: eight audited apps (2026-11)
 
+> Archived 2026-12-11: November 2026 design inspiration notes for the audits; current source: [design-system.md](../../../design-system.md).
+
 **Status:** Ideas only, read only. Nothing was changed in any app; every reference is a suggestion for the owner and for whoever builds the fixes in the audits.  
 **Owner:** Barrels Grenada engineering (design mastery programme, issue #1453)  
 **Last updated:** 2026-11-23

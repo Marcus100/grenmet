@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-11
 
 Barrels Grenada currently uses a modular-monolith data model: several applications share one deployed PostgreSQL server, but each domain owns its database or schema boundary.
 
@@ -10,12 +10,13 @@ Barrels Grenada currently uses a modular-monolith data model: several applicatio
 
 | Database | Owner | Main code | Migration tool | Notes |
 | --- | --- | --- | --- | --- |
-| FastAPI DB: local `app`, staging `app_staging`, production `app_prod` | FastAPI | `apps/api/fastapi/src` | Alembic | Auth, HR, and FastAPI CAP domain tables |
+| FastAPI DB: local `app`, staging `app_staging`, production `app_prod` | FastAPI | `apps/api/fastapi/src` | Alembic | Every main-database domain (auth, HR, CAP, bookings, billing, events and the rest) |
 | `wxwatch` | FastAPI + Scrapy pipeline | `apps/api/fastapi/src/wxwatch/` | Alembic | Weather image archive metadata |
 | `wxproducts` | FastAPI | `apps/api/fastapi/src/wxproducts/` | Dedicated Alembic configuration | Authored products, observations, revisions, and preserved legacy weather tables |
 | `eregister` | FastAPI | `apps/api/fastapi/src/eregister/` | Dedicated Alembic configuration | Observation register, QC, TAC, BUFR/IWXXM and WIS2 provenance |
 | `janitorial` | FastAPI | `apps/api/fastapi/src/janitorial/` | Dedicated Alembic configuration | Staff catalogue and task definitions |
 | `transport` | FastAPI | `apps/api/fastapi/src/transport/` | Dedicated Alembic configuration | Staff timetable and route catalogue |
+| `gms_cms` (when provisioned) | Payload CMS | `apps/web/cms` | Payload migrations (`apps/web/cms/src/migrations`) | Editorial content; the only TypeScript backend |
 
 > FastAPI owns weather, eRegister, janitorial, and transport databases. GAA Admin consumes generated API contracts; it does not connect directly to those databases. The databases and their backups remain separate.
 
@@ -23,14 +24,9 @@ The databases are provisioned by `infra/postgres/init-databases.sh` on first Pos
 
 ## FastAPI Database
 
-FastAPI uses SQLAlchemy 2.0 and async SQLAlchemy for request handling. `apps/api/fastapi/src/database.py` imports all model modules so Alembic can see the shared metadata.
+FastAPI uses SQLAlchemy 2.0 and async SQLAlchemy for request handling. `apps/api/fastapi/src/model_registry.py` lists every main-database model module (domains with an ADR-0031 manifest declare theirs in `src/domains.py`), so Alembic autogenerate and `tests/test_alembic_drift.py` see the same tables.
 
-Current FastAPI domains:
-
-- Auth: users, sessions, roles, permissions, role assignments.
-- HR: profiles, employment, rosters, leave, timesheets, workflows, status reports, absentee reports, shift swaps.
-- CAP: alerts, info, areas, resources, references, incidents, snapshots, settings, hazards, predefined areas, integrations, job events, audit events.
-- WxWatch, WxProducts, eRegister, Janitorial, and Transport: dedicated database boundaries and API contracts.
+The main database holds every domain that is not listed separately above (auth, HR, CAP, bookings, billing, payments, events, organisations and the rest; the mounted list is `MOUNT_ORDER` in `src/domains.py`). WxWatch, WxProducts, eRegister, Janitorial, and Transport keep dedicated database boundaries and API contracts.
 
 Rules:
 
@@ -296,9 +292,9 @@ The CAP domain audit model should be extended to all official product domains as
 | [Warning Operations](./internal/warning-operations.md) | CAP audit trail implementation |
 | [Infrastructure](./infrastructure.md) | Backup commands and restore procedures |
 
-## WxWatch FastAPI ownership (September 2026)
+## WxWatch FastAPI ownership
 
-WxWatch retains its separate PostgreSQL database. FastAPI now owns reads, ingestion and Alembic migrations (`src/wxwatch/alembic.ini`); earlier Drizzle instructions above are historical. The baseline adopts verified legacy history without dropping data. The follow-on migration adds collection leases, source-qualified product keys and timestamp provenance. Scrapy downloads original image bytes and submits metadata through authenticated HTTP. Gaa-admin is a presentation client. New immutable file keys include a content hash; existing files remain readable. Archive database backups must be paired with backups of the local image directory or object storage. NHC bulletin ingestion, a normalized product/edition/asset catalogue and forecast verification remain subsequent work.
+WxWatch retains its separate PostgreSQL database. FastAPI owns reads, ingestion and Alembic migrations (`src/wxwatch/alembic.ini`). The baseline adopts verified legacy history without dropping data. The follow-on migration adds collection leases, source-qualified product keys and timestamp provenance. Scrapy downloads original image bytes and submits metadata through authenticated HTTP. Gaa-admin is a presentation client. New immutable file keys include a content hash; existing files remain readable. Archive database backups must be paired with backups of the local image directory or object storage. NHC collection runs in `src/nhc` (its tables stay in this archive database) and the product/edition/asset catalogue is `src/wxwatch/catalogue.py`; forecast verification remains subsequent work.
 
 ### GMS-wide meteorological alignment requirement
 

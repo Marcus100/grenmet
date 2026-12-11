@@ -1,5 +1,7 @@
 # Topic: How the weather station talks to the PC (Sutron serial capture)
 
+> Archived 2026-12-11: finished August 2026 learning log, not a reference; current source: [`scripts/sutron-collector/README.md`](../../scripts/sutron-collector/README.md).
+
 **Status:** Active reference  
 **Owner:** GMS (operational content); maintained by Barrels Grenada  
 **Last updated:** 2026-08-19

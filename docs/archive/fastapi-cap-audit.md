@@ -1,11 +1,13 @@
 # FastAPI App Audit — health, best practices, and CAP migration
 
+> Archived 2026-12-11: superseded June 2026 audit (capcomposer retired on 2026-10-30, the CAP publish worker exists); current source: [`src/cap/AGENTS.md`](../../apps/api/fastapi/src/cap/AGENTS.md).
+
 **Status:** Superseded (2026-10-30). Historical record only.  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-07-25
 
 > **Superseded.** The capcomposer server is retired (owner decision, 2026-10-30).
-> Its port to `src/cap` is tracked in [internal/warning-operations.md](internal/warning-operations.md)
+> Its port to `src/cap` is tracked in [internal/warning-operations.md](../internal/warning-operations.md)
 > and `apps/api/fastapi/src/cap/AGENTS.md`. The priorities below predate that work;
 > re-check the code before acting on any of them.
 

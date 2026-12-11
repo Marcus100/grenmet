@@ -1,5 +1,7 @@
 # Design audit: Babydoll Beauty Bar website (2026-11)
 
+> Archived 2026-12-11: November 2026 read-only design audit (open proposals belong in issues); current source: [design/babydoll.md](../../../design/babydoll.md).
+
 **Status:** Phase 1 audit, read only. Nothing was changed on the site; every fix below is a proposal for the owner.  
 **Owner:** Barrels Grenada engineering (design mastery programme, issue #1453, section 8). Babydoll Beauty Bar owns the brand, photos and copy.  
 **Last updated:** 2026-11-15
@@ -8,7 +10,7 @@
 
 Surfaces audited, all in `apps/web/babydoll`: the seven public pages (home, services, portfolio, about, training, contact and the not-found page), the shared header, footer and fixed phone booking bar, the service price tabs and the portfolio filter.
 
-The rule for judging: Babydoll is a boutique client brand with its own look. A defect is a gap against its own lane spec ([`docs/design/babydoll.md`](../babydoll.md)) and `apps/web/babydoll/AGENTS.md`, or against a design skill rule, never a difference from the Barrels platform screens or from the bookings app. The site's own tokens in `src/app/globals.css` win over any generic skill advice; where a skill suggests a palette, typeface or copy style that differs, the lane spec was followed and the point was not reported.
+The rule for judging: Babydoll is a boutique client brand with its own look. A defect is a gap against its own lane spec ([`docs/design/babydoll.md`](../../../design/babydoll.md)) and `apps/web/babydoll/AGENTS.md`, or against a design skill rule, never a difference from the Barrels platform screens or from the bookings app. The site's own tokens in `src/app/globals.css` win over any generic skill advice; where a skill suggests a palette, typeface or copy style that differs, the lane spec was followed and the point was not reported.
 
 Method:
 
@@ -129,7 +131,7 @@ None found. Nothing stops a visitor from reading the services and prices, findin
 - **A real phone.** Sticky hover, the grey tap flash, tap delay and the browser bar were argued from the stylesheet. The page was viewed in an emulated phone width only, as mobile-native's own rule says real hardware is needed.
 - **Screen readers.** Reasoned from the markup, not run with a screen reader.
 - **The photos and portrait.** They do not exist yet, so photo composition, alt text for real pictures and image weight could not be judged.
-- **The Acuity booking page and the bookings app link.** Book links were not followed. The site's Book buttons still open the Acuity page (`ONLINE_BOOKING_URL` is empty); the bookings app is audited in [bookings-2026-11.md](bookings-2026-11.md).
+- **The Acuity booking page and the bookings app link.** Book links were not followed. The site's Book buttons still open the Acuity page (`ONLINE_BOOKING_URL` is empty); the bookings app is audited in [bookings-2026-11.md](./bookings-2026-11.md).
 - **The brand sheet.** The slate-teal hairline's exact colour is described in the lane spec as approximate until the client confirms it; this audit did not compare it with the client's own brand sheet or the licensed display typeface (Italiana stands in for it).
 - **Search and share previews.** Outside this audit (not part of the visual design).
 - **Dark mode and print.** Not applicable: light only by client decision (a dark colour preference was loaded only to confirm it is ignored).
