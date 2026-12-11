@@ -2470,14 +2470,6 @@
     ],
     [
       "gms-lead",
-      "wxproducts.systems.merge"
-    ],
-    [
-      "gms-lead",
-      "wxproducts.systems.close"
-    ],
-    [
-      "gms-lead",
       "wxproducts.products.export"
     ],
     [

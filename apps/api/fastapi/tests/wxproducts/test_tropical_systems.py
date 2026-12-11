@@ -411,9 +411,14 @@ def test_systems_manage_is_a_registered_key_granted_to_gms_leads():
 
     assert "wxproducts.systems.manage" in ALL_PERMISSION_KEYS
     assert ("gms-lead", "wxproducts.systems.manage") in LATE_BUNDLE_KEYS
+    from src.auth.permissions import DEFAULT_ROLES
+
     for key in ("wxproducts.systems.merge", "wxproducts.systems.close"):
         assert key in ALL_PERMISSION_KEYS
-        assert ("gms-lead", key) in LATE_BUNDLE_KEYS
+        # Default role, never a late key: the seeder must not grant it to a gms-lead
+        # that no longer holds systems.manage.
+        assert ("gms-lead", key) not in LATE_BUNDLE_KEYS
+        assert key in DEFAULT_ROLES["gms-lead"][1]
 
 
 def test_each_action_needs_its_own_key():
@@ -440,6 +445,13 @@ def test_each_action_needs_its_own_key():
         update(name="Kirk", status="closed", closed_reason="dissipated")
     ) == [manage, close]
     assert required_system_keys(update()) == [manage]
+    other = "00000000-0000-4000-8000-000000000001"
+    assert required_system_keys(update(continued_as_id=other)) == [merge]
+    assert required_system_keys(update(closed_reason="merged")) == [merge]
+    assert required_system_keys(update(name="Kirk", continued_as_id=other)) == [
+        manage,
+        merge,
+    ]
 
 
 async def _user_headers(db: AsyncSession, *keys: str) -> dict[str, str]:
@@ -481,6 +493,16 @@ async def test_renaming_and_closing_need_the_systems_manage_permission(
     assert cannot_close.status_code == 403
     renamed = await async_client.patch(url, headers=manager, json={"name": "Kirk"})
     assert renamed.status_code == 200
+    # Merging needs systems.merge: manage alone and close alone are both refused.
+    merge_body = {
+        "status": "closed",
+        "closed_reason": "merged",
+        "continued_as_id": str(uuid4()),
+    }
+    closer_only = await _user_headers(db_async, "wxproducts.systems.close")
+    for headers in (manager, closer_only):
+        refused = await async_client.patch(url, headers=headers, json=merge_body)
+        assert refused.status_code == 403
     closer = await _user_headers(db_async, "wxproducts.systems.close")
     closed = await async_client.patch(
         url,
