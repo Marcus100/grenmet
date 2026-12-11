@@ -19,6 +19,7 @@ import logging
 
 from fastapi.concurrency import run_in_threadpool
 from limits import parse
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import app_service
@@ -37,6 +38,7 @@ from src.auth.lockout import (
     sign_in_locked,
 )
 from src.auth.models import User
+from src.auth.modern_models import AuthChallenge
 from src.auth.user_queries import get_user_by_email
 from src.email_config import email_settings
 from src.exceptions import AppException
@@ -97,18 +99,17 @@ async def start_code(*, session: AsyncSession, user: User, new_email: str) -> No
 
     The reply is the same whether or not another account already uses the address, so
     it is not a way to find registered addresses: for a taken address nothing is sent
-    and the change later fails as a wrong code. Counted against ``ATTEMPT_LIMIT`` and
-    limited per mailbox by the same cooldown and hourly cap as sign-in codes."""
+    and the change later fails as a wrong code. Counted against ``ATTEMPT_LIMIT``
+    (429, it is the account's own limit) and limited per mailbox by the same cooldown
+    and hourly cap as sign-in codes, which answer 200 and send nothing."""
     await require_attempt(user)
     key = normalised_address(new_email)
+    # A mailbox that is cooling down or capped gets the same 200 as success and no
+    # mail, so the reply says nothing about a code recently sent to it.
     if not await email_code_cooldown.allow(key):
-        raise EmailChangeRateLimitedError(
-            "Wait a minute before asking for another code."
-        )
+        return
     if not await email_code_send_limit.allow(key):
-        raise EmailChangeRateLimitedError(
-            "Too many codes were requested. Try again later."
-        )
+        return
     if new_email.casefold() == user.email.casefold():
         return
     if await get_user_by_email(session=session, email=new_email) is not None:
@@ -155,6 +156,17 @@ async def require_new_address_code(
         raise AppException("That code is wrong or has expired. Request a new one.", 400)
     await session.delete(challenge)
     await reset_sign_in(user.email, SIGNED_IN)
+
+
+async def forget_pending_codes(session: AsyncSession, user: User) -> None:
+    """Delete every email-change code this account still has outstanding, so a code
+    sent to another address cannot finish a later change. Called when a change
+    completes, in the caller's transaction."""
+    await session.execute(
+        delete(AuthChallenge).where(
+            AuthChallenge.user_id == user.id, AuthChallenge.purpose == CODE_PURPOSE
+        )
+    )
 
 
 def notify_old_address(session: AsyncSession, *, old_email: str) -> None:

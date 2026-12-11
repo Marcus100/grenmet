@@ -330,12 +330,13 @@ async def test_name_change_tells_nobody(async_client, db_async):
     assert await _notices_to(db_async, old_email) == []
 
 
-async def test_code_requests_are_rate_limited_per_mailbox(
+async def test_a_cooling_mailbox_gets_the_same_reply_and_no_second_mail(
     async_client, db_async, monkeypatch
 ):
+    """The cooldown must not tell whether a code was just sent to a mailbox."""
     user = await make_user(db_async)
     headers = await _headers(db_async, user)
-    _capture_code_emails(monkeypatch)
+    sent = _capture_code_emails(monkeypatch)
     # The real cooldown is Redis-backed; CI has no Redis, so use a stand-in.
     monkeypatch.setattr(email_change_module, "email_code_cooldown", _OncePerKey())
     new_email = random_email()
@@ -347,8 +348,29 @@ async def test_code_requests_are_rate_limited_per_mailbox(
         START_CODE, json={"email": new_email}, headers=headers
     )
 
-    assert first.status_code == 200
-    assert second.status_code == 429
+    assert first.status_code == second.status_code == 200
+    assert first.json() == second.json()
+    assert len(sent) == 1
+
+
+async def test_a_completed_change_expires_the_other_pending_codes(
+    async_client, db_async, monkeypatch
+):
+    user = await make_user(db_async)
+    headers = await _headers(db_async, user)
+    sent = _capture_code_emails(monkeypatch)
+    other_address = random_email()
+    await async_client.post(START_CODE, json={"email": other_address}, headers=headers)
+    other_code = sent[0][1]
+    assert (
+        await _change(async_client, headers, sent, random_email())
+    ).status_code == 200
+
+    stale = await async_client.patch(
+        ME, json={"email": other_address, "email_code": other_code}, headers=headers
+    )
+
+    assert stale.status_code == 400
 
 
 async def test_email_change_code_cannot_sign_in(async_client, db_async, monkeypatch):

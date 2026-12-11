@@ -103,8 +103,8 @@ function EmailChangedNotice({
   if (value !== EMAIL_CHANGED_NOTICE) return null;
   return (
     <div className={`${noticeBoxClass} max-w-md`} role="status">
-      Your email was changed. Use "Verify" under Sign-in methods to confirm the
-      new address with a code. Your other devices were signed out.
+      Your email was changed to the address you confirmed with the code. Your
+      other devices were signed out.
     </div>
   );
 }

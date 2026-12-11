@@ -472,6 +472,7 @@ async def update_user_me(
         if keep_session_id is not None:
             ended = ended.where(AuthSession.id != keep_session_id)
         await session.execute(ended)
+        await email_change.forget_pending_codes(session, current_user)
         email_change.notify_old_address(session, old_email=old_email)
     before = {key: getattr(current_user, key) for key in user_data}
     for key, value in user_data.items():

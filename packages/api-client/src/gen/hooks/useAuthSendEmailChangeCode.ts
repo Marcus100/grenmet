@@ -52,7 +52,7 @@ export function authSendEmailChangeCodeMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Email a six-digit code to the NEW address (`email`). Needs a recent sign-in or "Confirm it's you" (403 `recent_sign_in_required`). Send the code back as email_code with PATCH /auth/users/me; the address changes only then. The reply is the same for an address another account uses (nothing is sent). Counts toward 10 email-change attempts an hour.
+ * @description Email a six-digit code to the NEW address (`email`). Needs a recent sign-in or "Confirm it's you" (403 `recent_sign_in_required`). Send the code back as email_code with PATCH /auth/users/me; the address changes only then. The reply is the same for an address another account uses or a mailbox that was just sent a code (nothing is sent). Counts toward 10 email-change attempts an hour (429).
  * @summary Send a code to change the email address
  * {@link /api/v1/auth/users/me/email-change/code}
  */
