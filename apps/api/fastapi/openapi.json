@@ -17255,7 +17255,7 @@
           "bookings"
         ],
         "summary": "Enter a booking for a customer",
-        "description": "The business books a slot itself: a phone call, a walk-in or an appointment re-entered from another system. Requires an `Idempotency-Key` header (same key and body replays the first answer with `Idempotency-Replayed: true`, same key with another body is 409). The booking is `confirmed` with no deposit and is never limited by lead time, horizon or weekly hours, but a provider's time cannot be double-booked (409). `customer_email` is optional; the customer is emailed only when `send_confirmation` is true.",
+        "description": "The business books a slot itself: a phone call, a walk-in or an appointment re-entered from another system. Requires an `Idempotency-Key` header (same key and body replays the first answer with `Idempotency-Replayed: true`, same key with another body is 409). The booking is `confirmed` with no deposit and is never limited by lead time, horizon or weekly hours, but a provider's time cannot be double-booked (409). `customer_email` is optional; the customer is emailed only when `send_confirmation` is true. A member needs `bookings.bookings.create` (owners and admins hold it); an API key needs `bookings.write`.",
         "operationId": "bookingsCreateStudioBooking",
         "security": [
           {
@@ -18988,7 +18988,7 @@
           "bookings"
         ],
         "summary": "Read the business's private notes about a customer",
-        "description": "Colour formula, allergies, preferences: what staff keep about the person. For a signed-in member of the organisation only: an API key is refused, and the notes are never on a public page, a booking read or an email. Another business's customer is 404. At most 60 requests a minute.",
+        "description": "Colour formula, allergies, preferences: what staff keep about the person. For a signed-in member of the organisation only: an API key is refused, and the notes are never on a public page, a booking read or an email. Another business's customer is 404. At most 60 requests a minute. Needs `bookings.notes.read` (owners, admins and members given the Customer notes role).",
         "operationId": "bookingsGetCustomerNotes",
         "security": [
           {
@@ -19113,7 +19113,7 @@
           "bookings"
         ],
         "summary": "Replace the business's private notes about a customer",
-        "description": "Any signed-in member may write them (a stylist records a formula). Plain text up to 2000 characters; blank clears them. Erasing the contact clears them too, and merging two contacts keeps both customers' notes. An erased customer takes no new notes (409). An API key is refused. At most 30 requests a minute.",
+        "description": "Any signed-in member may write them (a stylist records a formula). Plain text up to 2000 characters; blank clears them. Erasing the contact clears them too, and merging two contacts keeps both customers' notes. An erased customer takes no new notes (409). An API key is refused. At most 30 requests a minute. Needs `bookings.notes.write` (owners, admins and members given the Customer notes role).",
         "operationId": "bookingsSetCustomerNotes",
         "security": [
           {
@@ -19260,7 +19260,7 @@
           "bookings"
         ],
         "summary": "Every saved version of a customer's private notes",
-        "description": "Newest first, at most 50: the text as saved (null when cleared), whether a team member saved it or two customers were merged, who and when. The same rules as the notes: a signed-in member only, never an API key; another business's customer is 404. Erasing the contact deletes every version. At most 60 requests a minute.",
+        "description": "Newest first, at most 50: the text as saved (null when cleared), whether a team member saved it or two customers were merged, who and when. The same rules as the notes: a signed-in member only, never an API key; another business's customer is 404. Erasing the contact deletes every version. At most 60 requests a minute. Needs `bookings.notes.read` (owners, admins and members given the Customer notes role).",
         "operationId": "bookingsGetCustomerNoteHistory",
         "security": [
           {
@@ -19614,7 +19614,7 @@
           "bookings"
         ],
         "summary": "Confirm a booking request",
-        "description": "Accepts a `pending` request and emails the customer. It becomes `confirmed`, or, when a card payment is due only after acceptance (`pay_after_acceptance` with a deposit not yet paid), `pending_payment`: the payment hold starts now and paying confirms it. 409 for any other status, including one still waiting for its payment.",
+        "description": "Accepts a `pending` request and emails the customer. It becomes `confirmed`, or, when a card payment is due only after acceptance (`pay_after_acceptance` with a deposit not yet paid), `pending_payment`: the payment hold starts now and paying confirms it. 409 for any other status, including one still waiting for its payment. A member needs `bookings.bookings.confirm` (owners and admins hold it); an API key needs `bookings.write`.",
         "operationId": "bookingsConfirmStudioBooking",
         "security": [
           {
@@ -19736,7 +19736,7 @@
           "bookings"
         ],
         "summary": "Move a booking to another time",
-        "description": "Moves a `pending` or `confirmed` booking to a new start with the same provider and service, and emails the customer. Staff are not held to opening hours, lead time or the horizon, but the time must be in the future, on a whole minute and free (409 on a clash, 409 for any other status, 422 for a time in the past or with seconds). The same time again changes nothing.",
+        "description": "Moves a `pending` or `confirmed` booking to a new start with the same provider and service, and emails the customer. Staff are not held to opening hours, lead time or the horizon, but the time must be in the future, on a whole minute and free (409 on a clash, 409 for any other status, 422 for a time in the past or with seconds). The same time again changes nothing. A member needs `bookings.bookings.reschedule` (owners and admins hold it); an API key needs `bookings.write`.",
         "operationId": "bookingsRescheduleStudioBooking",
         "security": [
           {
@@ -20262,7 +20262,7 @@
           "bookings"
         ],
         "summary": "Decline a booking request",
-        "description": "Cancels a `pending` request with a reason, releases the slot, refunds any captured deposit and emails the customer. 409 for any other status.",
+        "description": "Cancels a `pending` request with a reason, releases the slot, refunds any captured deposit and emails the customer. 409 for any other status. A member needs `bookings.bookings.decline` (owners and admins hold it); an API key needs `bookings.write`.",
         "operationId": "bookingsDeclineStudioBooking",
         "security": [
           {
@@ -20394,7 +20394,7 @@
           "bookings"
         ],
         "summary": "Cancel a booking as the business",
-        "description": "Cancels an active booking with a reason, releases the slot and emails the customer. A captured deposit is refunded unless the booking starts inside `cancel_cutoff_hours`; `refund_deposit` overrides that. 409 when the booking is already finished.",
+        "description": "Cancels an active booking with a reason, releases the slot and emails the customer. A captured deposit is refunded unless the booking starts inside `cancel_cutoff_hours`; `refund_deposit` overrides that. 409 when the booking is already finished. A member needs `bookings.bookings.cancel` (owners and admins hold it); an API key needs `bookings.write`.",
         "operationId": "bookingsCancelStudioBooking",
         "security": [
           {
@@ -20526,7 +20526,7 @@
           "bookings"
         ],
         "summary": "Mark a booking as a no-show",
-        "description": "Moves a `confirmed` booking to `no_show`. 409 for any other status.",
+        "description": "Moves a `confirmed` booking to `no_show`. 409 for any other status. A member needs `bookings.bookings.no_show` (owners and admins hold it); an API key needs `bookings.write`.",
         "operationId": "bookingsNoShowStudioBooking",
         "security": [
           {
@@ -20648,7 +20648,7 @@
           "bookings"
         ],
         "summary": "Mark a booking as completed",
-        "description": "Moves a `confirmed` booking to `completed` and queues the customer's reward when they have a linked account. 409 for any other status.",
+        "description": "Moves a `confirmed` booking to `completed` and queues the customer's reward when they have a linked account. 409 for any other status. A member needs `bookings.bookings.complete` (owners and admins hold it); an API key needs `bookings.write`.",
         "operationId": "bookingsCompleteStudioBooking",
         "security": [
           {
@@ -48401,7 +48401,7 @@
           "contacts"
         ],
         "summary": "Record a consent decision",
-        "description": "Appends a grant or revocation; earlier decisions are kept.",
+        "description": "Appends a grant or revocation; earlier decisions are kept. A consent recorded here is always sourced `manual` (staff-recorded); any `source` in the body is ignored.",
         "operationId": "contactsSetOrgContactConsent",
         "security": [
           {
@@ -100616,7 +100616,7 @@
           "opspicture"
         ],
         "summary": "Current operations picture",
-        "description": "Every section of the organisation's operations picture in one call: the active aerodrome and wind-shear warnings today. A section whose product the organisation has not switched on is returned empty.",
+        "description": "Every section of the organisation's operations picture in one call: the active aerodrome and wind-shear warnings, open incidents and the ops log. A section whose product the organisation has not switched on, or whose source module's read permission the caller lacks (the ops log), is returned empty with enabled false.",
         "operationId": "opspictureGetPicture",
         "security": [
           {
@@ -119897,13 +119897,6 @@
           "granted": {
             "type": "boolean",
             "title": "Granted"
-          },
-          "source": {
-            "type": "string",
-            "maxLength": 40,
-            "minLength": 1,
-            "title": "Source",
-            "default": "manual"
           }
         },
         "type": "object",

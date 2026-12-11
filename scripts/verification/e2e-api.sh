@@ -151,6 +151,8 @@ case "${1:-}" in
     "${run[@]}" python scripts/seed_e2e_hr.py
     # The CAP approval policy the warning desk needs (apps/web/gaa-admin/e2e).
     "${run[@]}" python scripts/seed_e2e_cap.py
+    # The passkey flags (local only) of the passkey journey (apps/web/auth/e2e).
+    "${run[@]}" python scripts/seed_e2e_passkeys.py
     ;;
   reset-wis2)
     # Empties the register's observations and the send log (the eRegister journey).

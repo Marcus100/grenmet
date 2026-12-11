@@ -19,6 +19,19 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
     {
         # Events (ADR-0044 decision 3). Refunds and team management are separate
         # roles so a manager can see settlement without issuing refunds.
+        # Default for every Bookings member (#3424 B7): the private customer notes, which
+        # any signed-in member could use before they had keys. An admin can take the
+        # grant away from a member.
+        "bookings-member": frozenset({"bookings.notes.read", "bookings.notes.write"}),
+        # Bookings studio actions (#3424 B7): one key each, so a member can be given
+        # exactly one. Owners and admins hold them all without a grant.
+        "bookings-bookings-create": frozenset({"bookings.bookings.create"}),
+        "bookings-bookings-confirm": frozenset({"bookings.bookings.confirm"}),
+        "bookings-bookings-reschedule": frozenset({"bookings.bookings.reschedule"}),
+        "bookings-bookings-decline": frozenset({"bookings.bookings.decline"}),
+        "bookings-bookings-cancel": frozenset({"bookings.bookings.cancel"}),
+        "bookings-bookings-no-show": frozenset({"bookings.bookings.no_show"}),
+        "bookings-bookings-complete": frozenset({"bookings.bookings.complete"}),
         "events-door": frozenset({"events.door.scan"}),
         "events-till": frozenset({"events.tickets.sell"}),
         "events-manager": frozenset(
@@ -33,6 +46,13 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
         ),
         "events-refunds": frozenset({"events.refunds.issue", "events.orders.cancel"}),
         "events-team": frozenset({"events.team.manage"}),
+        # Contacts (#3424): one bundle per write key; owners and admins hold them all.
+        "contacts-team": frozenset({"contacts.team.manage"}),
+        "contacts-contacts-create": frozenset({"contacts.contacts.create"}),
+        "contacts-contacts-update": frozenset({"contacts.contacts.update"}),
+        "contacts-consents-write": frozenset({"contacts.consents.write"}),
+        "contacts-contacts-merge": frozenset({"contacts.contacts.merge"}),
+        "contacts-contacts-erase": frozenset({"contacts.contacts.erase"}),
         # Printix (ADR-0060 organiser amendment). The organiser sets up events; the
         # gate lead only makes and cancels gate codes on event night.
         "ticketing-organiser": frozenset(
@@ -105,10 +125,39 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
     }
 )
 
+#: Bundles granted to every member of an organisation that holds the product, once
+#: (``grants.ensure_default_grants``): invitation accepted, member added, product
+#: switched on, and a data migration for members who already exist. An organisation
+#: admin can still revoke one from a member; it is then not granted again (any grant row
+#: of that bundle, live or ended, counts as already granted).
+DEFAULT_BUNDLES: MappingProxyType[str, str] = MappingProxyType(
+    {"bookings": "bookings-member"}
+)
+
 #: Human copy for each bundle: ``(label, description)``. One source of truth for
 #: every screen that lists roles; a registry test requires an entry per bundle.
 BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
     {
+        "bookings-member": (
+            "Customer notes",
+            "Read and write the private notes about customers.",
+        ),
+        "bookings-bookings-create": (
+            "Create bookings",
+            "Create a booking for a customer.",
+        ),
+        "bookings-bookings-confirm": ("Confirm bookings", "Confirm pending bookings."),
+        "bookings-bookings-reschedule": (
+            "Reschedule bookings",
+            "Move bookings to another time.",
+        ),
+        "bookings-bookings-decline": ("Decline bookings", "Decline pending bookings."),
+        "bookings-bookings-cancel": ("Cancel bookings", "Cancel bookings."),
+        "bookings-bookings-no-show": ("Mark no-shows", "Mark bookings as no-shows."),
+        "bookings-bookings-complete": (
+            "Complete bookings",
+            "Mark bookings as completed.",
+        ),
         "events-door": ("Door staff", "Scan tickets at the door."),
         "events-till": ("Ticket seller", "Sell tickets at the till."),
         "events-manager": (
@@ -120,6 +169,30 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
             "Issue refunds on ticket sales and cancel orders.",
         ),
         "events-team": ("Team manager", "Give and remove Events roles for others."),
+        "contacts-team": (
+            "Contacts team manager",
+            "Give and remove Contacts roles for others.",
+        ),
+        "contacts-contacts-create": (
+            "Add contacts",
+            "Add contacts to the contact book.",
+        ),
+        "contacts-contacts-update": (
+            "Edit contacts",
+            "Edit a contact's name and phone.",
+        ),
+        "contacts-consents-write": (
+            "Record consents",
+            "Record a contact's consent decisions.",
+        ),
+        "contacts-contacts-merge": (
+            "Merge contacts",
+            "Merge two contact records into one.",
+        ),
+        "contacts-contacts-erase": (
+            "Erase contacts",
+            "Erase a contact's personal data (irreversible).",
+        ),
         "ticketing-organiser": (
             "Organiser",
             "Set up events, import tickets and make gate codes.",

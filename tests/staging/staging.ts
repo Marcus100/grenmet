@@ -6,6 +6,7 @@ import {
   SLOW_PAINT_DEADLINE_MS,
   scrollsSideways,
 } from "./network-profile";
+import { fillSecret } from "./secret-fill";
 
 /**
  * Shared fixtures for the staging journeys. playwright.config.ts reads the
@@ -25,6 +26,12 @@ export interface StagingOptions {
    * on (#2899); never printed.
    */
   account: StagingAccount | undefined;
+  /**
+   * The admin console test account (#2902): a non-superuser holding only the
+   * console keys (app.barrels-admin.access, user.read.all, audit.entries.read).
+   * Undefined skips the admin journeys. Separate from `account`. Never printed.
+   */
+  adminAccount: StagingAccount | undefined;
   /** The staging basic-auth gate, for browser contexts a spec opens itself. */
   basicAuth: { username: string; password: string } | undefined;
   /**
@@ -117,6 +124,7 @@ export const test = base.extend<StagingOptions & { slowNetwork: undefined }>({
     { auto: true },
   ],
   account: [undefined, { option: true }],
+  adminAccount: [undefined, { option: true }],
   requireAccount: [false, { option: true }],
   stagingDomain: ["staging.barrels.gd", { option: true }],
   basicAuth: [undefined, { option: true }],
@@ -188,9 +196,13 @@ export async function signInWithPassword(
 ): Promise<void> {
   await openPasswordSignIn(page);
   const email = page.getByLabel(EMAIL).first();
-  await email.fill(account.email);
+  await fillSecret(email, account.email, "the email field");
   await expect(email).toHaveValue(account.email);
-  await page.getByLabel(PASSWORD).first().fill(account.password);
+  await fillSecret(
+    page.getByLabel(PASSWORD).first(),
+    account.password,
+    "the password field"
+  );
   // Retries, so a late reset of the form is caught before submitting.
   await expect(email).toHaveValue(account.email);
   await page.getByRole("button", { name: SIGN_IN }).click();
@@ -226,7 +238,7 @@ async function enterAuthenticatorCode(
   const code = await claimTotp(secret, {
     onWait: (ms) => test.info().setTimeout(test.info().timeout + ms),
   });
-  await field.fill(code);
+  await fillSecret(field, code, "the authenticator code field");
   await page.getByRole("button", { name: VERIFY_AND_SIGN_IN }).click();
 }
 
