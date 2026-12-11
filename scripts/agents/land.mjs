@@ -901,6 +901,14 @@ function disarm(gh, report) {
   }
 }
 
+/** Disarms auto-merge; a PR that is still queued must be removed by hand. */
+function disarmedNote(gh, report) {
+  const note = disarm(gh, report);
+  return queueState(gh, report)?.queued
+    ? `${note}; the PR is still queued, remove it from the merge queue by hand now`
+    : note;
+}
+
 function armedLine(note) {
   return `REFUSED: the PR is armed for auto-merge but not in the merge queue (a later push would merge unreviewed); ${note}; wait for green checks, run land again`;
 }
@@ -978,7 +986,7 @@ function confirmMerged(report, gh, wait) {
     // reviewed and pinned; a push after the merge command is not that head.
     if (after.headRefOid !== report.head) {
       const note =
-        after.state === "OPEN" ? disarm(gh, report) : "nothing to disarm";
+        after.state === "OPEN" ? disarmedNote(gh, report) : "nothing to disarm";
       return {
         exitCode: EXIT.MERGE_UNCONFIRMED,
         line: `NOT CONFIRMED: the PR head is ${clean(after.headRefOid)} (state ${clean(after.state)}), not the reviewed ${clean(report.head)}; ${note}; check by hand and review the new head`,
@@ -998,7 +1006,7 @@ function confirmMerged(report, gh, wait) {
   }
   return {
     exitCode: EXIT.WAIT,
-    line: `QUEUED: the PR is still in the merge queue after ${QUEUE_WAIT_MINUTES} min (or GitHub could not say); the queue merges it when its checks pass, check again with: node scripts/agents/land.mjs ${report.number}`,
+    line: `QUEUED: the PR is still in the merge queue after ${QUEUE_WAIT_MINUTES} min (or GitHub could not say); the queue merges it when its checks pass, check again with: node scripts/agents/land.mjs ${report.number} --head ${report.head}`,
   };
 }
 
@@ -1048,13 +1056,13 @@ function settledState(pull, options, gh) {
     if (queued === true)
       return {
         exitCode: EXIT.WAIT,
-        line: `QUEUED: the PR is in the merge queue; nothing was changed. The queue merges it when its checks pass; check again with: node scripts/agents/land.mjs ${options.number}`,
+        line: `QUEUED: the PR is in the merge queue; nothing was changed. The queue merges it when its checks pass; check again with: node scripts/agents/land.mjs ${options.number} --head ${options.head ?? "<reviewed sha>"}`,
       };
     // --merge must not guess: an unreadable queue state could re-issue the merge.
     if (queued === null && options.merge)
       return {
         exitCode: EXIT.WAIT,
-        line: `QUEUED-UNKNOWN: GitHub could not say whether the PR is queued; nothing was changed. Check again with: node scripts/agents/land.mjs ${options.number}`,
+        line: `QUEUED-UNKNOWN: GitHub could not say whether the PR is queued; nothing was changed. Check again with: node scripts/agents/land.mjs ${options.number} --head ${options.head ?? "<reviewed sha>"}`,
       };
   }
   return null;

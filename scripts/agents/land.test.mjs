@@ -55,6 +55,9 @@ const FULL_HEAD = /full 40-character/u;
 const NOT_CONFIRMED_MERGED =
   /^NOT CONFIRMED: the PR head is b{40} \(state MERGED\), not the reviewed a{40}/mu;
 const NOT_CONFIRMED_QUEUED = /NOT CONFIRMED: the PR head is b{40}/u;
+const STILL_QUEUED =
+  /the PR is still queued, remove it from the merge queue by hand/u;
+const REVIEWED_HINT = /land\.mjs 7 --head <reviewed sha>/u;
 const READY = /^READY$/mu;
 const DISABLED_OK = /auto-merge was disabled/u;
 const ARMED =
@@ -185,6 +188,7 @@ function fakeGh({
   graphqlFails = false,
   graphqlFailsAlways = false,
   mergedHead,
+  queuedHead,
 } = {}) {
   const calls = [];
   const state = { enqueued: false, merged: false, polls: 0, views: 0 };
@@ -236,6 +240,8 @@ function fakeGh({
           mergedAt: MERGED_AT,
           state: "MERGED",
         });
+      if (state.enqueued && queuedHead)
+        return ok({ ...pr, headRefOid: queuedHead });
       return ok(state.views >= 2 && secondView ? { ...pr, ...secondView } : pr);
     }
     if (group === "pr" && action === "checks")
@@ -637,6 +643,14 @@ test("a merged or queued head that is not the reviewed head is never reported as
   });
   assert.equal(queued.exitCode, EXIT.MERGE_UNCONFIRMED);
   assert.match(queued.text, NOT_CONFIRMED_QUEUED);
+  // A push to a queued PR: say it is still queued, never only "disabled".
+  const pushed = land(["7", "--merge"], {
+    queue: { forever: true, polls: 3 },
+    queuedHead: OLD,
+  });
+  assert.equal(pushed.exitCode, EXIT.MERGE_UNCONFIRMED);
+  assert.match(pushed.text, STILL_QUEUED);
+  assert.match(land(["7"], { alreadyQueued: true }).text, REVIEWED_HINT);
 });
 
 test("a queue entry that appears late is found within the grace polls", () => {
