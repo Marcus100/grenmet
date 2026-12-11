@@ -135,20 +135,40 @@ function readPending(
   return null;
 }
 
+/** The return address without `code`, `state` and the error parameters. */
+export function cleanCallbackUrl(location: string): string {
+  const url = new URL(location);
+  for (const name of ["code", "state", "error", "error_description"]) {
+    url.searchParams.delete(name);
+  }
+  return url.toString();
+}
+
+/** Swaps the address in the history for `url` (the browser's `history.replaceState`). */
+export type ReplaceUrl = (url: string) => void;
+
 /**
  * Reads the return from auth.barrels.gd. The stored attempt is removed on every
  * call that sees a `code` or an `error`, so a replayed or forged return finds
  * nothing to match.
+ *
+ * Requirement (ADR-0086): the code is a bearer secret while it lives (60 s), so
+ * on every return that carries `code` or `error`, valid or not, `replaceUrl` is
+ * called with the cleaned address before this function returns, and so before
+ * any request, error report or analytics event can read the address. A caller
+ * passes `(url) => history.replaceState(null, "", url)`.
  */
 export function readCallback(
   location: string,
-  storage: PendingStorage
+  storage: PendingStorage,
+  replaceUrl: ReplaceUrl
 ): CallbackResult {
   const params = new URL(location).searchParams;
   const code = params.get("code");
   if (!(code || params.has("error"))) {
     return { kind: "none" };
   }
+  replaceUrl(cleanCallbackUrl(location));
   const pending = readPending(storage);
   const state = params.get("state");
   if (!(code && pending && state && state === pending.state)) {

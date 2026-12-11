@@ -68,11 +68,26 @@ decided that one front door is worth it.
   useless without the verifier, which stays in the app's per-tab storage and goes
   only to the API over TLS. State ties the return to the tab that started it and
   is checked and cleared once.
+- **The return address is scrubbed (requirement for every app that signs in this
+  way).** Until it is redeemed the code in the address is a bearer secret: anyone
+  who can send a signed-in person a `/continue` link with their own challenge and
+  the registered redirect URI gets a code issued silently, and whoever reads the
+  address on the return page (error reporting, analytics, an extension) could
+  redeem it. So on every return that carries `code` or `error`, valid or not, the
+  app replaces the address in the history with a cleaned one (`code`, `state`,
+  `error` and `error_description` removed) before any request, error report or
+  analytics event, and never logs or reports the address. `readCallback` in
+  `packages/pwa-kit` enforces this by requiring a `replaceUrl` callback it calls
+  before returning, and each app's tests assert it.
 - **Rate limits and CORS.** The redeem keeps `60/minute` keyed by
   `handoff_redeem_address`; the start keeps `60/minute`. No CORS origin is added:
   a phone app's origin is already allowed for its own sign-in routes (ADR-0061).
 - **Registration.** `AppDefinition` refuses, at construction, a public client
-  with a secret, with no redirect URIs, with a non-https URI, or in staff scope.
+  with a secret, with no redirect URIs, in staff scope, or with a redirect URI
+  that carries credentials (`user:pass@`), a query or a fragment, is not https on
+  the app's own origin (`url`), or is `http` loopback outside the `local`
+  environment. A code issued to a public client is refused by a confidential
+  redeem of the same app, so a registry change cannot downgrade a live code.
 - **Redeem reply.** The same `SessionLoginResponse` the email-code verify
   returns, so each app's session handling (ADR-0061 decision 2) stays as it is
   until a later step changes lifetimes.

@@ -10,6 +10,8 @@ import {
   startSignIn,
 } from "./sign-in-client";
 
+const SECRET_PARAMS = /code=|state=|error=/u;
+const noScrub = () => undefined;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/u;
 
 const config = {
@@ -99,17 +101,18 @@ describe("readCallback", () => {
   it("returns the code and verifier when state matches, once", async () => {
     const { state, storage } = await pending();
     const back = `${config.redirectUri}?code=one-use&state=${state}`;
-    const result = readCallback(back, storage);
+    const result = readCallback(back, storage, noScrub);
     expect(result).toMatchObject({ code: "one-use", kind: "code", state });
     expect(storage.size()).toBe(0);
-    expect(readCallback(back, storage)).toEqual({ kind: "invalid" });
+    expect(readCallback(back, storage, noScrub)).toEqual({ kind: "invalid" });
   });
 
   it("refuses a state mismatch and still ends the attempt", async () => {
     const { storage } = await pending();
     const result = readCallback(
       `${config.redirectUri}?code=one-use&state=other`,
-      storage
+      storage,
+      noScrub
     );
     expect(result).toEqual({ kind: "invalid" });
     expect(storage.size()).toBe(0);
@@ -117,20 +120,30 @@ describe("readCallback", () => {
 
   it("refuses a return with no state, no pending attempt, or an error", async () => {
     const { storage } = await pending();
-    expect(readCallback(`${config.redirectUri}?code=x`, storage)).toEqual({
+    expect(
+      readCallback(`${config.redirectUri}?code=x`, storage, noScrub)
+    ).toEqual({
       kind: "invalid",
     });
     expect(
-      readCallback(`${config.redirectUri}?code=x&state=y`, memoryStorage())
+      readCallback(
+        `${config.redirectUri}?code=x&state=y`,
+        memoryStorage(),
+        noScrub
+      )
     ).toEqual({ kind: "invalid" });
     const second = await pending();
     expect(
-      readCallback(`${config.redirectUri}?error=access_denied`, second.storage)
+      readCallback(
+        `${config.redirectUri}?error=access_denied`,
+        second.storage,
+        noScrub
+      )
     ).toEqual({ kind: "invalid" });
   });
 
   it("ignores a page load that is not a sign-in return", () => {
-    expect(readCallback(config.redirectUri, memoryStorage())).toEqual({
+    expect(readCallback(config.redirectUri, memoryStorage(), noScrub)).toEqual({
       kind: "none",
     });
   });
@@ -139,8 +152,55 @@ describe("readCallback", () => {
     const storage = memoryStorage();
     storage.setItem("barrels:sign-in:pending", "{not json");
     expect(
-      readCallback(`${config.redirectUri}?code=x&state=y`, storage)
+      readCallback(`${config.redirectUri}?code=x&state=y`, storage, noScrub)
     ).toEqual({ kind: "invalid" });
+  });
+});
+
+describe("readCallback URL scrubbing", () => {
+  const dirty = `${config.redirectUri}?code=one-use&state=abc&x=1#top`;
+
+  it("replaces the address before returning, for a good return", () => {
+    const seen: string[] = [];
+    const storage = memoryStorage();
+    storage.setItem(
+      "barrels:sign-in:pending",
+      JSON.stringify({ state: "abc", verifier: "v" })
+    );
+    const result = readCallback(dirty, storage, (url) => seen.push(url));
+    expect(result.kind).toBe("code");
+    expect(seen).toEqual([`${config.redirectUri}?x=1#top`]);
+  });
+
+  it("scrubs a forged return and an error return too", () => {
+    const seen: string[] = [];
+    const record = (url: string) => seen.push(url);
+    expect(readCallback(dirty, memoryStorage(), record).kind).toBe("invalid");
+    expect(
+      readCallback(
+        `${config.redirectUri}?error=access_denied&state=abc`,
+        memoryStorage(),
+        record
+      ).kind
+    ).toBe("invalid");
+    expect(seen).toEqual([`${config.redirectUri}?x=1#top`, config.redirectUri]);
+    for (const url of seen) {
+      expect(url).not.toMatch(SECRET_PARAMS);
+    }
+  });
+
+  it("does not touch the address on an ordinary page load", () => {
+    const record = vi.fn();
+    readCallback(`${config.redirectUri}?x=1`, memoryStorage(), record);
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it("works with history.replaceState in the browser", () => {
+    window.history.replaceState(null, "", "/?code=c&state=s");
+    readCallback(window.location.href, memoryStorage(), (url) =>
+      window.history.replaceState(null, "", url)
+    );
+    expect(window.location.search).toBe("");
   });
 });
 
