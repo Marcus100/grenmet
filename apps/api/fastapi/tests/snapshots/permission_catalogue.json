@@ -1576,6 +1576,22 @@
       "audit_reads": false,
       "description": "View the bus admin portal"
     },
+    "user.date_of_birth.override": {
+      "binding": "global",
+      "entitlement": "user",
+      "risk": "privileged",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Set an earlier date of birth, or add one again after removal, for a person (audited, without the date)"
+    },
+    "user.date_of_birth.read": {
+      "binding": "global",
+      "entitlement": "user",
+      "risk": "privileged",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "View a person's date of birth (each view is audited, without the date; needs a fresh step-up sign-in)"
+    },
     "user.manage": {
       "binding": "global",
       "entitlement": "user",

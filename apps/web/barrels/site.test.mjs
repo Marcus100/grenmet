@@ -2337,6 +2337,10 @@ test("the fixed privacy bar offsets by the safe-area insets", () => {
 
 // Legal pages: plain-language terms and privacy, in the shared layout.
 const LEGAL_PAGES = ["terms/index.html", "privacy/index.html"];
+const LEGAL_UPDATED = {
+  "terms/index.html": "Last updated 1 December 2026",
+  "privacy/index.html": "Last updated 10 December 2026",
+};
 const FOOTER = /<footer class="site-footer">[\s\S]*?<\/footer>/u;
 const LOCAL_LINK = /\s(?:href|src)="(\/[^"#?]*)(?:[#?][^"]*)?"/gu;
 
@@ -2346,7 +2350,7 @@ test("terms and privacy pages have a title, one h1, the shared footer and legal 
     assert.match(html, TITLE_TAG_PRESENT, `${page} title`);
     assert.equal((html.match(H1_TAG) ?? []).length, 1, `${page} one h1`);
     assert.match(html, LEGAL_H1, page);
-    assert.ok(html.includes("Last updated 1 December 2026"), `${page} date`);
+    assert.ok(html.includes(LEGAL_UPDATED[page]), `${page} date`);
     assert.ok(
       html
         .replace(WHITESPACE_RUN, " ")

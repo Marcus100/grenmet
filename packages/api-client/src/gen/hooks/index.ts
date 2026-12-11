@@ -94,6 +94,11 @@ export {
   useAuthAdminListRoles,
 } from "./useAuthAdminListRoles.js";
 export {
+  authAdminReadDateOfBirthQueryKey,
+  authAdminReadDateOfBirthQueryOptions,
+  useAuthAdminReadDateOfBirth,
+} from "./useAuthAdminReadDateOfBirth.js";
+export {
   authAdminReadPersonQueryKey,
   authAdminReadPersonQueryOptions,
   useAuthAdminReadPerson,
@@ -118,6 +123,11 @@ export {
   authAdminRevokeRoleLinkMutationOptions,
   useAuthAdminRevokeRoleLink,
 } from "./useAuthAdminRevokeRoleLink.js";
+export {
+  authAdminSetDateOfBirthMutationKey,
+  authAdminSetDateOfBirthMutationOptions,
+  useAuthAdminSetDateOfBirth,
+} from "./useAuthAdminSetDateOfBirth.js";
 export {
   authAdminUpdateRoleMutationKey,
   authAdminUpdateRoleMutationOptions,

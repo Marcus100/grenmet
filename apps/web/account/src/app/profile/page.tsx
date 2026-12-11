@@ -109,19 +109,26 @@ function rowValues(
 ): {
   name: string;
   nameMissing: boolean;
+  dateOfBirth: string;
   phone: string;
   phoneMissing: boolean;
   username: string;
 } {
   let name = NOT_LOADED;
   let phone = NOT_LOADED;
+  let dateOfBirth = NOT_LOADED;
   let username = NOT_LOADED;
   if (profile) {
     name = profile.name_is_placeholder ? NOT_SET : fullName(profile);
     phone = profile.phone ?? NOT_SET;
+    // A date-only value is read in UTC so no time zone moves the day.
+    dateOfBirth = profile.date_of_birth
+      ? formatDate(profile.date_of_birth, "UTC")
+      : NOT_SET;
   }
   if (user) username = user.username ? `@${user.username}` : NOT_SET;
   return {
+    dateOfBirth,
     name,
     nameMissing: profile?.name_is_placeholder === true,
     phone,
@@ -225,6 +232,20 @@ export default async function PersonalInfoPage({
             }
             description={values.phone}
             title="Phone number"
+          />
+          <SettingsRow
+            action={
+              profile &&
+              !(profile.date_of_birth_ever_set && !profile.date_of_birth) ? (
+                <EditLink href="/profile/date-of-birth">
+                  {profile.date_of_birth
+                    ? "Change date of birth"
+                    : "Add your date of birth"}
+                </EditLink>
+              ) : null
+            }
+            description={values.dateOfBirth}
+            title="Date of birth"
           />
           <SettingsRow
             action={

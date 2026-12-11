@@ -332,6 +332,18 @@ export {
   authAdminListRolesStatus422Schema,
 } from "./authAdminListRolesSchema.js";
 export {
+  authAdminReadDateOfBirthErrorSchema,
+  authAdminReadDateOfBirthPathSchema,
+  authAdminReadDateOfBirthPathUserIdSchema,
+  authAdminReadDateOfBirthResponseSchema,
+  authAdminReadDateOfBirthStatus200Schema,
+  authAdminReadDateOfBirthStatus401Schema,
+  authAdminReadDateOfBirthStatus403Schema,
+  authAdminReadDateOfBirthStatus404Schema,
+  authAdminReadDateOfBirthStatus422Schema,
+  authAdminReadDateOfBirthStatus429Schema,
+} from "./authAdminReadDateOfBirthSchema.js";
+export {
   authAdminReadPersonErrorSchema,
   authAdminReadPersonPathSchema,
   authAdminReadPersonPathUserIdSchema,
@@ -389,6 +401,19 @@ export {
   authAdminRevokeRoleLinkStatus404Schema,
   authAdminRevokeRoleLinkStatus422Schema,
 } from "./authAdminRevokeRoleLinkSchema.js";
+export {
+  authAdminSetDateOfBirthBodySchema,
+  authAdminSetDateOfBirthErrorSchema,
+  authAdminSetDateOfBirthPathSchema,
+  authAdminSetDateOfBirthPathUserIdSchema,
+  authAdminSetDateOfBirthResponseSchema,
+  authAdminSetDateOfBirthStatus200Schema,
+  authAdminSetDateOfBirthStatus401Schema,
+  authAdminSetDateOfBirthStatus403Schema,
+  authAdminSetDateOfBirthStatus404Schema,
+  authAdminSetDateOfBirthStatus422Schema,
+  authAdminSetDateOfBirthStatus429Schema,
+} from "./authAdminSetDateOfBirthSchema.js";
 export {
   authAdminUpdateRoleBodySchema,
   authAdminUpdateRoleErrorSchema,
@@ -4816,6 +4841,8 @@ export { dashboardRequestSchema } from "./dashboardRequestSchema.js";
 export { dataFormatSchema } from "./dataFormatSchema.js";
 export { dataParameterSchema } from "./dataParameterSchema.js";
 export { dataRequestCreateSchema } from "./dataRequestCreateSchema.js";
+export { dateOfBirthStaffSetSchema } from "./dateOfBirthStaffSetSchema.js";
+export { dateOfBirthStaffViewSchema } from "./dateOfBirthStaffViewSchema.js";
 export { deductionCategorySchema } from "./deductionCategorySchema.js";
 export { deductionKindSchema } from "./deductionKindSchema.js";
 export { deductionLinePublicSchema } from "./deductionLinePublicSchema.js";

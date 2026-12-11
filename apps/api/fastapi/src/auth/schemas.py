@@ -1,4 +1,5 @@
 import uuid
+from datetime import date
 from typing import Annotated, Literal
 
 from pydantic import (
@@ -85,6 +86,20 @@ def clean_name(value: str) -> str:
     return " ".join((clean_reason(value) or "").split())
 
 
+MIN_BIRTH_YEAR = 1900
+
+
+def check_birth_date(value: date | None) -> date | None:
+    """A real birth date: not in the future (Grenada time) and not before 1900."""
+    if value is None:
+        return None
+    from src.auth.dob import today_in_grenada
+
+    if value > today_in_grenada() or value.year < MIN_BIRTH_YEAR:
+        raise ValueError("Enter a real date of birth")
+    return value
+
+
 class AccountProfileUpdate(BaseModel):
     """The fields a person fills in after a quick sign-up. A field left out is not
     changed; a blank or null ``phone`` removes the number. A one-word name is
@@ -102,6 +117,19 @@ class AccountProfileUpdate(BaseModel):
         max_length=40,
         description="With the country code, e.g. +1 473 440 1234. Stored as E.164.",
     )
+    date_of_birth: date | None = Field(
+        default=None,
+        description=(
+            "Optional, never asked at sign-up. Once set it can only be moved later; "
+            "an earlier date, or a re-add after removal, is refused (403). Null "
+            "removes it and returns the account to the kid-safe defaults."
+        ),
+    )
+
+    @field_validator("date_of_birth")
+    @classmethod
+    def _date_of_birth(cls, value: date | None) -> date | None:
+        return check_birth_date(value)
 
     @field_validator("middle_name", mode="before")
     @classmethod
@@ -151,6 +179,45 @@ class AccountProfilePublic(BaseModel):
     phone: str | None = None
     title: Title | None = None
     middle_name: str | None = None
+    #: The person's own date of birth, or null. Only they and holders of
+    #: ``user.date_of_birth.read`` ever see it.
+    date_of_birth: date | None = None
+    #: True with no date of birth, or under 13 today: apps read this, never the date.
+    kid_safe_defaults: bool = True
+    #: True once a date was ever set. Then only a removal or a later date is open to
+    #: the person; a re-add or an earlier date needs Barrels support.
+    date_of_birth_ever_set: bool = False
+
+
+class DateOfBirthStaffSet(BaseModel):
+    """Staff set a date on someone's behalf (earlier date or re-add)."""
+
+    date_of_birth: date
+    #: Why; stored in the audit entry only (3 to 500 characters).
+    reason: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)
+    ]
+
+    @field_validator("date_of_birth")
+    @classmethod
+    def _date_of_birth(cls, value: date) -> date:
+        checked = check_birth_date(value)
+        assert checked is not None
+        return checked
+
+    @field_validator("reason", mode="before")
+    @classmethod
+    def _clean_reason(cls, value: object) -> object:
+        if isinstance(value, str):
+            return clean_reason(value)
+        return value
+
+
+class DateOfBirthStaffView(BaseModel):
+    user_id: uuid.UUID
+    date_of_birth: date | None
+    kid_safe_defaults: bool
+    date_of_birth_ever_set: bool
 
 
 class UsernameStatus(BaseModel):
