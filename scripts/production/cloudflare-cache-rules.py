@@ -26,7 +26,8 @@ Rules run in order and a later match wins, so the five rules are:
      requests for the public weather feeds in STORM_PATHS may be cached again,
      only when the origin's Cache-Control says so (each handler sends
      s-maxage=60 or less); never with a session cookie, an Authorization header
-     or an Origin header (cross-origin calls get per-origin CORS headers).
+     or an Origin header (cross-origin calls get per-origin CORS headers), except the flight board,
+     which is cached per Origin (custom cache key header, the API's Vary: Origin).
 Runbooks: docs/operations/cloudflare-proxy.md, docs/operations/cloudflare-storm-cache.md.
 """
 
@@ -76,6 +77,9 @@ STORM_PATHS = (
     # stale-while-revalidate=300 from the origin. The query (airport) stays in the cache key.
     ("api", ("/api/v1/flights/board",), ("/api/cap/", "/api/v1/wxwatch/public/")),
 )
+# The one storm path a browser may call cross-origin and still use the edge cache: the response
+# is the same for everyone but carries per-origin CORS headers, so Origin joins the cache key.
+ORIGIN_KEYED_PATH = "/api/v1/flights/board"
 # A request carrying any of these headers is never served from or stored in the cache.
 STORM_BYPASS_HEADERS = ("authorization", "origin", "rsc", "next-router-prefetch", "next-router-state-tree")
 
@@ -88,9 +92,15 @@ def storm_expression(domain):
         paths += [f'starts_with(http.request.uri.path, "{path}")' for path in starts]
         hosts.append(f'(http.host eq "{prefix}.{domain}" and ({" or ".join(paths)}))')
     cookies = " or ".join(f'http.cookie contains "{marker}"' for marker in SESSION_COOKIE_MARKERS)
-    headers = " or ".join(
-        f'any(lower(http.request.headers.names[*])[*] == "{name}")' for name in STORM_BYPASS_HEADERS
-    )
+    def header_bypass(name):
+        present = f'any(lower(http.request.headers.names[*])[*] == "{name}")'
+        if name == "origin":
+            # The flight board is called from MBIA's browser, which always sends Origin: it
+            # is cached per Origin instead (the cache key below; the API sends Vary: Origin).
+            return f'({present} and not http.request.uri.path eq "{ORIGIN_KEYED_PATH}")'
+        return present
+
+    headers = " or ".join(header_bypass(name) for name in STORM_BYPASS_HEADERS)
     return f'(http.request.method eq "GET") and ({" or ".join(hosts)}) and not ({cookies} or {headers})'
 
 
@@ -167,6 +177,9 @@ def rules(environment):
                 # The origin's s-maxage (60 s or less) is the edge time; no header, no cache.
                 "edge_ttl": {"mode": "bypass_by_default"},
                 "browser_ttl": {"mode": "bypass_by_default"},
+                # Only the flight board is ever stored with an Origin; the key keeps each
+                # origin's CORS headers apart. Cookies are not part of the key.
+                "cache_key": {"custom_key": {"header": {"include": ["origin"]}}},
             },
             "enabled": True,
         },

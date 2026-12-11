@@ -434,7 +434,7 @@ const STORM_EXPRESSION = (domain) =>
   'starts_with(http.request.uri.path, "/api/v1/wxwatch/public/")))) and not (' +
   'http.cookie contains "_session" or http.cookie contains "payload-token" or ' +
   'any(lower(http.request.headers.names[*])[*] == "authorization") or ' +
-  'any(lower(http.request.headers.names[*])[*] == "origin") or ' +
+  '(any(lower(http.request.headers.names[*])[*] == "origin") and not http.request.uri.path eq "/api/v1/flights/board") or ' +
   'any(lower(http.request.headers.names[*])[*] == "rsc") or ' +
   'any(lower(http.request.headers.names[*])[*] == "next-router-prefetch") or ' +
   'any(lower(http.request.headers.names[*])[*] == "next-router-state-tree"))';
@@ -458,6 +458,8 @@ test("storm exception: exactly the public feeds, signed-out GETs only, origin de
       // The origin's s-maxage (60 s) is the edge time; no Cache-Control, no cache.
       edge_ttl: { mode: "bypass_by_default" },
       browser_ttl: { mode: "bypass_by_default" },
+      // Origin is only ever stored for the flight board (see its own test).
+      cache_key: { custom_key: { header: { include: ["origin"] } } },
     });
     // The push sign-up (GET returns a key, POST/DELETE change data), sign-up
     // forms and staff CAP routes stay out.
@@ -814,5 +816,64 @@ test("the flight board is edge-cacheable on the API host: signed-out GETs, origi
     // The edge keeps what the origin says (s-maxage=120, stale-while-revalidate=300); no header, no cache.
     assert.equal(storm.action_parameters.edge_ttl.mode, "bypass_by_default");
     assert.equal(storm.action_parameters.cache, true);
+    // MBIA's browser always sends Origin: the board is cached per Origin (custom key),
+    // and every other storm path still bypasses on Origin.
+    assert.deepEqual(storm.action_parameters.cache_key, {
+      custom_key: { header: { include: ["origin"] } },
+    });
+    assert.ok(
+      storm.expression.includes(
+        '(any(lower(http.request.headers.names[*])[*] == "origin") and not http.request.uri.path eq "/api/v1/flights/board")'
+      )
+    );
   }
+});
+
+test("adoption matches ref and description first, then a rule that is exactly the host test, whatever the live order", () => {
+  const managed = redirectRules();
+  const unknown = managed[2];
+  // The live allowlist rule quotes both hosts inside its expression.
+  const live = {
+    babydoll: { ref: "x1", description: "Send babydoll", expression: '(http.host eq "babydoll.barrels.gd")', action: "redirect", enabled: true },
+    www: { ref: "x2", description: "Redirect from WWW to root [Template]", expression: '(http.host eq "www.barrels.gd")', action: "redirect", enabled: true },
+    unknown: { ref: "x3", description: "Unbuilt and unknown hosts to the Barrels homepage", expression: unknown.expression, action: "redirect", enabled: true },
+  };
+  const orders = [
+    ["unknown", "babydoll", "www"],
+    ["unknown", "www", "babydoll"],
+    ["www", "unknown", "babydoll"],
+    ["babydoll", "unknown", "www"],
+    ["babydoll", "www", "unknown"],
+  ];
+  for (const order of orders) {
+    const result = withLive(order.map((name) => live[name]), (file) =>
+      python([REDIRECT, "--live-file", file])
+    );
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(lines(result.stdout, "replace").length, 3, `${order}: ${result.stdout}`);
+    assert.equal(lines(result.stdout, "add").length, 0, order.join());
+    assert.ok(result.stdout.includes("3 after"), `${order}: ${result.stdout}`);
+  }
+});
+
+test("an empty --live-file is refused, with or without --apply, and never reaches the live path", () => {
+  for (const extra of [[], ["--apply"]]) {
+    const result = python([REDIRECT, "--live-file", "", ...extra], {
+      env: { PATH: process.env.PATH, CLOUDFLARE_API_TOKEN: "test-token", CLOUDFLARE_ZONE_ID: "0".repeat(32) },
+    });
+    assert.notEqual(result.status, 0);
+    assert.ok(result.stderr.includes("--live-file needs a path"), result.stderr);
+  }
+  const cache = python([CACHE, "--environment", "staging", "--live-file", "", "--apply"], {
+    env: { PATH: process.env.PATH, CLOUDFLARE_API_TOKEN: "test-token", CLOUDFLARE_ZONE_ID: "0".repeat(32) },
+  });
+  assert.notEqual(cache.status, 0);
+  assert.ok(cache.stderr.includes("--live-file needs a path"), cache.stderr);
+});
+
+test("the hosts file names the test that keeps it and the docs agreeing", () => {
+  const comment = JSON.parse(readFileSync("scripts/production/cloudflare-hosts.json", "utf8"))._comment;
+  assert.ok(comment.includes("cloudflare-proxy.test.mjs"));
+  // The allowlist test above pins the 47 hosts; changing the list means changing it and docs/deployment.md together.
+  assert.ok(comment.includes("pins"));
 });

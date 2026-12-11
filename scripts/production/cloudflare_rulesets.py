@@ -103,9 +103,11 @@ def sync(phase, environment, managed, apply, label, limit, live_file=None):
 
     With live_file the plan is made offline from a saved copy of the zone's rules and
     nothing can be written."""
-    if live_file and apply:
+    if live_file is not None and not live_file:
+        raise ValueError("--live-file needs a path (is the shell variable empty?)")
+    if live_file is not None and apply:
         raise ValueError("--live-file is read-only; drop --apply")
-    if live_file:
+    if live_file is not None:
         token, path, current = None, None, load_live(live_file)
     else:
         token, zone = credentials()
@@ -153,12 +155,16 @@ def field_changes(current, wanted):
     return [key for key in KEPT_FIELDS if key != "id" and current.get(key) != wanted.get(key)]
 
 
-def adopts(managed, rule):
-    """A live rule is the managed one when the ref or description matches, or (for a rule
-    made in the dashboard before this script) its expression names one of `adopt`."""
-    if rule.get("ref") == managed["ref"] or rule.get("description") == managed["description"]:
-        return True
-    return any(f'"{text}"' in rule.get("expression", "") for text in managed.get("adopt", ()))
+def exact_match(managed, rule):
+    """The same rule by ref or description."""
+    return rule.get("ref") == managed["ref"] or rule.get("description") == managed["description"]
+
+
+def host_match(managed, rule):
+    """A dashboard rule made before this script: its whole expression is `http.host eq "<host>"`.
+    A host quoted inside another rule's expression (the allowlist) never matches."""
+    expression = rule.get("expression", "").strip().strip("()").strip()
+    return any(expression == f'http.host eq "{host}"' for host in managed.get("adopt", ()))
 
 
 def kept(rules):
@@ -168,16 +174,21 @@ def kept(rules):
 def merge_adopting(current, managed):
     """Zone-wide rules: managed ones replace the live rules they adopt, together and in order, at
     the position of the first adopted rule (or last when none exists). Every other rule keeps
-    its place. Returns (rules, [(managed ref, live rule or None)])."""
-    pairs, taken = [], set()
-    for rule in managed:
-        index = next(
-            (i for i, live in enumerate(current) if i not in taken and adopts(rule, live)),
-            None,
-        )
-        if index is not None:
-            taken.add(index)
-        pairs.append((rule["ref"], current[index] if index is not None else None))
+    its place. A live rule is adopted by ref or description across the whole zone first, and
+    only then by its host expression. Returns (rules, [(managed ref, live rule or None)])."""
+    taken, found = set(), {}
+    for matches in (exact_match, host_match):
+        for rule in managed:
+            if rule["ref"] in found:
+                continue
+            index = next(
+                (i for i, live in enumerate(current) if i not in taken and matches(rule, live)),
+                None,
+            )
+            if index is not None:
+                taken.add(index)
+                found[rule["ref"]] = index
+    pairs = [(rule["ref"], current[found[rule["ref"]]] if rule["ref"] in found else None) for rule in managed]
     first = min(taken) if taken else len(current)
     foreign = [(i, rule) for i, rule in enumerate(current) if i not in taken]
     before = [rule for i, rule in foreign if i < first]
@@ -189,9 +200,11 @@ def merge_adopting(current, managed):
 def sync_zone(phase, managed, apply, label, limit, live_file=None):
     """Like sync(), for rules that belong to the zone and not to one environment, adopting
     dashboard-made rules. With live_file the plan is made offline and nothing can be written."""
-    if live_file and apply:
+    if live_file is not None and not live_file:
+        raise ValueError("--live-file needs a path (is the shell variable empty?)")
+    if live_file is not None and apply:
         raise ValueError("--live-file is read-only; drop --apply")
-    if live_file:
+    if live_file is not None:
         current, token, path = load_live(live_file), None, None
     else:
         token, zone = credentials()

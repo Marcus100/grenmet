@@ -98,18 +98,23 @@ so it has no `VISITOR_IP_PROXY_HOPS` to set. The weather droplet
    decision: during storms Cloudflare may cache public, same-for-everyone
    weather feeds (alerts, satellite) for about a minute, and static assets
    longer; never anything signed-in, personal, or that changes data. The cache
-   script's fourth rule, `grenmet-<env>-storm-feeds`, runs after the "never
+   script's last rule, `grenmet-<env>-storm-feeds`, runs after the "never
    cache" rule and re-enables caching only for `GET` requests to:
    - `weather.<domain>`: `/api/alerts/rss`, `/api/alerts/geojson`,
      `/api/satellite/*` (feeds only; the `/alerts` HTML pages are never cached);
    - `api.<domain>`: `/api/cap/*` (the public CAP feeds; not the staff
-     `/api/v1/cap/*`) and `/api/v1/wxwatch/public/*`.
+     `/api/v1/cap/*`), `/api/v1/wxwatch/public/*` and the flight board
+     `/api/v1/flights/board` (#3570: `s-maxage=120, stale-while-revalidate=300`).
 
    It is bypassed when the request carries a session cookie (`_session`,
    `payload-token`), an `Authorization` header (so staging, behind basic auth,
    never caches) or an `Origin` header (cross-origin browser calls get
-   per-origin CORS headers that Cloudflare would otherwise share). Edge time
-   comes from the origin: every one of those responses sends `s-maxage=60`
+   per-origin CORS headers that Cloudflare would otherwise share). The flight
+   board is the one exception to the `Origin` bypass: MBIA's browser always
+   sends it, so that path is cached per origin (a custom cache key with the
+   `Origin` header) and the API answers `Vary: Origin` (tested in
+   `tests/flights`). Edge time comes from the origin: every other response
+   sends `s-maxage=60` (the flight board 120)
    (browsers revalidate within a minute too), and anything without
    `Cache-Control`, every error and the signed attachment and warnings answers
    (`no-store`) are never stored. Every other `/api/` path and everything on
@@ -557,11 +562,11 @@ None is user-facing and long-running. Long work belongs in the worker.
 
 ## Dashboard-only rules
 
-These Redirect Rules live only in the Cloudflare dashboard (zone `barrels.gd`,
-Rules → Redirect Rules). `cloudflare_rulesets.py`, the cache script and the
-origin-header script never read or write them, so a re-apply does not touch
-them. This is their record as live on 11 Dec 2026; update it in the same change
-whenever the dashboard changes. Evaluation order matters: the rules run in the
+These Redirect Rules were made in the Cloudflare dashboard (zone `barrels.gd`,
+Rules → Redirect Rules). Since #2941 `cloudflare-redirect-rules.py` writes them
+from the repository (see "Redirect rules, /sw.js and the flight board as code"
+below); until its first `--apply` this is their record as live on 11 Dec 2026.
+The cache and origin-header scripts never touch them. Evaluation order matters: the rules run in the
 order below.
 
 1. **`babydoll.barrels.gd` → `babydollbeautybar.com`.** A redirect of the
