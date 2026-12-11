@@ -648,13 +648,21 @@
       "audit_reads": false,
       "description": "Cancel the organisation's events"
     },
+    "events.listings.cancel_refund": {
+      "binding": "organisation",
+      "entitlement": "events",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Cancel an event that has paid sales, which refunds its buyers (also needs events.listings.cancel)"
+    },
     "events.listings.manage": {
       "binding": "organisation",
       "entitlement": "events",
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Create, edit, publish and postpone the organisation's events (cancelling is events.listings.cancel)"
+      "description": "Create, edit, publish and postpone the organisation's events. No route checks it now; it stays in the events-manager bundle (cancelling is events.listings.cancel)"
     },
     "events.member.write": {
       "binding": "global",

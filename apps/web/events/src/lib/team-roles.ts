@@ -38,6 +38,8 @@ const BUNDLE_COPY: Readonly<Record<string, BundleCopy>> = {
 const PERMISSION_COPY: Readonly<Record<string, string>> = {
   "events.listings.manage": "Create, edit, publish and postpone events",
   "events.listings.cancel": "Cancel events",
+  "events.listings.cancel_refund":
+    "Cancel events that have paid sales (refunds buyers)",
   "events.door.scan": "Scan and admit tickets at the door",
   "events.tickets.sell": "Sell tickets at the outlet till",
   "events.settlement.view": "See settlement and sales reports",
