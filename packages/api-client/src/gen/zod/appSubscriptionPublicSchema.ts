@@ -18,5 +18,6 @@ export const appSubscriptionPublicSchema = z.object({
   current_period_end: z.union([z.iso.datetime(), z.null()]),
   cancel_at_period_end: z.boolean(),
   trial_end: z.union([z.iso.datetime(), z.null()]),
+  premium: z.boolean().optional().default(false),
   created_at: z.iso.datetime(),
 });
