@@ -33,6 +33,12 @@ export interface SignInConfig {
   app: string;
   /** Auth app origin, for example `https://auth.barrels.gd`. */
   authUrl: string;
+  /**
+   * Ask auth.barrels.gd for a fresh credential even if the browser's account
+   * session is live (`prompt=login`, ADR-0086): set after an app sign-out, so the
+   * next person on a shared phone cannot continue as the last one.
+   */
+  freshCredential?: boolean;
   /** One of the app's registered return addresses, exactly. */
   redirectUri: string;
 }
@@ -44,7 +50,8 @@ export type CallbackResult =
   /** Wrong or missing `state`, no sign-in pending, or an error reply. */
   | { kind: "invalid" };
 
-const PENDING_KEY = "barrels:sign-in:pending";
+/** The sessionStorage key of the attempt in flight. */
+export const PENDING_KEY = "barrels:sign-in:pending";
 const VERIFIER_BYTES = 32;
 const STATE_BYTES = 24;
 
@@ -88,6 +95,9 @@ export function buildContinueUrl(
   url.searchParams.set("code_challenge", challenge.challenge);
   url.searchParams.set("code_challenge_method", "S256");
   url.searchParams.set("redirect_uri", config.redirectUri);
+  if (config.freshCredential) {
+    url.searchParams.set("prompt", "login");
+  }
   return url.toString();
 }
 
