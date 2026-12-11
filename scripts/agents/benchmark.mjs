@@ -23,8 +23,10 @@
 import { spawnSync } from "node:child_process";
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -327,7 +329,37 @@ function scrubbedEnvWithPath() {
 // A replay task (docs/agents/benchmarks/replay.json) keeps the merged pull
 // request's tests out of the clone: the agent never sees them, and they are
 // written in only when grading, read from the solution commit in this checkout.
+// The clone belongs to the agent, which may have planted a symlink where a test
+// is to be written. Walk from the clone root, refuse any link, create folders
+// one by one, and check the real folder is inside the real clone.
+function lstatOrNull(path) {
+  try {
+    return lstatSync(path);
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+function prepareTarget(dir, path) {
+  const parts = path.split("/");
+  let current = dir;
+  for (const [index, part] of parts.entries()) {
+    current = join(current, part);
+    const found = lstatOrNull(current);
+    if (found?.isSymbolicLink())
+      throw new Error(`Refusing a symlink at ${path} in the clone`);
+    const last = index === parts.length - 1;
+    if (!last && found === null) mkdirSync(current);
+    else if (!(last || found.isDirectory()))
+      throw new Error(`${path}: a parent is not a folder`);
+    else if (last && found && !found.isFile())
+      throw new Error(`${path}: the target is not a plain file`);
+  }
+}
+
 export function restoreHiddenTests({ dir, repo = repoRoot, task }) {
+  const realDir = realpathSync(dir);
   for (const path of task.hidden_tests ?? []) {
     if (path.startsWith("/") || path.split("/").includes(".."))
       throw new Error(`Unsafe hidden test path: ${path}`);
@@ -335,7 +367,10 @@ export function restoreHiddenTests({ dir, repo = repoRoot, task }) {
       run("git", ["show", `${task.solution}:${path}`], { cwd: repo }),
       `reading ${path} from the solution`
     );
-    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    prepareTarget(dir, path);
+    const folder = realpathSync(dirname(join(dir, path)));
+    if (folder !== realDir && !folder.startsWith(`${realDir}/`))
+      throw new Error(`Hidden test path escapes the clone: ${path}`);
     writeFileSync(join(dir, path), `${content}\n`);
   }
 }

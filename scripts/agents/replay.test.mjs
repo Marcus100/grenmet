@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -18,6 +25,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const tasks = loadReplay();
 const ID = /^rp-\d{2}$/u;
 const BEFORE_ROW = /before \| 2 \| 2 \| 50% \(1\/2\)/u;
+const SYMLINK = /symlink/u;
 const MISSING = /missing/u;
 const UNSAFE = /Unsafe hidden test path/u;
 
@@ -172,4 +180,38 @@ test("the report gives pass rate, tokens and minutes per label, replay tasks onl
   assert.equal(result.comparable, true);
   assert.match(formatRows(rows), BEFORE_ROW);
   assert.throws(() => compare(rows, "before", "missing"), MISSING);
+});
+
+test("a symlink planted in the clone cannot redirect a hidden test", {
+  skip: !hasHistory || tasks.length === 0,
+}, () => {
+  const [task] = tasks;
+  const [path] = task.hidden_tests;
+  const outside = mkdtempSync(join(tmpdir(), "replay-outside-"));
+  try {
+    for (const plant of ["folder", "file"]) {
+      const dir = mkdtempSync(join(tmpdir(), "replay-clone-"));
+      try {
+        const parts = path.split("/");
+        if (plant === "folder") {
+          symlinkSync(outside, join(dir, parts[0]));
+        } else {
+          mkdirSync(join(dir, ...parts.slice(0, -1)), { recursive: true });
+          writeFileSync(join(outside, "target"), "keep");
+          symlinkSync(join(outside, "target"), join(dir, path));
+        }
+        assert.throws(
+          () => restoreHiddenTests({ dir, repo: root, task }),
+          SYMLINK
+        );
+        assert.equal(git("status", "--short").stdout.includes(outside), false);
+      } finally {
+        rmSync(dir, { force: true, recursive: true });
+      }
+    }
+    assert.equal(readFileSync(join(outside, "target"), "utf8"), "keep");
+    assert.equal(git("ls-files", "--others", outside).stdout.trim(), "");
+  } finally {
+    rmSync(outside, { force: true, recursive: true });
+  }
 });
