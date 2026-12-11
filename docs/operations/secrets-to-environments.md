@@ -24,8 +24,9 @@ gets nothing.
 | `smokeshow` | `main` | `SMOKESHOW_AUTH_KEY` (not set today; set it if you use the coverage status) | `smokeshow.yml` › `smokeshow` |
 | `base-mirror` | `main`, `staging`, `dev` | `GHCR_MIRROR_TOKEN` (new), variable `GHCR_MIRROR_USER` | `mirror-base-images.yml` › `mirror` |
 | `staging-contract` | `main` | `STAGING_CONTRACT_MEMBER_EMAIL`, `STAGING_CONTRACT_MEMBER_PASSWORD`, `STAGING_CONTRACT_STAFF_EMAIL`, `STAGING_CONTRACT_STAFF_PASSWORD`, and `STAGING_CONTRACT_ADMIN_EMAIL` and `STAGING_CONTRACT_ADMIN_PASSWORD` if you hold them | `live-contract.yml` › `sweep` |
+| `production-contract` | `main` | `PRODUCTION_CONTRACT_MEMBER_EMAIL`, `PRODUCTION_CONTRACT_MEMBER_PASSWORD` (a member-only account, no staff role) | `live-contract.yml` › `production` |
 
-All six environments admit `main` only, except `base-mirror` (`main`, `staging`
+All seven environments admit `main` only, except `base-mirror` (`main`, `staging`
 and `dev`, because the mirror also runs on push to those). Each workflow is a schedule, a `workflow_dispatch`, or
 a `workflow_run`, and all three run the file from the default branch. (A
 `workflow_run` run has `main` as its ref even though it tests `staging`.)
@@ -40,6 +41,22 @@ Staying at repository level (accepted):
 Not moved, because nothing reads it: `ANTHROPIC_API_KEY` (no workflow
 references it; `scripts/ci/ai-review.mjs` is not wired to a workflow). Step 5
 deletes it.
+
+`production-contract` is separate from the `production` environment on
+purpose: `production` accepts only `v*` tags and has a required reviewer, so a
+nightly job could never run in it. Create it like the others (step 1, branch
+`main`, no required reviewers) and set its two secrets to the production member
+account's values (#2927):
+
+```bash
+gh api -X PUT "repos/barrels-grenada/grenmet/environments/production-contract" \
+  -F 'deployment_branch_policy[protected_branches]=false' \
+  -F 'deployment_branch_policy[custom_branch_policies]=true'
+gh api -X POST "repos/barrels-grenada/grenmet/environments/production-contract/deployment-branch-policies" \
+  -f name=main -f type=branch
+gh secret set PRODUCTION_CONTRACT_MEMBER_EMAIL --env production-contract
+gh secret set PRODUCTION_CONTRACT_MEMBER_PASSWORD --env production-contract
+```
 
 Count: 14 repository secrets today. 10 move, 3 stay (documented above), 1 is
 deleted as unused. `GHCR_MIRROR_TOKEN` (new) and `SMOKESHOW_AUTH_KEY` (not set

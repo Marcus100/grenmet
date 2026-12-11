@@ -617,6 +617,14 @@ def call(
 # --- Runs ---
 
 
+def production_scope(config):
+    """The production allowlist (sweep.production): {"roles": [...], "paths": [...]}."""
+    scope = config.get("sweep", {}).get("production")
+    if not scope or not scope.get("paths"):
+        raise ValueError("sweep.production lists no paths")
+    return {"roles": list(scope.get("roles", [])), "paths": list(scope["paths"])}
+
+
 def run_sweep(
     spec,
     config,
@@ -625,17 +633,32 @@ def run_sweep(
     environ=None,
     sleep=None,
     clock=time.monotonic,
+    scope=None,
 ):
-    """Return {roles, leftOut, refused, planned}. Never raises on a bad reply."""
+    """Return {roles, leftOut, refused, planned}. Never raises on a bad reply.
+
+    ``scope`` (production) limits the run to its paths and roles and turns app
+    sessions off: nothing outside the list is called, and no sign-in has a
+    side effect beyond the session itself.
+    """
     origin = checked_origin(origin)
     planned, left_out, refused = sweep_plan(spec, config)
+    if scope is not None:
+        wanted = set(scope["paths"])
+        left_out += [
+            {"path": c["path"], "reason": "not on the production list"}
+            for c in planned
+            if c["path"] not in wanted
+        ]
+        planned = [c for c in planned if c["path"] in wanted]
     pause = config.get("sweep", {}).get("pauseSeconds", 0.1)
     roles = [{"role": "anonymous", "configured": True, "signIn": None, "results": []}]
     roles += [
         {"role": role, "configured": False, "signIn": None, "results": []}
         for role in config.get("roles", {})
+        if scope is None or role in scope["roles"]
     ]
-    routes = app_session_routes(config)
+    routes = {} if scope is not None else app_session_routes(config)
     for entry in roles:
         organisation, session, held = "", None, {}
         if entry["role"] != "anonymous":
@@ -1003,7 +1026,12 @@ def main(argv=None):
     config = json.loads(args.checks.read_text())
     origin = ORIGINS[args.environment]
     if args.mode == "sweep":
-        report = run_sweep(spec, config, origin, transport=urllib_transport)
+        scope = (
+            production_scope(config) if args.environment == "production" else None
+        )
+        report = run_sweep(
+            spec, config, origin, transport=urllib_transport, scope=scope
+        )
         summary = render_sweep(
             report,
             environment=args.environment,
@@ -1018,7 +1046,7 @@ def main(argv=None):
             summary += (
                 "\n\nRequired role accounts are not configured (failed): "
                 + ", ".join(absent)
-                + ". Check the staging-contract environment."
+                + f". Check the {args.environment}-contract environment."
             )
     else:
         results = run_subset(spec, config, origin, transport=urllib_transport)

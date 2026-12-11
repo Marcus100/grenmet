@@ -43,9 +43,20 @@ export const PINNED = new Map([
   ["STAGING_CONTRACT_STAFF_PASSWORD", "staging-contract"],
   ["STAGING_CONTRACT_ADMIN_EMAIL", "staging-contract"],
   ["STAGING_CONTRACT_ADMIN_PASSWORD", "staging-contract"],
+  ["PRODUCTION_CONTRACT_MEMBER_EMAIL", "production-contract"],
+  ["PRODUCTION_CONTRACT_MEMBER_PASSWORD", "production-contract"],
   ["GHCR_MIRROR_TOKEN", "base-mirror"],
   ["SMOKESHOW_AUTH_KEY", "smokeshow"],
 ]);
+
+const REQUIRE_STEP = /Require the staging secrets/u;
+const REQUIRE_ACCOUNT_ENV = /STAGING_REQUIRE_ACCOUNT: "1"/u;
+const STAGING_ROLES_FLAG = /--require-roles member,staff/u;
+const PRODUCTION_ROLES_FLAG = /--require-roles member \\/u;
+const SPEC_THROWS = /STAGING_REQUIRE_ACCOUNT === "1"[\s\S]*throw new Error/u;
+const IF_LINE = /^\s*if:\s*(.+)$/mu;
+const PUSH_EVENT = /github\.event\.workflow_run\.event == 'push'/u;
+const RUN_SUCCESS = /workflow_run\.conclusion == 'success'/u;
 
 function jobsOf(source) {
   const jobs = [];
@@ -135,7 +146,7 @@ test("the moved secrets stay behind their environments", () => {
     "staging-smoke.yml": ["smoke", "journeys"],
     "image-scan-daily.yml": ["publish"],
     "environment-settings-drift.yml": ["check"],
-    "live-contract.yml": ["sweep"],
+    "live-contract.yml": ["sweep", "production"],
     "smokeshow.yml": ["smokeshow"],
     "mirror-base-images.yml": ["mirror"],
   };
@@ -166,21 +177,22 @@ test("the release gate fails closed on empty staging secrets", () => {
   );
   const empty = /if \[ -z "\$\{?!?\w+\}?" \]/gu;
   assert.ok((smoke.match(empty) ?? []).length >= 2, "smoke and journeys check");
-  assert.match(smoke, /Require the staging secrets/u);
-  assert.match(smoke, /STAGING_REQUIRE_ACCOUNT: "1"/u);
-  assert.match(contract, /--require-roles member,staff/u);
+  assert.match(smoke, REQUIRE_STEP);
+  assert.match(smoke, REQUIRE_ACCOUNT_ENV);
+  assert.match(contract, STAGING_ROLES_FLAG);
+  assert.match(contract, PRODUCTION_ROLES_FLAG);
   const spec = readFileSync(
     new URL("../../tests/staging/signed-in.spec.ts", import.meta.url),
     "utf8"
   );
-  assert.match(spec, /STAGING_REQUIRE_ACCOUNT === "1"[\s\S]*throw new Error/u);
+  assert.match(spec, SPEC_THROWS);
 });
 
 test("smokeshow only reaches its secret from a push run", () => {
   const source = readFileSync(new URL("smokeshow.yml", WORKFLOWS), "utf8");
   // A fork pull request whose branch is named main matches `branches: [main]`.
   // Match the job's `if:` line only, so a comment cannot satisfy the test.
-  const condition = source.match(/^\s*if:\s*(.+)$/mu)?.[1] ?? "";
-  assert.match(condition, /github\.event\.workflow_run\.event == 'push'/u);
-  assert.match(condition, /workflow_run\.conclusion == 'success'/u);
+  const condition = source.match(IF_LINE)?.[1] ?? "";
+  assert.match(condition, PUSH_EVENT);
+  assert.match(condition, RUN_SUCCESS);
 });
