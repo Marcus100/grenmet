@@ -120,6 +120,14 @@
       "audit_reads": false,
       "description": "Sign in to the Grenada Meteorological Service website"
     },
+    "app_waitlists.app_open.send": {
+      "binding": "global",
+      "entitlement": "app_waitlists",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Send the now-open mail to a launched app's notify list"
+    },
     "audit.entries.read": {
       "binding": "global",
       "entitlement": "audit",
@@ -920,6 +928,14 @@
       "audit_reads": false,
       "description": "Create and manage events as an organiser"
     },
+    "events.organisers.approve": {
+      "binding": "global",
+      "entitlement": "events",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Approve an organiser so they can publish events"
+    },
     "events.refunds.issue": {
       "binding": "organisation",
       "entitlement": "events",
@@ -1456,6 +1472,14 @@
       "audit_reads": false,
       "description": "Read parking permits across a department"
     },
+    "payments.balance.read": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "See the organisation's payments balance"
+    },
     "payments.connect.fees": {
       "binding": "global",
       "entitlement": "payments",
@@ -1472,6 +1496,22 @@
       "audit_reads": false,
       "description": "Set up card payments for the organisation (Stripe onboarding and status) and see its disputes"
     },
+    "payments.intents.create": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Create a payment (collect money for something the organisation sells)"
+    },
+    "payments.intents.read": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List and open the organisation's payments"
+    },
     "payments.live.approve": {
       "binding": "global",
       "entitlement": "payments",
@@ -1479,6 +1519,38 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Approve or withdraw live online payments for an organisation (owner only)"
+    },
+    "payments.manual.record": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Record a cash, bank or cheque payment received outside the card rail"
+    },
+    "payments.merchant.manage": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Change the organisation's WiPay account settings"
+    },
+    "payments.merchant.read": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "See the organisation's WiPay account settings"
+    },
+    "payments.merchant.test_checkout": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Start a WiPay test checkout for the organisation"
     },
     "payments.read": {
       "binding": "organisation",
@@ -1495,6 +1567,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Record a refund made in the WiPay dashboard against a WiPay payment"
+    },
+    "payments.refunds.create": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Refund a card payment, in full or in part"
+    },
+    "payments.team.manage": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Give and remove Payments roles for other members (needed to grant any payments key)"
     },
     "payments.write": {
       "binding": "organisation",
@@ -1935,6 +2023,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Change another person's username after their self-service window (audited, needs a fresh step-up sign-in)"
+    },
+    "webhooks.admin.disable": {
+      "binding": "global",
+      "entitlement": "webhooks",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Disable any organisation's webhook endpoint"
+    },
+    "webhooks.admin.read": {
+      "binding": "global",
+      "entitlement": "webhooks",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List webhook endpoints across all organisations"
     },
     "webhooks.read": {
       "binding": "organisation",

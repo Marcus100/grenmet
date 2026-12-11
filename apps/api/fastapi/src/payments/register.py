@@ -25,6 +25,62 @@ DOMAIN = Domain(
             binding="organisation",
             entitlement="payments",
         ),
+        # One key per organisation action (#3424). Owners and admins hold them through
+        # the role rule; distinct from the payments.read / payments.write API-key scopes.
+        PermissionDef(
+            "payments.intents.create",
+            "Create a payment (collect money for something the organisation sells)",
+            binding="organisation",
+            entitlement="payments",
+        ),
+        PermissionDef(
+            "payments.intents.read",
+            "List and open the organisation's payments",
+            binding="organisation",
+            entitlement="payments",
+        ),
+        PermissionDef(
+            "payments.balance.read",
+            "See the organisation's payments balance",
+            binding="organisation",
+            entitlement="payments",
+        ),
+        PermissionDef(
+            "payments.manual.record",
+            "Record a cash, bank or cheque payment received outside the card rail",
+            binding="organisation",
+            entitlement="payments",
+        ),
+        PermissionDef(
+            "payments.refunds.create",
+            "Refund a card payment, in full or in part",
+            binding="organisation",
+            entitlement="payments",
+        ),
+        PermissionDef(
+            "payments.merchant.read",
+            "See the organisation's WiPay account settings",
+            binding="organisation",
+            entitlement="payments",
+        ),
+        PermissionDef(
+            "payments.merchant.manage",
+            "Change the organisation's WiPay account settings",
+            binding="organisation",
+            entitlement="payments",
+        ),
+        PermissionDef(
+            "payments.merchant.test_checkout",
+            "Start a WiPay test checkout for the organisation",
+            binding="organisation",
+            entitlement="payments",
+        ),
+        PermissionDef(
+            "payments.team.manage",
+            "Give and remove Payments roles for other members (needed to grant any payments key)",
+            binding="organisation",
+            entitlement="payments",
+        ),
         # A refund made in WiPay's dashboard, recorded against the WiPay payment (WiPay has
         # no refund API; #1671 item 9). Owners and admins hold it through the role rule.
         PermissionDef(
