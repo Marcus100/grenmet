@@ -1,5 +1,7 @@
 # GMS product strategy and implementation roadmap
 
+> Archived 2026-12-11: dated analysis recorded on 2026-09-10, never an authoritative sequencing view; its F/E package identifiers and CMO evidence extraction are kept here for reference; current source: [GAA/GMS Client Programme Plan](../portfolio/gaa-gms-client-programme-plan.md).
+
 **Status:** Analysis and recommendation — not an authoritative sequencing view  
 **Owner:** GMS (operational content); maintained by Barrels Grenada  
 **Last updated:** 2026-09-10
@@ -14,10 +16,10 @@
 > approved operational policy.
 
 Related: [programme roadmap](./roadmap.md) (historical snapshot) ·
-[service catalogue](./service-catalogue.md) ·
-[product catalogue](./product-catalogue.md) ·
-[systems integration roadmap](./integration-roadmap.md) ·
-[WIS 2.0 roadmap](./wis2-implementation-roadmap-2026.md)
+[service catalogue](../internal/service-catalogue.md) ·
+[product catalogue](../internal/product-catalogue.md) ·
+[systems integration roadmap](../internal/integration-roadmap.md) ·
+[WIS 2.0 roadmap](../internal/wis2-implementation-roadmap-2026.md)
 
 ## Strategic recommendation
 
@@ -333,7 +335,7 @@ These eighteen extensions specify value within the original programme. Many are 
 
 ### CMO evidence library and report intelligence
 
-Implementation slices, records and acceptance scenarios are specified in the [GMS evidence feature brief](../products/gms-evidence-library-implementation.md); delivery placement is recorded in the [client programme plan](../portfolio/gaa-gms-client-programme-plan.md#cmo-evidence-and-reporting-delivery). Proposed output codes are in the [product catalogue](./product-catalogue.md#evidence-and-reporting-products--proposed-extensions). CMO-01–06 refine existing packages and do not change the 68-package count.
+Implementation slices, records and acceptance scenarios are specified in the [GMS evidence feature brief](../products/gms-evidence-library-implementation.md); delivery placement is recorded in the [client programme plan](../portfolio/gaa-gms-client-programme-plan.md#cmo-evidence-and-reporting-delivery). Proposed output codes are in the [product catalogue](../internal/product-catalogue.md#evidence-and-reporting-products--proposed-extensions). CMO-01–06 refine existing packages and do not change the 68-package count.
 
 Add a proposed internal evidence library using CMO public reports for GMS leadership, forecasters and service planners. Deliver a source-linked Grenada briefing, roadmap gap review and reviewed historical hazard register. This supports existing F01–F02, F04, F26–F27, F33–F34 and E09/E11 scope; it does not add a product family or change programme priorities.
 
@@ -351,7 +353,7 @@ Delivery sequence: **source inventory → extraction preview → human review �
 
 #### Extracted 2025–2026 evidence and implementation consequences
 
-On 10 September 2026, downloaded and extracted **17 public PDFs, 189 PDF pages: thirteen 2025 documents and four 2026 documents**, from the live CMC69/CMC70 pages. Extraction used pypdf with page boundaries; selected relevant passages were reviewed, rather than a full technical audit of every page. Several PDFs produced recoverable object-offset warnings; tabular facts require visual checking before structured import. The temporary extraction bundle is `/tmp/cmo-report-context-2025-2026/`, with original PDFs, page-separated text and a URL/page-count/SHA-256 manifest; the [durable source inventory](./reports/cmo-2025-2026-source-inventory.json) now preserves retrieval results and checksums in the repository. Source-file storage remains pending.
+On 10 September 2026, downloaded and extracted **17 public PDFs, 189 PDF pages: thirteen 2025 documents and four 2026 documents**, from the live CMC69/CMC70 pages. Extraction used pypdf with page boundaries; selected relevant passages were reviewed, rather than a full technical audit of every page. Several PDFs produced recoverable object-offset warnings; tabular facts require visual checking before structured import. The temporary extraction bundle is `/tmp/cmo-report-context-2025-2026/`, with original PDFs, page-separated text and a URL/page-count/SHA-256 manifest; the [durable source inventory](../internal/reports/cmo-2025-2026-source-inventory.json) now preserves retrieval results and checksums in the repository. Source-file storage remains pending.
 
 Coverage:
 
@@ -541,12 +543,12 @@ Defer a proprietary global weather model, satellite programme, broad native-app 
 
 Repository review reference: HEAD `055bdce3`; working tree unchanged during analysis. Paths below are local project evidence, not claims of deployment.
 
-- [GAA/GMS client programme plan](../portfolio/gaa-gms-client-programme-plan.md), [service catalogue](service-catalogue.md), [product catalogue](product-catalogue.md), and [stakeholder research plan](stakeholder-research-plan.md): institutional scope and drafted product breadth.
+- [GAA/GMS client programme plan](../portfolio/gaa-gms-client-programme-plan.md), [service catalogue](../internal/service-catalogue.md), [product catalogue](../internal/product-catalogue.md), and [stakeholder research plan](../internal/stakeholder-research-plan.md): institutional scope and drafted product breadth.
 - [GMS product operations](../operations/gms-products.md) and [authored product queries](../../apps/web/gaa-admin/src/db/wxproducts/authored-queries.ts): actual publication semantics, schedules, revisions and public feed limits.
 - [Dashboard schedule logic](<../../apps/web/gaa-admin/src/app/(admin)/_components/home-data.ts>) and [dashboard loaders](<../../apps/web/gaa-admin/src/app/(admin)/_components/home-loaders.ts>): current completion calculation.
 - [CAP publish dispatch](../../apps/api/fastapi/src/cap/publish/dispatch.py) and [publishers](../../apps/api/fastapi/src/cap/publish/publishers.py): result handling, delivery/rendering and skipped publisher behaviour.
 - [Public weather snapshot](../../apps/web/gms/src/lib/weather-snapshot.ts), [editorial data](../../apps/web/gms/src/lib/editorial.ts), and [CAP presentation](../../apps/web/gms/src/lib/cap.ts): public data sources and presentation boundaries.
-- [Sutron collector](../../scripts/sutron-collector/README.md), [SURFACE tasks](../../surface/api/wx/tasks.py), [SURFACE quality-control guidance](../../surface/api/wx/quality_control/QualityControl.md), and [integration roadmap](integration-roadmap.md): observation processing and exchange boundaries.
+- [Sutron collector](../../scripts/sutron-collector/README.md), [SURFACE tasks](../../surface/api/wx/tasks.py), [SURFACE quality-control guidance](../../surface/api/wx/quality_control/QualityControl.md), and [integration roadmap](../internal/integration-roadmap.md): observation processing and exchange boundaries.
 - [NHC ingestion](../../scripts/gms-ingest/README.md) and [WxWatch image utilities](../../apps/web/gaa-admin/src/lib/wxwatch/utils.ts): guidance ingestion and existing proxy support.
 - [Production baseline](../operations/production-baseline.md), [release verification](../operations/gms-release-verification.md), and [interaction acceptance](../operations/admin-gms-interaction-acceptance.md): staff baseline and differences between recorded checks and pending acceptance.
 - [Aviation compliance plan](../operations/aviation-compliance-plan.md), [warning framework](../operations/warning-ibf-framework.md), and [quality framework](../operations/quality-verification-framework.md): drafts to reconcile with current requirements and approved local policy.

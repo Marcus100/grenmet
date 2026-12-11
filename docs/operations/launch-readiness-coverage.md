@@ -150,7 +150,7 @@ actions, production recovery verification and the September 28 report pack.
 
 ## Revised delivery references — 23 September
 
-- [Programme execution plan](../portfolio/gaa-gms-september-delivery.md): scope,
+- [Programme execution plan](../archive/gaa-gms-september-delivery.md): scope,
   dates, backlog references and release decisions; this file remains the single
   journey evidence ledger.
 - [Pilot and CMS schema proposals](../products/gaa-clean-quality-cms-proposals.md):

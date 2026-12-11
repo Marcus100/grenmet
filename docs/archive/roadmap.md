@@ -1,5 +1,7 @@
 # GMS Digital Services Programme — Roadmap
 
+> Archived 2026-12-11: May 2026 planning snapshot of the GMS programme phases, superseded; current source: [GAA/GMS Client Programme Plan](../portfolio/gaa-gms-client-programme-plan.md).
+
 **Status:** Historical record — May 2026 planning snapshot  
 **Owner:** GMS (operational content); maintained by Barrels Grenada  
 **Last updated:** 2026-09-20
@@ -12,7 +14,7 @@
 
 This roadmap covers the implementation of the GMS Digital Services Programme, led by the Digital Transformation Officer (DTO). It tracks both the **technical build** (what is being developed in this monorepo) and the **programme phases** (the operational milestones from the DTO Terms of Reference).
 
-The broader GMS service strategy and product catalogue live in [GMS Digital Service Architecture](../architecture.md). Programme governance, KPIs, and reporting structure are in the DTO Terms of Reference (private, held by the owner). Cross-system integration (SURFACE, wis2box, geonetcast, dashboards, SSO) is tracked separately in the [Systems Integration Roadmap](./integration-roadmap.md).
+The broader GMS service strategy and product catalogue live in [GMS Digital Service Architecture](../architecture.md). Programme governance, KPIs, and reporting structure are in the DTO Terms of Reference (private, held by the owner). Cross-system integration (SURFACE, wis2box, geonetcast, dashboards, SSO) is tracked separately in the [Systems Integration Roadmap](../internal/integration-roadmap.md).
 
 **Date of this snapshot (not today's date):** May 2026 | **Milestone as planned then:** July 2026 end-of-period review (a past date; see the note at the top)
 
