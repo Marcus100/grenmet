@@ -7,4 +7,14 @@ import * as z from "zod";
 
 export const visitStartSchema = z.object({
   qrToken: z.string().max(100),
+  idempotencyKey: z
+    .union([
+      z
+        .string()
+        .min(8)
+        .max(100)
+        .regex(/^[A-Za-z0-9._:-]+$/),
+      z.null(),
+    ])
+    .optional(),
 });

@@ -67645,7 +67645,7 @@
           "janitorial"
         ],
         "summary": "Start an area visit",
-        "description": "Records a scan of the signed QR label of an area by the signed-in cleaner; a scan record, not proof of presence. The server sets the time. Refused when the code is not genuine (422), the area is not in a zone on a shift that is on now (15 minutes before the start to 30 after the end, Grenada time) (403), or an open visit exists there (409).",
+        "description": "Records a scan of the signed QR label of an area by the signed-in cleaner; a scan record, not proof of presence. The server sets the time. Refused when the code is not genuine (422), the area is not in a zone on a shift that is on now (15 minutes before the start to 30 after the end, Grenada time) (403), or an open visit exists there (409). Retrying with the same idempotencyKey and label returns the first visit even after the window closes; the key with another label is 409.",
         "operationId": "janitorialStartVisit",
         "requestBody": {
           "content": {
@@ -103812,6 +103812,11 @@
               }
             ],
             "title": "Trial End"
+          },
+          "premium": {
+            "type": "boolean",
+            "title": "Premium",
+            "default": false
           },
           "created_at": {
             "type": "string",
@@ -144204,6 +144209,20 @@
             "maxLength": 1000,
             "minLength": 1,
             "title": "Description"
+          },
+          "idempotencyKey": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 8,
+                "pattern": "^[A-Za-z0-9._:-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotencykey"
           }
         },
         "type": "object",
@@ -168199,6 +168218,20 @@
             "type": "string",
             "maxLength": 100,
             "title": "Qrtoken"
+          },
+          "idempotencyKey": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 8,
+                "pattern": "^[A-Za-z0-9._:-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotencykey"
           }
         },
         "type": "object",

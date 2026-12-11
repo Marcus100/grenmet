@@ -5,7 +5,9 @@
 Accepted 7 Dec 2026 (issue #2914, part 2). The owner accepted the record the
 same day and approved the recommended answers to the open questions at the end
 (question 2 was settled more strictly; see below). Nothing here is built beyond
-what the "Evidence" section says exists.
+what the "Evidence" section says exists, except (checked 11 Dec 2026) janitorial
+sites with a client organisation served by contractor organisations (#2926 slice
+2, PR #3459). Work accounts (#2925) are not built.
 
 Builds on:
 - [ADR-0077](0077-module-boundaries.md): module boundaries;

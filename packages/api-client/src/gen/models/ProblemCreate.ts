@@ -19,4 +19,5 @@ export type ProblemCreate = {
    * @type string
    */
   description: string;
+  idempotencyKey?: string | null;
 };
