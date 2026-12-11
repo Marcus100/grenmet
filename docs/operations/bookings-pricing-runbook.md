@@ -58,7 +58,7 @@ The Premium entitlement on the new features.
 
 ## Seats follow logins (built)
 
-Worker job `sync_bookings_seats` (every 10 minutes, `src/billing/seat_sync.py`) sets
+Worker job `sync_bookings_seats` (every 10 minutes, `src/billing/seat_sync.py`) is **off until the owner sets `BILLING_SEAT_SYNC_ENABLED=true`: do that only after step 4 (every subscription moved to the new items, after the 14-day notice)**; it never writes to a subscription that lacks the new base price item (id and XCD 20 amount). When on it sets
 the extra-login item quantity of each active or past-due Bookings subscription to its
 active staff logins minus one (never below 0; zero removes the item). It reads the
 item from Stripe first, so a repeat run changes nothing, and a Stripe failure is logged

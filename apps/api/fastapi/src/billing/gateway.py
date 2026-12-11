@@ -118,7 +118,13 @@ class StripeGateway(Protocol):
     def expire_app_subscription_checkout(self, *, session_id: str) -> None: ...
 
     def sync_extra_login_quantity(
-        self, *, stripe_subscription_id: str, price_id: str, quantity: int
+        self,
+        *,
+        stripe_subscription_id: str,
+        price_id: str,
+        quantity: int,
+        base_price_id: str,
+        base_amount_minor: int,
     ) -> bool: ...
 
     def create_billing_portal_session(
@@ -288,7 +294,13 @@ class StripeSdkGateway:
             raise BillingProviderError("Stripe Checkout request failed") from exc
 
     def sync_extra_login_quantity(
-        self, *, stripe_subscription_id: str, price_id: str, quantity: int
+        self,
+        *,
+        stripe_subscription_id: str,
+        price_id: str,
+        quantity: int,
+        base_price_id: str,
+        base_amount_minor: int,
     ) -> bool:
         """Make the subscription's extra-login item quantity ``quantity`` (#2898).
 
@@ -299,7 +311,11 @@ class StripeSdkGateway:
         idempotency key names the subscription, the quantity before and after and a
         10-minute window, so an SDK retry of one write is replayed, while the same
         change made again later (seats going 1, 2, 1, 2) is applied afresh. Test mode
-        or live follows the configured key, as for every other call here."""
+        or live follows the configured key, as for every other call here.
+
+        Only a subscription on the NEW pricing is written: it must carry an item with
+        ``base_price_id`` whose ``unit_amount`` is ``base_amount_minor``. An old
+        flat-price subscription is never touched (returns False, logged)."""
         secret_key = self._stripe_key()
         try:
             client = stripe.StripeClient(secret_key, max_network_retries=2)
@@ -312,6 +328,17 @@ class StripeSdkGateway:
                 ),
                 None,
             )
+            on_new_pricing = any(
+                candidate["price"]["id"] == base_price_id
+                and candidate["price"].get("unit_amount") == base_amount_minor
+                for candidate in subscription["items"]["data"]
+            )
+            if not on_new_pricing:
+                logger.warning(
+                    "Seat sync skipped: subscription is not on the new pricing",
+                    extra={"target_id": stripe_subscription_id},
+                )
+                return False
             current = int(item["quantity"] or 0) if item is not None else 0
             if current == quantity:
                 return False

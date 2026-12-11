@@ -25,6 +25,7 @@ from tests.organisations.support import make_org
 
 PLAN = "bookings-monthly"
 EXTRA_PRICE = "price_test_bookings_extra_login_xcd"
+BASE_PRICE = "price_test_bookings_base_xcd"
 
 
 class FakeSeatGateway:
@@ -36,9 +37,16 @@ class FakeSeatGateway:
         self.fail_next = 0
 
     def sync_extra_login_quantity(
-        self, *, stripe_subscription_id: str, price_id: str, quantity: int
+        self,
+        *,
+        stripe_subscription_id: str,
+        price_id: str,
+        quantity: int,
+        base_price_id: str,
+        base_amount_minor: int,
     ) -> bool:
         assert price_id == EXTRA_PRICE
+        assert (base_price_id, base_amount_minor) == (BASE_PRICE, 2000)
         if self.fail_next:
             self.fail_next -= 1
             raise BillingProviderError("Stripe subscription request failed")
@@ -54,8 +62,10 @@ def _prices(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         billing_settings,
         "STRIPE_PRICES",
-        {f"{PLAN}-extra-login:XCD": EXTRA_PRICE},
+        {f"{PLAN}-extra-login:XCD": EXTRA_PRICE, f"{PLAN}:XCD": BASE_PRICE},
     )
+    seat_sync._failures.clear()
+    seat_sync._skip_runs.clear()
 
 
 async def _business(
@@ -215,6 +225,10 @@ async def test_a_failure_is_counted_logged_without_personal_data_and_retried(
     assert "@" not in caplog.text
     assert gateway.quantity == {}
 
+    # The failed subscription is paused for two runs, then retried.
+    for _ in range(2):
+        paused = await seat_sync.reconcile_bookings_seats(db_async, gateway)
+        assert (paused.backed_off, paused.changed) == (1, 0)
     retried = await seat_sync.reconcile_bookings_seats(db_async, gateway)
     assert (retried.changed, retried.failed) == (1, 0)
     assert gateway.quantity == {"sub_test_seats": 2}
@@ -290,15 +304,35 @@ def _item(quantity: int) -> dict[str, Any]:
     return {"id": "si_test_extra", "quantity": quantity, "price": {"id": EXTRA_PRICE}}
 
 
+NEW_BASE = {
+    "id": "si_test_base",
+    "quantity": 1,
+    "price": {"id": BASE_PRICE, "unit_amount": 2000},
+}
+OLD_FLAT = {
+    "id": "si_test_old",
+    "quantity": 1,
+    "price": {"id": "price_test_old_flat_xcd", "unit_amount": 3000},
+}
+
+
+def _sync(gateway: StripeSdkGateway, quantity: int) -> bool:
+    return gateway.sync_extra_login_quantity(
+        stripe_subscription_id="sub_test_1",
+        price_id=EXTRA_PRICE,
+        quantity=quantity,
+        base_price_id=BASE_PRICE,
+        base_amount_minor=2000,
+    )
+
+
 def _write(calls: list[Any]) -> Any:
     return next(c for c in calls if c[0] != "retrieve")
 
 
 def test_adapter_creates_the_item_when_missing(monkeypatch: pytest.MonkeyPatch) -> None:
-    gateway, calls = _adapter(monkeypatch, [])
-    changed = gateway.sync_extra_login_quantity(
-        stripe_subscription_id="sub_test_1", price_id=EXTRA_PRICE, quantity=2
-    )
+    gateway, calls = _adapter(monkeypatch, [NEW_BASE])
+    changed = _sync(gateway, 2)
     assert changed is True
     kind, params, options = _write(calls)
     assert kind == "create"
@@ -307,42 +341,128 @@ def test_adapter_creates_the_item_when_missing(monkeypatch: pytest.MonkeyPatch) 
 
 
 def test_adapter_updates_and_deletes(monkeypatch: pytest.MonkeyPatch) -> None:
-    gateway, calls = _adapter(monkeypatch, [_item(1)])
-    assert gateway.sync_extra_login_quantity(
-        stripe_subscription_id="sub_test_1", price_id=EXTRA_PRICE, quantity=3
-    )
+    gateway, calls = _adapter(monkeypatch, [NEW_BASE, _item(1)])
+    assert _sync(gateway, 3)
     kind, item_id, params, options = _write(calls)
     assert (kind, item_id, params) == ("update", "si_test_extra", {"quantity": 3})
     assert options["idempotency_key"].startswith("app-seats-sub_test_1-1-3-")
 
-    gateway, calls = _adapter(monkeypatch, [_item(1)])
-    assert gateway.sync_extra_login_quantity(
-        stripe_subscription_id="sub_test_1", price_id=EXTRA_PRICE, quantity=0
-    )
+    gateway, calls = _adapter(monkeypatch, [NEW_BASE, _item(1)])
+    assert _sync(gateway, 0)
     assert _write(calls)[0] == "delete"
 
 
 def test_adapter_writes_nothing_when_the_quantity_is_right(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    for held, quantity in (([_item(2)], 2), ([], 0)):
+    for held, quantity in (([NEW_BASE, _item(2)], 2), ([NEW_BASE], 0)):
         gateway, calls = _adapter(monkeypatch, held)
-        assert not gateway.sync_extra_login_quantity(
-            stripe_subscription_id="sub_test_1", price_id=EXTRA_PRICE, quantity=quantity
-        )
+        assert not _sync(gateway, quantity)
         assert [c[0] for c in calls] == ["retrieve"]
 
 
 def test_adapter_turns_a_stripe_error_into_a_provider_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    gateway, _ = _adapter(monkeypatch, [])
+    gateway, _ = _adapter(monkeypatch, [NEW_BASE])
 
     def boom(*_a: object, **_k: object) -> None:
         raise stripe.APIConnectionError("down")
 
     monkeypatch.setattr(stripe, "StripeClient", boom)
     with pytest.raises(BillingProviderError):
-        gateway.sync_extra_login_quantity(
-            stripe_subscription_id="sub_test_1", price_id=EXTRA_PRICE, quantity=1
-        )
+        _sync(gateway, 1)
+
+
+@pytest.mark.parametrize(
+    "held",
+    [
+        [OLD_FLAT],
+        [OLD_FLAT, _item(0)],
+        # The new base price id with the wrong amount is not the new pricing either.
+        [{**NEW_BASE, "price": {"id": BASE_PRICE, "unit_amount": 3000}}],
+        [],
+    ],
+)
+def test_adapter_never_writes_to_a_subscription_on_old_pricing(
+    monkeypatch: pytest.MonkeyPatch, held: list[dict[str, Any]]
+) -> None:
+    gateway, calls = _adapter(monkeypatch, held)
+    assert _sync(gateway, 3) is False
+    assert [c[0] for c in calls] == ["retrieve"]
+
+
+# --- Switch, active users, backoff -------------------------------------------------
+
+
+async def test_a_deactivated_user_with_an_active_membership_is_not_a_login(
+    db_async: AsyncSession,
+) -> None:
+    org_id = await _business(db_async, logins=3)
+    await db_async.execute(
+        text(
+            'update "user" set is_active = false where id = ('
+            "select user_id from org.membership where organisation_id = :o "
+            "and role = 'member' limit 1)"
+        ),
+        {"o": org_id},
+    )
+    await db_async.commit()
+    gateway = FakeSeatGateway()
+
+    await seat_sync.reconcile_bookings_seats(db_async, gateway)
+
+    assert gateway.quantity == {"sub_test_seats": 1}
+
+
+async def test_a_failing_subscription_backs_off_then_is_retried(
+    db_async: AsyncSession,
+) -> None:
+    await _business(db_async, logins=3)
+    gateway = FakeSeatGateway()
+    gateway.fail_next = 100
+
+    first = await seat_sync.reconcile_bookings_seats(db_async, gateway)
+    second = await seat_sync.reconcile_bookings_seats(db_async, gateway)
+    third = await seat_sync.reconcile_bookings_seats(db_async, gateway)
+    fourth = await seat_sync.reconcile_bookings_seats(db_async, gateway)
+
+    assert (first.failed, second.backed_off, third.backed_off) == (1, 1, 1)
+    assert (fourth.failed, fourth.backed_off) == (1, 0)
+    assert gateway.fail_next == 98  # tried on runs 1 and 4 only
+
+    gateway.fail_next = 0
+    for _ in range(5):
+        await seat_sync.reconcile_bookings_seats(db_async, gateway)
+    assert gateway.quantity == {"sub_test_seats": 2}
+
+
+async def test_the_job_does_nothing_while_switched_off_or_unconfigured(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from src.billing import jobs
+
+    await _business(db_async, logins=3)
+    calls: list[object] = []
+
+    async def spy(*_a: object, **_k: object) -> seat_sync.SeatSyncResult:
+        calls.append(1)
+        return seat_sync.SeatSyncResult()
+
+    monkeypatch.setattr(seat_sync, "reconcile_bookings_seats", spy)
+    monkeypatch.setattr(billing_settings, "SEAT_SYNC_ENABLED", False)
+    monkeypatch.setattr(billing_settings, "STRIPE_SECRET_KEY", SecretStr("sk_test_x"))
+    with caplog.at_level("INFO"):
+        assert await jobs.sync_bookings_seats({"job_id": "j1"}) == 0
+    assert "switched off" in caplog.text
+    assert not calls
+
+    monkeypatch.setattr(billing_settings, "SEAT_SYNC_ENABLED", True)
+    monkeypatch.setattr(billing_settings, "STRIPE_SECRET_KEY", None)
+    caplog.clear()
+    with caplog.at_level("INFO"):
+        assert await jobs.sync_bookings_seats({"job_id": "j2"}) == 0
+    assert "not configured" in caplog.text
+    assert not calls

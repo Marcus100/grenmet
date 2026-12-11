@@ -7,7 +7,7 @@ Stripe subscription shortly after it commits, and a Stripe failure is simply tri
 again on the next run. It compares and writes the quantity, so it is idempotent: a
 repeat run, or a run racing another, changes nothing once the quantity is right.
 
-Only live paying subscriptions (``active`` or ``past_due``) with a Stripe subscription
+Logins are active memberships of active users (as the team roster counts). Only live paying subscriptions (``active`` or ``past_due``) with a Stripe subscription
 id are touched. A subscription whose extra-login Stripe price id is not configured is
 left alone. Proration is Stripe's default (the runbook only says proration is off for
 the one-off move of old subscriptions). The database is not held while Stripe answers
@@ -23,6 +23,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth.models import User
 from src.organisations.models import Membership, MembershipStatus
 
 from . import bookings_pricing
@@ -43,7 +44,13 @@ class SeatGateway(Protocol):
     """The one Stripe call the sync needs (``StripeGateway`` provides it)."""
 
     def sync_extra_login_quantity(
-        self, *, stripe_subscription_id: str, price_id: str, quantity: int
+        self,
+        *,
+        stripe_subscription_id: str,
+        price_id: str,
+        quantity: int,
+        base_price_id: str,
+        base_amount_minor: int,
     ) -> bool: ...
 
 
@@ -60,6 +67,20 @@ class SeatSyncResult:
     checked: int = 0
     changed: int = 0
     failed: int = 0
+    #: Subscriptions left alone because a Stripe price id is not configured.
+    unconfigured: int = 0
+    #: Subscriptions skipped this run while backing off after repeated failures.
+    backed_off: int = 0
+
+
+#: Consecutive failures per Stripe subscription id and the runs still to skip. Kept in
+#: the worker process (no table): a restart simply tries everything again. After n
+#: consecutive failures a subscription is skipped for ``min(2**n, MAX_SKIP_RUNS)``
+#: runs (10 minutes each), so one permanently failing subscription does not fail
+#: every run's retry of the others forever, yet is still retried and still logged.
+MAX_SKIP_RUNS = 36
+_failures: dict[str, int] = {}
+_skip_runs: dict[str, int] = {}
 
 
 def extra_seats(staff_logins: int) -> int:
@@ -71,9 +92,11 @@ async def seat_targets(session: AsyncSession) -> list[SeatTarget]:
     """Every paying Bookings subscription with its organisation's active logins."""
     logins = (
         select(func.count(Membership.id))
+        .join(User, User.id == Membership.user_id)
         .where(
             Membership.organisation_id == AppSubscription.organisation_id,
             Membership.status == MembershipStatus.ACTIVE.value,
+            User.is_active.is_(True),
         )
         .scalar_subquery()
     )
@@ -83,12 +106,14 @@ async def seat_targets(session: AsyncSession) -> list[SeatTarget]:
             AppSubscription.stripe_subscription_id,
             AppSubscription.currency,
             logins,
-        ).where(
+        )
+        .where(
             AppSubscription.app_key == APP_KEY,
             AppSubscription.plan_key == bookings_pricing.PLAN_KEY,
             AppSubscription.status.in_(_PAYING),
             AppSubscription.stripe_subscription_id.is_not(None),
         )
+        .order_by(AppSubscription.created_at, AppSubscription.id)
     )
     return [
         SeatTarget(org_id, sub_id, currency, int(count))
@@ -104,13 +129,18 @@ async def sync_target(gateway: SeatGateway, target: SeatTarget) -> bool | None:
     price_id = billing_settings.STRIPE_PRICES.get(
         price_key(bookings_pricing.EXTRA_LOGIN_PRICE_PLAN_KEY, target.currency)
     )
-    if not price_id:
+    base_price_id = billing_settings.STRIPE_PRICES.get(
+        price_key(bookings_pricing.PLAN_KEY, target.currency)
+    )
+    if not price_id or not base_price_id:
         return None
     return await run_in_threadpool(
         gateway.sync_extra_login_quantity,
         stripe_subscription_id=target.stripe_subscription_id,
         price_id=price_id,
         quantity=extra_seats(target.staff_logins),
+        base_price_id=base_price_id,
+        base_amount_minor=bookings_pricing.BASE_MONTHLY_MINOR,
     )
 
 
@@ -121,26 +151,46 @@ async def reconcile_bookings_seats(
     the others; the caller treats ``failed > 0`` as a failed run so it is visible."""
     targets = await seat_targets(session)
     await session.rollback()  # no connection held while Stripe answers (#2596)
-    changed = failed = 0
+    changed = failed = unconfigured = backed_off = 0
     for target in targets:
+        key = target.stripe_subscription_id
+        if _skip_runs.get(key, 0) > 0:
+            _skip_runs[key] -= 1
+            backed_off += 1
+            continue
         try:
-            if await sync_target(gateway, target):
-                changed += 1
-                logger.info(
-                    "Bookings seat quantity updated",
-                    extra={
-                        "organisation_id": target.organisation_id,
-                        "target_id": target.stripe_subscription_id,
-                        "seats": extra_seats(target.staff_logins),
-                    },
-                )
+            outcome = await sync_target(gateway, target)
         except Exception:
             failed += 1
+            count = _failures.get(key, 0) + 1
+            _failures[key] = count
+            _skip_runs[key] = min(2**count, MAX_SKIP_RUNS)
             logger.exception(
-                "Bookings seat sync failed; the next run retries",
+                "Bookings seat sync failed; retried after a pause",
                 extra={
                     "organisation_id": target.organisation_id,
-                    "target_id": target.stripe_subscription_id,
+                    "target_id": key,
+                    "consecutive_failures": count,
                 },
             )
-    return SeatSyncResult(checked=len(targets), changed=changed, failed=failed)
+            continue
+        _failures.pop(key, None)
+        if outcome is None:
+            unconfigured += 1
+        elif outcome:
+            changed += 1
+            logger.info(
+                "Bookings seat quantity updated",
+                extra={
+                    "organisation_id": target.organisation_id,
+                    "target_id": key,
+                    "seats": extra_seats(target.staff_logins),
+                },
+            )
+    return SeatSyncResult(
+        checked=len(targets),
+        changed=changed,
+        failed=failed,
+        unconfigured=unconfigured,
+        backed_off=backed_off,
+    )

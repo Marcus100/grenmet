@@ -475,6 +475,13 @@ services:
       SENTRY_DSN: ${SENTRY_DSN_WORKER:-}
       API_BASE_URL: https://api.${BASE_DOMAIN}
       SENTRY_RELEASE: ${SENTRY_RELEASE:-}
+      # Seat sync job (#2898): the same Stripe settings as the api, no values here.
+      BILLING_STRIPE_SECRET_KEY: ${BILLING_STRIPE_SECRET_KEY:-}
+      BILLING_STRIPE_PRICES: ${BILLING_STRIPE_PRICES:-}
+      BILLING_STRIPE_LIVE_ENABLED: ${BILLING_STRIPE_LIVE_ENABLED:-false}
+      # Owner switch, off by default: turn on only after subscriptions moved to the
+      # new pricing (docs/operations/bookings-pricing-runbook.md).
+      BILLING_SEAT_SYNC_ENABLED: ${BILLING_SEAT_SYNC_ENABLED:-false}
       TELEMETRY_WORKER_HEARTBEAT_URL: ${TELEMETRY_WORKER_HEARTBEAT_URL:-}
       CAP_SIGNING_CERT: ${CAP_SIGNING_CERT:-}
       CAP_SIGNING_KEY: ${CAP_SIGNING_KEY:-}
