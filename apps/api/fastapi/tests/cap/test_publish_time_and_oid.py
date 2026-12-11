@@ -21,10 +21,11 @@ from src.cap.schemas import (
 from src.cap.xml import _format_cap_datetime
 from tests.cap.test_cap_state_machine import _VALID_PAYLOAD_DICT
 from tests.factories import make_user
+from tests.naive_time import naive_utc
 
-DRAFTED = datetime(2026, 10, 31, 9, 0, 0)
-PUBLISHED = datetime(2026, 10, 31, 10, 15, 0)
-UPDATED = datetime(2026, 10, 31, 11, 40, 0)
+DRAFTED = naive_utc(2026, 10, 31, 9, 0, 0)
+PUBLISHED = naive_utc(2026, 10, 31, 10, 15, 0)
+UPDATED = naive_utc(2026, 10, 31, 11, 40, 0)
 
 
 def _at(monkeypatch: pytest.MonkeyPatch, when: datetime) -> None:

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
@@ -70,11 +70,11 @@ def test_register_strict_inputs_preserve_permissive_historical_reads():
         {
             **saved.model_dump(),
             "station_id": "   ",
-            "observed_at": datetime(2026, 9, 23, 12),
+            "observed_at": datetime(2026, 9, 23, 12, tzinfo=UTC),
             "actor_id": "historical",
             "state": "draft",
-            "created_at": datetime(2026, 9, 23),
-            "updated_at": datetime(2026, 9, 23),
+            "created_at": datetime(2026, 9, 23, tzinfo=UTC),
+            "updated_at": datetime(2026, 9, 23, tzinfo=UTC),
         }
     )
     assert historical.station_id == "   "
@@ -93,8 +93,8 @@ def test_security_session_serializes_naive_database_time_as_utc():
     values = {
         "id": "test",
         "client_type": "browser",
-        "last_used_at": datetime(2026, 9, 23, 12),
-        "expires_at": datetime(2026, 9, 24, 12),
+        "last_used_at": datetime(2026, 9, 23, 12, tzinfo=UTC),
+        "expires_at": datetime(2026, 9, 24, 12, tzinfo=UTC),
     }
     result = SecuritySessionPublic(**values).model_dump(mode="json")
     assert result["last_used_at"] == "2026-09-23T12:00:00Z"

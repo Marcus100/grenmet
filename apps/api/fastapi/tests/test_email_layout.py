@@ -224,8 +224,8 @@ def test_preview_is_hidden_and_escaped() -> None:
 def test_google_calendar_link_carries_title_dates_location_and_utc() -> None:
     url = layout.google_calendar_url(
         title="Haircut with Jeriann",
-        starts_at=datetime(2026, 11, 23, 11, 30),  # naive UTC
-        ends_at=datetime(2026, 11, 23, 12, 15),
+        starts_at=datetime(2026, 11, 23, 11, 30, tzinfo=UTC),  # naive UTC
+        ends_at=datetime(2026, 11, 23, 12, 15, tzinfo=UTC),
         location="Lower Lucas Street",
         details="Booked with Babydoll Beauty Bar",
     )

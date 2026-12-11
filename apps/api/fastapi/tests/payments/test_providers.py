@@ -202,7 +202,9 @@ async def test_create_payment_can_end_the_checkout_at_a_time(
 ) -> None:
     intent = _intent(provider_ref=None)
     # Naive UTC, as every stored time is; Stripe takes Unix seconds.
-    await StripeProvider().create_payment(intent, expires_at=datetime(2026, 11, 27, 9))
+    await StripeProvider().create_payment(
+        intent, expires_at=datetime(2026, 11, 27, 9, tzinfo=UTC)
+    )
     assert stripe_env.form()["expires_at"] == str(
         int(datetime(2026, 11, 27, 9, tzinfo=UTC).timestamp())
     )

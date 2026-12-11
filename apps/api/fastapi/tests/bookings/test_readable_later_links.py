@@ -10,7 +10,7 @@ booking ended more than ``GRACE`` ago. Every refusal is the same 404.
 """
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -36,7 +36,7 @@ from tests.bookings.test_public_bookings import (
 )
 from tests.bookings.test_readable_manage_link import _other_secret, _split
 
-NAIVE = datetime(2026, 12, 1, 10, 0)
+NAIVE = datetime(2026, 12, 1, 10, 0, tzinfo=UTC)
 
 
 async def _later_token(

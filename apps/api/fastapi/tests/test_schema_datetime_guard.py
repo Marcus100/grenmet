@@ -10,7 +10,7 @@ Two regressions this file pins down:
    openapi.json to {}, silently untyping the generated TypeScript client.
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated, Any, get_args, get_origin
 
 from pydantic import PlainSerializer
@@ -22,7 +22,8 @@ from src.models import CustomModel, datetime_to_gmt_str
 
 def test_datetime_serializer_emits_rfc3339_utc_z_suffix() -> None:
     assert (
-        datetime_to_gmt_str(datetime(2026, 9, 20, 19, 13, 54)) == "2026-09-20T19:13:54Z"
+        datetime_to_gmt_str(datetime(2026, 9, 20, 19, 13, 54, tzinfo=UTC))
+        == "2026-09-20T19:13:54Z"
     )
     assert (
         datetime_to_gmt_str(datetime.fromisoformat("2026-09-20T15:13:54-04:00"))

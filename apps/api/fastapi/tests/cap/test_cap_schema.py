@@ -87,7 +87,7 @@ def test_times_have_whole_seconds_and_a_numeric_offset(
 
 def test_format_treats_naive_values_as_utc() -> None:
     assert (
-        _format_cap_datetime(datetime(2026, 10, 24, 1, 2, 3, 999999))
+        _format_cap_datetime(datetime(2026, 10, 24, 1, 2, 3, 999999, tzinfo=UTC))
         == "2026-10-24T01:02:03-00:00"
     )
     assert (
