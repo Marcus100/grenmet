@@ -349,7 +349,7 @@ async def test_terminal_style_attendance_counts_immediately(
 ) -> None:
     """Attendance written straight to the record (the terminal path) needs no
     approval step and no punch; phone-punch rules do not touch it."""
-    employee, manager, _ = await _world(db_async)
+    _employee, manager, _ = await _world(db_async)
     from src.hr.roster.models import RosterAssignment
 
     assignment = (await db_async.scalars(select(RosterAssignment))).first()

@@ -240,7 +240,7 @@ async def test_a_redirect_is_not_followed() -> None:
 @pytest.mark.usefixtures("public_dns")
 async def test_an_oversize_body_is_refused() -> None:
     body = b"x" * (external_calendar.MAX_FEED_BYTES + 1)
-    transport = httpx.MockTransport(lambda request: httpx.Response(200, content=body))
+    transport = httpx.MockTransport(lambda _request: httpx.Response(200, content=body))
     async with httpx.AsyncClient(transport=transport, trust_env=False) as http:
         with pytest.raises(external_calendar.FeedFetchError) as caught:
             await external_calendar._fetch_body(URL, http)
@@ -249,7 +249,7 @@ async def test_an_oversize_body_is_refused() -> None:
 
 @pytest.mark.usefixtures("public_dns")
 async def test_an_error_status_is_a_fetch_failure_without_the_url() -> None:
-    transport = httpx.MockTransport(lambda request: httpx.Response(404))
+    transport = httpx.MockTransport(lambda _request: httpx.Response(404))
     async with httpx.AsyncClient(transport=transport, trust_env=False) as http:
         with pytest.raises(external_calendar.FeedFetchError) as caught:
             await external_calendar._fetch_body(URL, http)
@@ -738,7 +738,7 @@ async def test_a_slow_drip_response_hits_the_total_deadline(
 ) -> None:
     monkeypatch.setattr(external_calendar, "FETCH_DEADLINE_SECONDS", 0.2)
     transport = httpx.MockTransport(
-        lambda request: httpx.Response(200, stream=_SlowDrip())
+        lambda _request: httpx.Response(200, stream=_SlowDrip())
     )
     async with httpx.AsyncClient(transport=transport, trust_env=False) as http:
         started = time.perf_counter()
@@ -1070,7 +1070,7 @@ async def test_dns_resolution_is_inside_the_fetch_deadline(
     monkeypatch.setattr(ssrf, "resolve_host", slow_dns)
     monkeypatch.setattr(external_calendar, "FETCH_DEADLINE_SECONDS", 0.2)
     async with httpx.AsyncClient(
-        transport=httpx.MockTransport(lambda request: httpx.Response(200)),
+        transport=httpx.MockTransport(lambda _request: httpx.Response(200)),
         trust_env=False,
     ) as http:
         started = time.perf_counter()
@@ -1111,7 +1111,7 @@ async def test_each_feed_read_uses_its_own_client(
 
     def factory() -> httpx.AsyncClient:
         transport = httpx.MockTransport(
-            lambda request: httpx.Response(200, content=body)
+            lambda _request: httpx.Response(200, content=body)
         )
         made = httpx.AsyncClient(transport=transport, trust_env=False)
         created.append(made)
