@@ -1,6 +1,10 @@
 # Weather database runtime role (#3420)
 
-Owner: Barrels Grenada (platform). Domain: wxproducts (GMS operational data).
+**Status:** Active reference  
+**Owner:** Barrels Grenada engineering  
+**Last updated:** 2026-12-11
+
+Domain: wxproducts (GMS operational data).
 
 ## What changed
 
@@ -91,7 +95,10 @@ ALTER DEFAULT PRIVILEGES FOR ROLE ow REVOKE ALL ON SEQUENCES FROM rt;
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM rt;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM rt;
 REVOKE USAGE ON SCHEMA public FROM rt;
-REVOKE ALL ON ALL TABLES IN SCHEMA drizzle FROM rt;  -- only if that schema exists
+-- only if the drizzle schema exists:
+REVOKE ALL ON ALL TABLES IN SCHEMA drizzle FROM rt;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA drizzle FROM rt;
+REVOKE USAGE ON SCHEMA drizzle FROM rt;
 REVOKE CONNECT ON DATABASE <weather database> FROM rt;
 ```
 
