@@ -1228,5 +1228,137 @@ class SubsetTests(unittest.TestCase):
         self.assertIsNone(maintenance_window({"api": window}, "events"))
 
 
+def json_reply(body, status=200):
+    return Reply(status, "application/json", json.dumps(body).encode(), 5)
+
+
+def fixture_contract():
+    """A three-route contract of our own: sign-in, sign-out and one signed-in read."""
+    ok = {"description": "ok"}
+    return {
+        "openapi": "3.1.0",
+        "components": {
+            "schemas": {
+                "Login": {
+                    "type": "object",
+                    "required": ["access_token", "session_token"],
+                    "properties": {
+                        "access_token": {"type": "string"},
+                        "session_token": {"type": "string"},
+                    },
+                },
+                "Widget": {
+                    "type": "object",
+                    "required": ["id", "label"],
+                    "properties": {
+                        "id": {"type": "integer"},
+                        "label": {"type": "string"},
+                    },
+                },
+            }
+        },
+        "paths": {
+            SIGN_IN_PATH: {
+                "post": {
+                    "responses": {
+                        "200": {
+                            "description": "ok",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/Login"}
+                                }
+                            },
+                        }
+                    }
+                }
+            },
+            SIGN_OUT_PATH: {"post": {"responses": {"200": ok}}},
+            "/api/v1/demo/widgets": {
+                "get": {
+                    "operationId": "demoWidgets",
+                    "security": [{"OAuth2PasswordBearer": []}],
+                    "responses": {
+                        "200": {
+                            "description": "ok",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/Widget"}
+                                }
+                            },
+                        },
+                        "401": ok,
+                    },
+                }
+            },
+        },
+    }
+
+
+class RehearsalTests(unittest.TestCase):
+    """Rehearse the acceptance (#2927): a deliberately broken reply turns the
+    nightly run red and names the endpoint. Fixture contract, no network, run
+    through the same ``main`` the workflow calls, so the exit code is the signal."""
+
+    PATH = "/api/v1/demo/widgets"
+
+    def run_main(self, widget):
+        import tempfile
+        from pathlib import Path
+
+        def api(method, url, headers, data=None):
+            path = urlsplit(url).path
+            if method == "POST" and path == SIGN_IN_PATH:
+                return json_reply({"access_token": TOKEN, "session_token": SECRET})
+            if method == "POST":
+                return json_reply({})
+            if headers.get("Authorization") != f"Bearer {TOKEN}":
+                return json_reply({}, 401)
+            return json_reply(widget)
+
+        config = {
+            "roles": {"member": "fixture account"},
+            "sweep": {"approved": [self.PATH], "pauseSeconds": 0},
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "openapi.json").write_text(json.dumps(fixture_contract()))
+            (root / "checks.json").write_text(json.dumps(config))
+            out = root / "summary.md"
+            with (
+                patch.dict("os.environ", MEMBER, clear=False),
+                patch.object(contract, "urllib_transport", api),
+                patch("builtins.print"),
+                patch("time.sleep"),
+            ):
+                code = contract.main(
+                    [
+                        "--environment",
+                        "staging",
+                        "--contract",
+                        str(root / "openapi.json"),
+                        "--checks",
+                        str(root / "checks.json"),
+                        "--out",
+                        str(out),
+                    ]
+                )
+            return code, out.read_text()
+
+    def test_a_reply_that_matches_the_contract_keeps_the_run_green(self):
+        code, summary = self.run_main({"id": 1, "label": "ok"})
+        self.assertEqual(code, 0, summary)
+        self.assertNotIn("FAILED", summary)
+
+    def test_a_broken_reply_fails_the_run_and_names_the_endpoint(self):
+        for broken in ({"id": 1}, {"id": "one", "label": "x"}):
+            with self.subTest(broken=broken):
+                code, summary = self.run_main(broken)
+                self.assertEqual(code, 1, summary)
+                self.assertIn("FAILED", summary)
+                self.assertIn(f"`GET {self.PATH}`", summary)
+                self.assertNotIn(TOKEN, summary)
+                self.assertNotIn(PASSWORD, summary)
+
+
 if __name__ == "__main__":
     unittest.main()
