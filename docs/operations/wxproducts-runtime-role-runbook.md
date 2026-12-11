@@ -23,9 +23,17 @@ the weather owner.
 `scripts/production/core.sh` (after migrations, before the API starts). It is additive and
 idempotent: CONNECT, schema USAGE, SELECT/INSERT/UPDATE/DELETE on all tables, USAGE/SELECT on
 sequences, default privileges for tables the owner creates later. It revokes
-INSERT/UPDATE/DELETE/TRUNCATE on `alembic_version` and UPDATE/DELETE/TRUNCATE on the three
-trail tables. It rejects a runtime role that is elevated, has memberships, or owns a database,
+INSERT/UPDATE/DELETE/TRUNCATE on both migration-state tables (`public.wxproducts_alembic_version`
+and, when present, `drizzle.__drizzle_migrations`) and UPDATE/DELETE/TRUNCATE on the three
+trail tables (the list is `WX_TRAIL_TABLES` at the top of the script, which the test reads). It fails
+(non-zero, deploy stops before the API starts) if `wxproducts_alembic_version` is absent, instead
+of skipping. It rejects a runtime role that is elevated, has memberships, or owns a database,
 schema or relation, and never changes a password or an owner.
+
+**Blast radius.** `worker` and `nhc-worker` also run as `FASTAPI_DB_USER`, so they gain DML on the
+weather database too. The runtime login still cannot change structure, triggers, migration state
+or the trails. A separate weather runtime login would narrow this; it is an owner decision and
+not part of this change.
 
 ## Before the first deploy (owner, staging first, then production)
 
@@ -72,10 +80,22 @@ Test: `scripts/production/wxproducts-runtime-role.integration.test.mjs` (needs P
 ## Rollback
 
 Revert the deploy commit, or point the API's `WXPRODUCTS_DATABASE_URL` back at
-`WXPRODUCTS_DB_URL` in `docker-compose.deploy.yml` and redeploy. The extra grants are harmless
-to leave in place. To remove them by hand: `REVOKE ALL ON ALL TABLES IN SCHEMA public FROM
-<runtime role>` in the weather database. Rolling back restores the weakness described above, so
-note it on the issue.
+`WXPRODUCTS_DB_URL` in `docker-compose.deploy.yml` and redeploy. Rolling back restores the
+weakness above, so note it on the issue. The grants stay unless removed; they do no harm. To
+remove them completely, as the administrator in the weather database, with `rt` the runtime role
+and `ow` the weather owner:
+
+```sql
+ALTER DEFAULT PRIVILEGES FOR ROLE ow REVOKE ALL ON TABLES FROM rt;
+ALTER DEFAULT PRIVILEGES FOR ROLE ow REVOKE ALL ON SEQUENCES FROM rt;
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM rt;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM rt;
+REVOKE USAGE ON SCHEMA public FROM rt;
+REVOKE ALL ON ALL TABLES IN SCHEMA drizzle FROM rt;  -- only if that schema exists
+REVOKE CONNECT ON DATABASE <weather database> FROM rt;
+```
+
+The role itself stays: the main database uses it.
 
 ## Out of scope
 

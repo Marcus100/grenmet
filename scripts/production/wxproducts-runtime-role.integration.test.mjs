@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -10,6 +11,12 @@ const required = process.env.RUNTIME_ROLE_TEST_REQUIRED === "true";
 const script = fileURLToPath(
   new URL("../../infra/postgres/grant-wxproducts-runtime.sh", import.meta.url)
 );
+const scriptText = readFileSync(script, "utf8");
+const shellValue = (name) =>
+  new RegExp(`^${name}="([^"]+)"`, "mu").exec(scriptText)[1];
+const trailTables = shellValue("WX_TRAIL_TABLES").split(" ");
+const versionTable = shellValue("WX_VERSION_TABLE");
+const legacyVersionTable = shellValue("WX_LEGACY_VERSION_TABLE");
 const MUST_BE_OWNER = /must be owner|permission denied/u;
 
 // Uses psql only: pg is not a dependency of this folder.
@@ -84,7 +91,9 @@ test("weather runtime role cannot alter tables or disable the append-only trigge
     ok(
       sql(
         asOwner,
-        `CREATE TABLE alembic_version(version_num text);
+        `CREATE TABLE ${versionTable}(version_num text);
+         CREATE SCHEMA drizzle;
+         CREATE TABLE ${legacyVersionTable}(id serial PRIMARY KEY, hash text);
          CREATE TABLE authored_product_revisions(id serial PRIMARY KEY, body text);
          CREATE FUNCTION authored_product_revisions_guard() RETURNS trigger LANGUAGE plpgsql
            AS $$ BEGIN RAISE EXCEPTION 'append-only'; END $$;
@@ -95,6 +104,11 @@ test("weather runtime role cannot alter tables or disable the append-only trigge
       ),
       "owner schema"
     );
+    for (const table of trailTables.filter(
+      (name) => !name.endsWith("authored_product_revisions")
+    )) {
+      ok(sql(asOwner, `CREATE TABLE ${table}(id serial PRIMARY KEY)`), table);
+    }
     ok(run(), "grants apply");
     ok(run(), "grants are idempotent");
     ok(
@@ -128,9 +142,36 @@ test("weather runtime role cannot alter tables or disable the append-only trigge
       sql(asRuntime, "DELETE FROM authored_product_revisions"),
       "trail is append-only"
     );
-    refused(
-      sql(asRuntime, "DELETE FROM alembic_version"),
-      "migration state is read-only"
+    for (const table of [versionTable, legacyVersionTable]) {
+      const column = table === versionTable ? "version_num" : "hash";
+      ok(sql(asRuntime, `SELECT count(*) FROM ${table}`), `${table} readable`);
+      refused(sql(asRuntime, `DELETE FROM ${table}`), `${table} not deletable`);
+      refused(
+        sql(asRuntime, `UPDATE ${table} SET ${column} = 'x'`),
+        `${table} not updatable`
+      );
+      refused(
+        sql(asRuntime, `INSERT INTO ${table} DEFAULT VALUES`),
+        `${table} not insertable`
+      );
+      refused(sql(asRuntime, `TRUNCATE ${table}`), `${table} not truncatable`);
+    }
+    for (const table of trailTables) {
+      refused(sql(asRuntime, `TRUNCATE ${table}`), `${table} not truncatable`);
+    }
+    ok(
+      sql(asOwner, `ALTER TABLE ${versionTable} RENAME TO hidden_version`),
+      "hide version table"
+    );
+    const missing = run();
+    assert.notEqual(missing.status, 0, "a missing version table must fail");
+    assert.ok(missing.stderr.includes("wxproducts_alembic_version"));
+    ok(
+      sql(
+        asOwner,
+        "ALTER TABLE hidden_version RENAME TO wxproducts_alembic_version"
+      ),
+      "restore version table"
     );
     ok(
       sql(asOwner, "CREATE TABLE later_table(id serial PRIMARY KEY)"),

@@ -5,6 +5,10 @@
 # nothing it cannot ALTER a table or DISABLE TRIGGER, so the append-only guards hold.
 # Additive and idempotent; never rotates a password, never changes ownership.
 set -euo pipefail
+# Single source of truth (the integration test reads these two lines).
+WX_TRAIL_TABLES="public.authored_product_revisions public.aviation_draft_revisions public.tropical_system_changes"
+WX_VERSION_TABLE="public.wxproducts_alembic_version"
+WX_LEGACY_VERSION_TABLE="drizzle.__drizzle_migrations"
 : "${POSTGRES_USER:?}" "${WXPRODUCTS_DB_NAME:?}" "${WXPRODUCTS_DB_USER:?}" "${FASTAPI_DB_USER:?}"
 for name in "$WXPRODUCTS_DB_NAME" "$WXPRODUCTS_DB_USER" "$FASTAPI_DB_USER"; do
   [[ "$name" =~ ^[a-zA-Z_][a-zA-Z0-9_]*$ ]] || { echo "Names must be SQL identifiers" >&2; exit 1; }
@@ -14,6 +18,8 @@ done
 }
 if ! psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$WXPRODUCTS_DB_NAME" \
   --set=runtime_role="$FASTAPI_DB_USER" --set=owner_role="$WXPRODUCTS_DB_USER" \
+  --set=trail_tables="${WX_TRAIL_TABLES// /,}" --set=version_table="$WX_VERSION_TABLE" \
+  --set=legacy_version_table="$WX_LEGACY_VERSION_TABLE" \
   >/dev/null 2>&1 <<'SQL'
 BEGIN;
 SELECT pg_advisory_xact_lock(73190508);
@@ -44,15 +50,21 @@ FROM pg_namespace WHERE nspname NOT LIKE 'pg_%' AND nspname <> 'information_sche
 SELECT format('ALTER DEFAULT PRIVILEGES FOR ROLE %I GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO %I', :'owner_role', :'runtime_role') \gexec
 SELECT format('ALTER DEFAULT PRIVILEGES FOR ROLE %I GRANT USAGE, SELECT ON SEQUENCES TO %I', :'owner_role', :'runtime_role') \gexec
 -- The runtime login never rewrites migration state or the append-only trails.
-SELECT format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.alembic_version FROM %I', :'runtime_role')
-WHERE to_regclass('public.alembic_version') IS NOT NULL \gexec
+SELECT to_regclass(:'version_table') IS NOT NULL AS has_version_table \gset
+\if :has_version_table
+\else
+  DO $$ BEGIN RAISE EXCEPTION 'Weather version table missing; migrations must run first'; END $$;
+\endif
+SELECT format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON %s FROM %I', t, :'runtime_role')
+FROM unnest(ARRAY[:'version_table', :'legacy_version_table']) AS t
+WHERE to_regclass(t) IS NOT NULL \gexec
 SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON %s FROM %I', t, :'runtime_role')
-FROM unnest(ARRAY['public.authored_product_revisions', 'public.aviation_draft_revisions', 'public.tropical_system_changes']) AS t
+FROM unnest(string_to_array(:'trail_tables', ',')) AS t
 WHERE to_regclass(t) IS NOT NULL \gexec
 COMMIT;
 SQL
 then
-  echo "Weather runtime grants failed; review role attributes and table ownership. No grants committed." >&2
+  echo "Weather runtime grants failed; review role attributes, table ownership and that the weather migrations (wxproducts_alembic_version) ran. No grants committed." >&2
   exit 1
 fi
 echo "Weather runtime grants applied; owner role ${WXPRODUCTS_DB_USER} keeps migrations"
