@@ -175,6 +175,58 @@ describe("work outbox: skip and clear", () => {
     expect(seen).toEqual([0, 0, 1]);
   });
 
+  it("runs again on its own after the wait a skipped job asked for, while started", async () => {
+    vi.useFakeTimers();
+    try {
+      let calls = 0;
+      const { outbox } = make(() => {
+        calls += 1;
+        return calls === 1
+          ? { outcome: "skip", retryAfterMs: 60_000 }
+          : { outcome: "sent" };
+      });
+      const target = {
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      };
+      const stop = outbox.start(target);
+      await outbox.enqueue("photo", { step: 0 });
+      expect(calls).toBe(1);
+      await vi.advanceTimersByTimeAsync(59_000);
+      expect(calls).toBe(1);
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(calls).toBe(2);
+      expect(outbox.list()).toEqual([]);
+      stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("sets no timer when the outbox is not started or was stopped", async () => {
+    vi.useFakeTimers();
+    try {
+      const send = vi.fn(
+        async () => ({ outcome: "skip", retryAfterMs: 1000 }) as const
+      );
+      const { outbox } = make(send);
+      await outbox.enqueue("photo", { step: 0 });
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(send).toHaveBeenCalledTimes(1);
+      const target = {
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      };
+      const stop = outbox.start(target);
+      await vi.advanceTimersByTimeAsync(0);
+      stop();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(send.mock.calls.length).toBeLessThanOrEqual(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("a retry still holds the line", async () => {
     const send = vi.fn(async (job: WorkJob<Payload>) =>
       job.payload.step === 0
