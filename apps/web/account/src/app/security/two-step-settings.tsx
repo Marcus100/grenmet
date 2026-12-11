@@ -9,7 +9,12 @@ import {
 import { type ReactNode, useState } from "react";
 import { CodeField } from "@/components/code-field";
 import { useConfirmGate } from "@/components/confirm-gate";
-import { errorBoxClass, primaryButtonClass } from "@/components/form-styles";
+import {
+  errorBoxClass,
+  inputClass,
+  labelClass,
+  primaryButtonClass,
+} from "@/components/form-styles";
 import { SettingsRow, StatusBadge } from "@/components/settings-rows";
 import { reportError } from "@/lib/report-error";
 import type { GuardedResult } from "@/lib/security-types";
@@ -17,7 +22,9 @@ import {
   activateMfa,
   beginMfa,
   disableMfa,
+  disableMfaWithRecoveryCode,
   replaceRecoveryCodes,
+  sendDisableCodeAction,
 } from "./actions";
 import { QrCode } from "./qr-code";
 import { RecoveryCodes } from "./recovery-codes";
@@ -186,6 +193,7 @@ function ConfirmDialog({
   children,
   description,
   error,
+  footer,
   gate,
   onConfirm,
   onOpenChange,
@@ -199,6 +207,8 @@ function ConfirmDialog({
   destructive?: boolean;
   /** The sentence for a failed change; the parent sets it, also after a confirm. */
   error: string;
+  /** Shown under the button, e.g. a way out when the usual proof is lost. */
+  footer?: ReactNode;
   gate: ReactNode;
   onConfirm: () => Promise<void>;
   onOpenChange: (open: boolean) => void;
@@ -245,10 +255,136 @@ function ConfirmDialog({
             >
               {busy ? "Working…" : submitLabel}
             </button>
+            {footer}
           </form>
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * The way out for a lost authenticator: "Confirm it's you" cannot take a recovery
+ * code, so this sends the password (or an emailed code, for an account with none)
+ * together with a recovery code, which the API checks with its lockouts (#1533).
+ */
+function LostAuthenticatorForm({
+  hasPassword,
+  onBack,
+  onDone,
+}: {
+  hasPassword: boolean;
+  onBack: () => void;
+  onDone: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [codeSent, setCodeSent] = useState(false);
+
+  async function sendCode() {
+    setError("");
+    const result = await sendDisableCodeAction();
+    setCodeSent(result.codeSent);
+    if (result.error) setError(result.error);
+  }
+
+  return (
+    <form
+      className="space-y-5"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        setBusy(true);
+        setError("");
+        try {
+          const result = await disableMfaWithRecoveryCode({
+            password: hasPassword ? readForm(form, "password") : undefined,
+            emailCode: hasPassword ? undefined : readForm(form, "email_code"),
+            recoveryCode: readForm(form, "recovery_code"),
+          });
+          if (result.status === "ok") onDone();
+          else setError(result.message);
+        } catch (error) {
+          reportError(error, "auth-two-step");
+          setError("That did not work. Try again in a moment.");
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <DialogHeader>
+        <DialogTitle>Lost your authenticator?</DialogTitle>
+        <DialogDescription>
+          {hasPassword
+            ? "Enter your password and one of your recovery codes to turn two-step verification off."
+            : "We email you a code. Enter it with one of your recovery codes to turn two-step verification off."}
+        </DialogDescription>
+      </DialogHeader>
+      {hasPassword ? (
+        <div className="space-y-2">
+          <label className={labelClass} htmlFor="lost_password">
+            Account password
+          </label>
+          <input
+            autoComplete="current-password"
+            className={inputClass}
+            id="lost_password"
+            maxLength={128}
+            name="password"
+            required
+            type="password"
+          />
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <label className={labelClass} htmlFor="lost_email_code">
+            Emailed code
+          </label>
+          <input
+            autoComplete="one-time-code"
+            className={inputClass}
+            id="lost_email_code"
+            maxLength={16}
+            name="email_code"
+            required
+            type="text"
+          />
+          <button className={outlineButton} onClick={sendCode} type="button">
+            {codeSent ? "Send a new code" : "Email me a code"}
+          </button>
+        </div>
+      )}
+      <div className="space-y-2">
+        <label className={labelClass} htmlFor="lost_recovery_code">
+          Recovery code
+        </label>
+        <input
+          autoComplete="off"
+          className={inputClass}
+          id="lost_recovery_code"
+          maxLength={64}
+          minLength={6}
+          name="recovery_code"
+          required
+          type="text"
+        />
+      </div>
+      {error && (
+        <div className={errorBoxClass} role="alert">
+          {error}
+        </div>
+      )}
+      <button
+        className="bg-destructive hover:bg-destructive/90 w-full rounded-lg px-5 py-3 text-sm font-medium text-white transition disabled:opacity-60"
+        disabled={busy}
+        type="submit"
+      >
+        {busy ? "Working…" : "Turn off two-step verification"}
+      </button>
+      <button className={outlineButton} onClick={onBack} type="button">
+        Back
+      </button>
+    </form>
   );
 }
 
@@ -274,6 +410,7 @@ export function TwoStepSettings({
   const [dialog, setDialog] = useState<"replace" | "disable" | null>(null);
   const [newCodes, setNewCodes] = useState<string[]>([]);
   const [changeError, setChangeError] = useState("");
+  const [lostApp, setLostApp] = useState(false);
   // Two-step is on once it is enabled: "Confirm it's you" then also asks for the app's code.
   const { gate, run } = useConfirmGate({ hasPassword, twoStep: enabled });
 
@@ -458,6 +595,15 @@ export function TwoStepSettings({
         }
         destructive
         error={changeError}
+        footer={
+          <button
+            className="text-muted-foreground w-full text-center text-sm underline"
+            onClick={() => setLostApp(true)}
+            type="button"
+          >
+            Lost your authenticator?
+          </button>
+        }
         gate={gate}
         onConfirm={() =>
           change(disableMfa, () => {
@@ -468,12 +614,26 @@ export function TwoStepSettings({
         }
         onOpenChange={(open) => {
           setChangeError("");
+          setLostApp(false);
           setDialog(open ? "disable" : null);
         }}
         open={dialog === "disable"}
         submitLabel="Turn off two-step verification"
         title="Turn off two-step verification?"
-      />
+      >
+        {lostApp ? (
+          <LostAuthenticatorForm
+            hasPassword={hasPassword}
+            onBack={() => setLostApp(false)}
+            onDone={() => {
+              setEnabled(false);
+              setRemaining(0);
+              setLostApp(false);
+              setDialog(null);
+            }}
+          />
+        ) : undefined}
+      </ConfirmDialog>
     </>
   );
 }

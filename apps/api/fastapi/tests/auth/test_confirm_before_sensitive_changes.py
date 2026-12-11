@@ -417,3 +417,19 @@ async def test_confirming_writes_its_own_stamp(async_client, db_async):
     row = await db_async.get(AuthSession, session_id)
     assert row.identity_confirmed_at is not None
     assert row.step_up_verified_at is not None
+
+
+async def test_disable_is_refused_when_two_step_is_already_off(async_client, db_async):
+    user = await _two_step_user(db_async)
+    _, headers = await _session(db_async, user)
+    confirmed = await async_client.post(
+        CONFIRM,
+        json={"password": PASSWORD, "code": pyotp.TOTP(user.totp_secret).now()},
+        headers=headers,
+    )
+    assert confirmed.status_code == 200, confirmed.text
+    first = await async_client.post(f"{TWOFA}/disable", headers=headers, json={})
+    assert first.status_code == 200, first.text
+
+    again = await async_client.post(f"{TWOFA}/disable", headers=headers, json={})
+    assert again.status_code == 400, again.text

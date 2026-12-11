@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   clear: vi.fn(),
   password: vi.fn(),
   disable: vi.fn(),
+  sendCode: vi.fn(),
 }));
 vi.mock("@barrelsgd/auth", () => ({
   isAuthApiError: (error: unknown) =>
@@ -33,6 +34,7 @@ vi.mock("@barrelsgd/api-client", () => ({
   authRevokeSecuritySession: vi.fn(),
   authTwofaActivate: vi.fn(),
   authTwofaDisable: mocks.disable,
+  authTwofaSendCode: mocks.sendCode,
   authTwofaSetup: vi.fn(),
   authUpdatePasswordMe: mocks.password,
 }));
@@ -55,7 +57,9 @@ import {
   changeAccountPassword,
   changeEmailAction,
   disableMfa,
+  disableMfaWithRecoveryCode,
   loadSecurity,
+  sendDisableCodeAction,
 } from "./actions";
 
 beforeEach(() => {
@@ -239,4 +243,46 @@ it("shows the API's sentence for a wrong code and keeps the code step open", asy
     "That code is wrong or has expired. Request a new one."
   );
   expect(state.codeSent).toBe(true);
+});
+
+it("turns two-step off with the password and a recovery code in the body", async () => {
+  mocks.exchange.mockResolvedValue({ access_token: "token" });
+  mocks.disable.mockReturnValue({ unwrap: async () => ({ enabled: false }) });
+  const result = await disableMfaWithRecoveryCode({
+    password: "secret-password",
+    recoveryCode: "RECOVERY-1",
+  });
+  expect(result.status).toBe("ok");
+  expect(mocks.disable.mock.calls[0]?.[0].body).toEqual({
+    code: "RECOVERY-1",
+    password: "secret-password",
+    email_code: undefined,
+  });
+});
+
+it("answers a refused recovery-code proof with one sentence that holds no input", async () => {
+  mocks.exchange.mockResolvedValue({ access_token: "token" });
+  mocks.disable.mockReturnValue({
+    unwrap: () =>
+      Promise.reject(new Error("Unable to update security settings.")),
+  });
+  const result = await disableMfaWithRecoveryCode({
+    emailCode: "123456",
+    recoveryCode: "RECOVERY-1",
+  });
+  expect(result.status).toBe("error");
+  expect(JSON.stringify(result)).not.toContain("RECOVERY-1");
+});
+
+it("emails the disable code and reports a failed send", async () => {
+  mocks.exchange.mockResolvedValue({ access_token: "token" });
+  mocks.sendCode.mockReturnValue({ unwrap: async () => ({ message: "ok" }) });
+  expect(await sendDisableCodeAction()).toEqual({
+    error: null,
+    codeSent: true,
+  });
+  mocks.sendCode.mockReturnValue({
+    unwrap: () => Promise.reject(new Error("boom")),
+  });
+  expect(await sendDisableCodeAction()).toMatchObject({ codeSent: false });
 });

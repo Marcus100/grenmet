@@ -183,6 +183,11 @@ async def twofa_disable(
             code=payload.code,
             email_code=payload.email_code,
         )
+    if not current_user.totp_enabled:
+        # Nothing to turn off: no false audit row or notice (#3083).
+        raise AppException(
+            "Two-step verification is already off.", status.HTTP_400_BAD_REQUEST
+        )
     # ``disable_totp`` decides about the recovery codes: a passkey that still counts
     # keeps them (ADR-0082 decision 7), otherwise they are cleared.
     await service.disable_totp(session=session, user=current_user)

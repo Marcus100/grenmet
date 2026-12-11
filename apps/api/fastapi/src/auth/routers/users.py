@@ -536,7 +536,7 @@ async def confirm_identity_me(
     description=(
         "Add a password to an account that has none (it signs in with emailed "
         "codes). No current password is needed, only fresh proof of the mailbox: the "
-        "session was opened by an emailed code or stepped up within "
+        "session was opened by an emailed code or the person confirmed their identity within "
         "AUTH_STEP_UP_MAX_AGE_MINUTES (default 10), or `email_code` is the 6-digit "
         "code from `/me/password/code`. An older session without a code gets 403 with "
         "`code: password_proof_required`. An account with an authenticator also needs "

@@ -6,6 +6,7 @@ import {
   authRevokeSecuritySession,
   authTwofaActivate,
   authTwofaDisable,
+  authTwofaSendCode,
   authTwofaSetup,
   authUpdatePasswordMe,
   createClient,
@@ -256,6 +257,61 @@ export async function disableMfa() {
       client: securityClient(await accessTokenFromCookie()),
     }).unwrap()
   );
+}
+
+const LOST_APP_REFUSED =
+  "That was not accepted. Check your password or emailed code and your recovery code, then try again.";
+
+/**
+ * Turn two-step off with a recovery code, for someone who lost the authenticator
+ * ("Confirm it's you" cannot take a recovery code). The body proof stands in for the
+ * confirmation: the password, or an emailed code for an account with none, plus the
+ * recovery code (#3083, #1533). Nothing typed is kept in an error.
+ */
+export async function disableMfaWithRecoveryCode(proof: {
+  emailCode?: string;
+  password?: string;
+  recoveryCode: string;
+}): Promise<GuardedResult<{ enabled: boolean }>> {
+  try {
+    const value = await authTwofaDisable({
+      body: {
+        code: proof.recoveryCode,
+        password: proof.password || undefined,
+        email_code: proof.emailCode || undefined,
+      },
+      client: securityClient(await accessTokenFromCookie()),
+    }).unwrap();
+    return { status: "ok", value };
+  } catch (error) {
+    reportError(error, "account-security-two-step-off-recovery");
+    return {
+      status: "error",
+      message:
+        error instanceof Error && error.message === TOO_MANY_ATTEMPTS
+          ? TOO_MANY_ATTEMPTS
+          : LOST_APP_REFUSED,
+    };
+  }
+}
+
+/** Email a code to the account address, the proof for turning two-step off with no password. */
+export async function sendDisableCodeAction(): Promise<EmailChangeState> {
+  try {
+    await authTwofaSendCode({
+      client: securityClient(await accessTokenFromCookie()),
+    }).unwrap();
+  } catch (error) {
+    reportError(error, "account-security-two-step-off-code");
+    return {
+      error:
+        error instanceof Error && error.message === TOO_MANY_ATTEMPTS
+          ? TOO_MANY_ATTEMPTS
+          : "Unable to send a code. Try again.",
+      codeSent: false,
+    };
+  }
+  return { error: null, codeSent: true };
 }
 
 export async function revokeSecuritySession(id: string) {

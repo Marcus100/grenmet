@@ -6,7 +6,9 @@ import {
   activateMfa,
   beginMfa,
   disableMfa,
+  disableMfaWithRecoveryCode,
   replaceRecoveryCodes,
+  sendDisableCodeAction,
 } from "./actions";
 import { TwoStepSettings } from "./two-step-settings";
 
@@ -14,7 +16,9 @@ vi.mock("./actions", () => ({
   activateMfa: vi.fn(),
   beginMfa: vi.fn(),
   disableMfa: vi.fn(),
+  disableMfaWithRecoveryCode: vi.fn(),
   replaceRecoveryCodes: vi.fn(),
+  sendDisableCodeAction: vi.fn(),
 }));
 vi.mock("@/app/delete-account/actions", () => ({
   confirmItsYouAction: vi.fn(),
@@ -154,6 +158,67 @@ describe("TwoStepSettings", () => {
     expect(
       await screen.findByRole("button", { name: "Set up" })
     ).toBeInTheDocument();
+  });
+
+  it("lets a lost authenticator turn two-step off with password and recovery code", async () => {
+    vi.mocked(disableMfaWithRecoveryCode).mockResolvedValue(
+      ok({ enabled: false })
+    );
+    render(<TwoStepSettings enabled hasPassword recoveryCodesRemaining={8} />);
+    fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Lost your authenticator?" })
+    );
+    typeInto("Account password", "secret-password");
+    typeInto("Recovery code", "RECOVERY-1");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Turn off two-step verification" })
+    );
+    await waitFor(() =>
+      expect(disableMfaWithRecoveryCode).toHaveBeenCalledWith({
+        password: "secret-password",
+        emailCode: undefined,
+        recoveryCode: "RECOVERY-1",
+      })
+    );
+    expect(disableMfa).not.toHaveBeenCalled();
+    expect(
+      await screen.findByRole("button", { name: "Set up" })
+    ).toBeInTheDocument();
+  });
+
+  it("asks an email-code account for an emailed code with the recovery code", async () => {
+    vi.mocked(sendDisableCodeAction).mockResolvedValue({
+      error: null,
+      codeSent: true,
+    });
+    vi.mocked(disableMfaWithRecoveryCode).mockResolvedValue({
+      status: "error",
+      message: "That was not accepted.",
+    });
+    render(
+      <TwoStepSettings enabled hasPassword={false} recoveryCodesRemaining={8} />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Lost your authenticator?" })
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+    await waitFor(() => expect(sendDisableCodeAction).toHaveBeenCalled());
+    typeInto("Emailed code", "123456");
+    typeInto("Recovery code", "RECOVERY-1");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Turn off two-step verification" })
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "That was not accepted."
+    );
+    expect(disableMfaWithRecoveryCode).toHaveBeenCalledWith({
+      password: undefined,
+      emailCode: "123456",
+      recoveryCode: "RECOVERY-1",
+    });
+    expect(screen.queryByRole("button", { name: "Set up" })).toBeNull();
   });
 
   it("shows a refusal and keeps two-step on", async () => {
