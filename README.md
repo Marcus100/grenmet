@@ -244,7 +244,7 @@ Tests: `pnpm test` runs every package; run one with `turbo run test --filter=<pa
 
 ### App guides
 
-Every app and package has an `AGENTS.md` with its rules, commands and links
+Every app and most packages have an `AGENTS.md` with their rules, commands and links (config-only packages such as `packages/tsconfig` do not)
 (the instruction map is in the root [AGENTS.md](AGENTS.md)). FastAPI:
 [apps/api/fastapi/README.md](apps/api/fastapi/README.md).
 

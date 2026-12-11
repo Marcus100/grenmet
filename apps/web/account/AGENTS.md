@@ -12,8 +12,8 @@ and the organisation rewards admin. Sign-in stays on `auth.barrels.gd`
 - Single sign-on (ADR-0017): `/auth/start` hands off to `auth.barrels.gd`,
   `/auth/callback` redeems the one-use code with `ACCOUNT_SSO_CLIENT_SECRET`,
   `/auth/logout` ends this app's session only. Registry key `account`
-  (`apps/api/fastapi/src/auth/apps.py`). Live status: the health table in
-  `docs/infrastructure.md`.
+  (`apps/api/fastapi/src/auth/apps.py`). Live status: `https://account.barrels.gd/api/health`
+  (Better Stack monitor, below).
   `ACCOUNT_SSO_CLIENT_SECRET` exists in the staging and production GitHub
   environments (checked by name, 8 Dec 2026; agents cannot read the value). The
   callback returns 503 while the secret is empty. The account app asks no "Join" question: its default role is granted on
