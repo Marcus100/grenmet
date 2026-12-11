@@ -194,13 +194,13 @@ DOMAIN = Domain(
         ),
         PermissionDef(
             "bookings.services.create",
-            "Add a service, with its price (setting a deposit also needs payment settings)",
+            "Add a service, with its price (setting a deposit or new-clients-only also needs payment settings)",
             binding="organisation",
             entitlement="bookings",
         ),
         PermissionDef(
             "bookings.services.update",
-            "Edit, hide or retire a service, including its price (changing its deposit also needs payment settings)",
+            "Edit, hide or retire a service, including its price (changing its deposit or new-clients-only also needs payment settings)",
             binding="organisation",
             entitlement="bookings",
         ),
@@ -224,7 +224,7 @@ DOMAIN = Domain(
         ),
         PermissionDef(
             "bookings.provider_offers.clear",
-            "Stop a provider offering a service",
+            "Clear a provider's own price and length for a service, so the service price applies again",
             binding="organisation",
             entitlement="bookings",
         ),

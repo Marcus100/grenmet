@@ -306,3 +306,59 @@ async def test_both_keys_set_a_service_deposit(
     )
     assert changed.status_code == 200, changed.text
     assert changed.json()["deposit_minor"] == 2000
+
+
+async def test_a_services_key_alone_cannot_turn_on_new_clients_only(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    setup = await _setup(db_async)
+    await _member_with_services_keys(db_async, setup)
+    headers = headers_for(setup["member"], setup["org"].id)
+    refused = await async_client.post(
+        SERVICES, headers=headers, json=_service(new_clients_only=True)
+    )
+    assert refused.status_code == 403
+    created = await async_client.post(SERVICES, headers=headers, json=_service())
+    assert created.status_code == 201, created.text
+    refused = await async_client.patch(
+        f"{SERVICES}/{created.json()['id']}",
+        headers=headers,
+        json={"new_clients_only": True},
+    )
+    assert refused.status_code == 403
+
+
+async def test_resending_the_stored_new_clients_only_needs_no_payment_key(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    setup = await _setup(db_async)
+    created = await async_client.post(
+        SERVICES,
+        headers=headers_for(setup["admin"], setup["org"].id),
+        json=_service(new_clients_only=True),
+    )
+    assert created.status_code == 201, created.text
+    await _member_with_services_keys(db_async, setup)
+    same = await async_client.patch(
+        f"{SERVICES}/{created.json()['id']}",
+        headers=headers_for(setup["member"], setup["org"].id),
+        json={"new_clients_only": True, "name": "Cut and finish"},
+    )
+    assert same.status_code == 200, same.text
+
+
+async def test_both_keys_turn_on_new_clients_only(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    setup = await _setup(db_async)
+    await _member_with_services_keys(db_async, setup, PAYMENT_BUNDLE)
+    headers = headers_for(setup["member"], setup["org"].id)
+    created = await async_client.post(SERVICES, headers=headers, json=_service())
+    assert created.status_code == 201, created.text
+    changed = await async_client.patch(
+        f"{SERVICES}/{created.json()['id']}",
+        headers=headers,
+        json={"new_clients_only": True},
+    )
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["new_clients_only"] is True

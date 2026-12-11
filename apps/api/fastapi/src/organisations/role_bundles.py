@@ -242,13 +242,13 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         ),
         "bookings-services-create": (
             "Add a service",
-            "Add a service with its price. Setting a deposit on it needs Payment "
+            "Add a service with its price. Setting a deposit on it, or turning on new clients only, needs Payment "
             "settings too.",
         ),
         "bookings-services-update": (
             "Edit, hide or retire a service",
             "Edit, hide or retire a service, including its price. Changing its deposit "
-            "needs Payment settings too.",
+            "or new clients only needs Payment settings too.",
         ),
         "bookings-providers-create": ("Add a provider", "Add a provider."),
         "bookings-providers-update": (
@@ -260,8 +260,9 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
             "Set which services a provider offers and at what price.",
         ),
         "bookings-provider-offers-clear": (
-            "Stop a provider offering a service",
-            "Stop a provider offering a service.",
+            "Clear a provider's own price and length",
+            "Clear a provider's own price and length for a service, so the service "
+            "price applies again.",
         ),
         "bookings-hours-replace": (
             "Replace a provider's weekly working hours",

@@ -470,7 +470,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Stop a provider offering a service"
+      "description": "Clear a provider's own price and length for a service, so the service price applies again"
     },
     "bookings.provider_offers.set": {
       "binding": "organisation",
@@ -510,7 +510,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Add a service, with its price (setting a deposit also needs payment settings)"
+      "description": "Add a service, with its price (setting a deposit or new-clients-only also needs payment settings)"
     },
     "bookings.services.update": {
       "binding": "organisation",
@@ -518,7 +518,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Edit, hide or retire a service, including its price (changing its deposit also needs payment settings)"
+      "description": "Edit, hide or retire a service, including its price (changing its deposit or new-clients-only also needs payment settings)"
     },
     "bookings.settings.manage": {
       "binding": "organisation",
