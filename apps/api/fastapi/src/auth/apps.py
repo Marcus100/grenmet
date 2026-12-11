@@ -178,6 +178,19 @@ def _lookup(key: str | None) -> AppDefinition | None:
     return _apps().get(RETIRED_APP_KEYS.get(key, key))
 
 
+def _salesbus_redirect_uris() -> tuple[str, ...]:
+    """Salesbus's exact return addresses: its own address, staging, and local dev
+    only when the API itself runs locally. The app has one page, so the path is /."""
+    uris = [
+        f"{auth_settings.SALESBUS_APP_URL.rstrip('/')}/",
+        "https://salesbus.barrels.gd/",
+        "https://salesbus.staging.barrels.gd/",
+    ]
+    if auth_settings.ENVIRONMENT == "local":
+        uris.append("http://localhost:3030/")
+    return tuple(dict.fromkeys(uris))
+
+
 def _apps() -> dict[str, AppDefinition]:
     methods: set[SignInMethod] = {"email_code", "password"}
     if auth_settings.GOOGLE_CLIENT_ID and auth_settings.EVENTS_GOOGLE_REDIRECT_URI:
@@ -292,7 +305,9 @@ def _apps() -> dict[str, AppDefinition]:
         scope="app",
         max_session_hours=12,
     )
-    # Salesbus (ADR-0063, #2670): the van driver's app, same rules as Shop Keeper.
+    # Salesbus (ADR-0063, #2670): the van driver's app. Since ADR-0086 step 2 (#3611) it
+    # signs in at auth.barrels.gd as a public client (PKCE, no secret, exact return
+    # addresses) and keeps everyday session lengths (30 days, 14 idle).
     salesbus = AppDefinition(
         key="salesbus",
         label="Salesbus",
@@ -303,7 +318,8 @@ def _apps() -> dict[str, AppDefinition]:
         methods=frozenset({"email_code"}),
         client_secret="",
         scope="app",
-        max_session_hours=12,
+        public_client=True,
+        redirect_uris=_salesbus_redirect_uris(),
     )
     # Janitor (ADR-0079 decision 2, #2891): the cleaner's phone app, same rules as
     # Salesbus. A contractor admin or a Barrels admin gives the janitor-member role.
