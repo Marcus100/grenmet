@@ -36,6 +36,7 @@ from src.auth.superuser_invitation_schemas import (
 )
 from src.dependencies import (
     AccountUser,
+    ConfirmIdentityUser,
     OwnAccountAnyUser,
     RateLimitedOwnAccountAnyUser,
     SessionDep,
@@ -178,7 +179,7 @@ async def google_finish(
     },
 )
 async def read_account_security(
-    *, session: SessionDep, current_user: OwnAccountAnyUser, token: TokenDep
+    *, session: SessionDep, current_user: ConfirmIdentityUser, token: TokenDep
 ) -> AccountSecurityPublic:
     return await service.account_security(
         session=session, user=current_user, token=token
