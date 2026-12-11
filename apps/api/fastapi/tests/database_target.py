@@ -46,3 +46,23 @@ def require_owned_database(target: str, environment: MutableMapping[str, str]) -
         raise RuntimeError(
             "Refusing database operation outside this test run and worker"
         )
+
+
+LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+THROWAWAY_ENVIRONMENTS = frozenset({"local", "test"})
+
+
+def require_throwaway_target(environment: MutableMapping[str, str]) -> None:
+    """Refuse the write fuzz unless it can only reach this run's own database.
+
+    The write fuzz sends POST, PUT, PATCH and DELETE with generated bodies, so it
+    must never run against staging, production or a developer's own database:
+    the host is loopback, the environment is local or test, and the database is
+    the one this run created (database_target), not a shared name.
+    """
+    host = environment.get("POSTGRES_SERVER", "")
+    if host not in LOOPBACK_HOSTS:
+        raise RuntimeError("Refusing write fuzz: database host is not loopback")
+    if environment.get("ENVIRONMENT", "local") not in THROWAWAY_ENVIRONMENTS:
+        raise RuntimeError("Refusing write fuzz: ENVIRONMENT is not local or test")
+    require_owned_database(environment.get("POSTGRES_DB", ""), environment)

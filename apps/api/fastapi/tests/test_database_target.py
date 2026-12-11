@@ -6,6 +6,7 @@ from tests.database_target import (
     configure_database,
     database_target,
     require_owned_database,
+    require_throwaway_target,
 )
 
 
@@ -48,3 +49,35 @@ class DatabaseTargetTests(unittest.TestCase):
                 self.assertRaises(ValueError),
             ):
                 database_target(base, run, worker)
+
+
+class WriteFuzzTargetTests(unittest.TestCase):
+    def _env(self) -> dict[str, str]:
+        env = {
+            "POSTGRES_DB": "app",
+            "POSTGRES_SERVER": "localhost",
+            "ENVIRONMENT": "local",
+        }
+        configure_database(env)
+        return env
+
+    def test_accepts_the_runs_own_loopback_database(self):
+        require_throwaway_target(self._env())
+
+    def test_refuses_a_shared_database_name(self):
+        for name in ("app", "app_staging", "postgres", ""):
+            env = {**self._env(), "POSTGRES_DB": name}
+            with self.subTest(name=name), self.assertRaises(RuntimeError):
+                require_throwaway_target(env)
+
+    def test_refuses_a_remote_host(self):
+        for host in ("db.staging.internal", "10.0.0.5", ""):
+            env = {**self._env(), "POSTGRES_SERVER": host}
+            with self.subTest(host=host), self.assertRaises(RuntimeError):
+                require_throwaway_target(env)
+
+    def test_refuses_staging_and_production(self):
+        for name in ("staging", "production"):
+            env = {**self._env(), "ENVIRONMENT": name}
+            with self.subTest(environment=name), self.assertRaises(RuntimeError):
+                require_throwaway_target(env)
