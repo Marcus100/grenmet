@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** GMS (operational content); maintained by Barrels Grenada  
-**Last updated:** 2026-09-10
+**Last updated:** 2026-12-11
 
 Staff can search the WMO reference below the composer at `/wxproducts/aviation`.
 It contains a selected subset of 34 BUFR observation descriptors, their units,
@@ -56,7 +56,9 @@ The following user-supplied projects were inspected on 2026-09-10:
   An overall `ok` must not be treated as full conformance when required validation
   stages are skipped. This is a concrete integration concern to test.
 
-A future conversion feature should run locally behind GAA authentication, pin the
+Our own IWXXM encoder for METAR and SPECI now exists (`src/eregister/iwxxm.py`, see
+[eRegister WMO conformance](eregister-wmo-conformance.md)); TAF has none. Any further
+conversion feature should run locally behind GAA authentication, pin the
 converter and schema versions, retain the original TAC and each validation-stage
 result, and test METAR/SPECI/TAF output against the official WMO example corpus
 (including correction, NIL, cancellation and forecast changes). Failed or skipped
