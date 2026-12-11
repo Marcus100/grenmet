@@ -875,6 +875,42 @@ class SweepTests(unittest.TestCase):
         self.assertEqual(waits, [2.0])
 
 
+class RequiredRolesTests(unittest.TestCase):
+    REPORT = {
+        "roles": [
+            {"role": "anonymous", "configured": True},
+            {"role": "member", "configured": True},
+            {"role": "staff", "configured": False},
+        ]
+    }
+
+    def test_an_unset_required_role_is_reported(self):
+        self.assertEqual(
+            contract.unconfigured_required(self.REPORT, ["member", "staff"]),
+            ["staff"],
+        )
+
+    def test_no_required_roles_means_nothing_to_report(self):
+        self.assertEqual(contract.unconfigured_required(self.REPORT, []), [])
+
+    def test_main_fails_a_clean_sweep_when_a_required_role_is_unset(self):
+        report = {**self.REPORT, "leftOut": [], "planned": 0}
+        with (
+            patch.object(contract, "run_sweep", return_value=report),
+            patch.object(contract, "sweep_failures", return_value=[]),
+            patch.object(contract, "render_sweep", return_value="summary"),
+        ):
+            self.assertEqual(
+                contract.main(["--environment", "staging"]), 0
+            )
+            self.assertEqual(
+                contract.main(
+                    ["--environment", "staging", "--require-roles", "member,staff"]
+                ),
+                1,
+            )
+
+
 class SubsetTests(unittest.TestCase):
     def test_not_configured_means_no_targets(self):
         api = FakeApi()

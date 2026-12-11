@@ -226,6 +226,9 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
   let wakeAt: number | null = null;
   // Set by stop() and clear(): no wake-up may be armed until start() runs.
   let stopped = false;
+  // Hosts may start replay more than once (above the tabs, and in the Me tab);
+  // it stops only when the last of them stops.
+  let starts = 0;
 
   function stopTimer(): void {
     if (leaseTimer !== null) {
@@ -367,6 +370,8 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
                   sendingSince: undefined,
                   status: "rejected",
                   rejectCode: result.code,
+                  // The clock point's code is not kept once the punch is refused.
+                  token: "",
                 }
               : p
           )
@@ -438,15 +443,24 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
         void flush();
       };
       stopped = false;
+      starts += 1;
+      let active = true;
       target.addEventListener("online", onOnline);
       if (isOnline()) {
         void flush();
       }
       return () => {
-        stopped = true;
+        if (!active) {
+          return;
+        }
+        active = false;
+        starts -= 1;
         target.removeEventListener("online", onOnline);
-        stopTimer();
-        wakeAt = null;
+        if (starts === 0) {
+          stopped = true;
+          stopTimer();
+          wakeAt = null;
+        }
       };
     },
   };

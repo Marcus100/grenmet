@@ -14,6 +14,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  escapeRegExp,
   HIGH_API_DOMAINS,
   loadModuleTiers,
   MODULE_TIERS_PATH,
@@ -23,7 +24,10 @@ import {
   riskTier,
   STANDARD_API_DOMAINS,
   tierListViolations,
+  unlistedApiModulePattern,
 } from "./risk-tier.mjs";
+
+const DENIED_PATTERN = /denied/u;
 
 const SCRIPT = fileURLToPath(new URL("./risk-tier.mjs", import.meta.url));
 const PR_FILES_USAGE = /--pr-files <json>/u;
@@ -530,7 +534,7 @@ test("a missing module tier list reads as empty, so every API module is high", (
       loadModuleTiers(() => {
         throw Object.assign(new Error("denied"), { code: "EACCES" });
       }),
-    /denied/u
+    DENIED_PATTERN
   );
 });
 
@@ -546,7 +550,9 @@ test("risk-tier.mjs still labels risk:high when run without the module tier list
     const list = join(dir, "files.json");
     writeFileSync(
       list,
-      JSON.stringify([[{ filename: "apps/api/fastapi/src/almanac/service.py" }]])
+      JSON.stringify([
+        [{ filename: "apps/api/fastapi/src/almanac/service.py" }],
+      ])
     );
     const run = spawnSync(
       process.execPath,
@@ -563,4 +569,16 @@ test("risk-tier.mjs still labels risk:high when run without the module tier list
   } finally {
     rmSync(dir, { force: true, recursive: true });
   }
+});
+
+test("module names are matched literally, not as regex (#3408)", () => {
+  assert.equal(escapeRegExp("a.b(c)+"), String.raw`a\.b\(c\)\+`);
+  const pattern = unlistedApiModulePattern(["a.b", "c(d", "x-y"]);
+  // A "." in a listed name must not make "axb" look listed (standard).
+  assert.equal(pattern.test("apps/api/fastapi/src/axb/f.py"), true);
+  assert.equal(pattern.test("apps/api/fastapi/src/a.b/f.py"), false);
+  // Metacharacters do not throw or widen the match.
+  assert.equal(pattern.test("apps/api/fastapi/src/c(d/f.py"), false);
+  assert.equal(pattern.test("apps/api/fastapi/src/x-y/f.py"), false);
+  assert.equal(pattern.test("apps/api/fastapi/src/cd/f.py"), true);
 });

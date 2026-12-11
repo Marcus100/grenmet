@@ -276,14 +276,26 @@ function ClockSection({
   );
 }
 
+/**
+ * Replays queued punches on the `online` event while the component is mounted.
+ * A host calls it above its tabs so a punch queued offline is still sent after
+ * the person leaves the Me tab. Safe next to the Me tab's own replay.
+ */
+export function useOutboxReplay(outbox: PunchOutbox | null): void {
+  useEffect(() => (outbox ? outbox.start() : undefined), [outbox]);
+}
+
 export function MeTab({
   source,
   outbox,
   text,
+  clock = true,
 }: {
   source: MeSource;
   outbox: PunchOutbox;
   text?: Partial<MeTabText>;
+  /** False hides clock-in, for a host whose people cannot clock in yet. */
+  clock?: boolean;
 }) {
   const t = { ...DEFAULT_ME_TAB_TEXT, ...text };
   const online = useOnline();
@@ -301,7 +313,7 @@ export function MeTab({
           {t.offline}
         </p>
       )}
-      <ClockSection outbox={outbox} text={t} />
+      {clock ? <ClockSection outbox={outbox} text={t} /> : null}
       <Section
         heading={t.warningsHeading}
         loader={source.loadWarnings}

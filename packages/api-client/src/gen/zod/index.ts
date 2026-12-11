@@ -1734,6 +1734,15 @@ export {
   billingDownloadInvoicePdfStatus422Schema,
 } from "./billingDownloadInvoicePdfSchema.js";
 export {
+  billingGetBookingsPricingErrorSchema,
+  billingGetBookingsPricingQueryPremiumSchema,
+  billingGetBookingsPricingQuerySchema,
+  billingGetBookingsPricingQueryStaffLoginsSchema,
+  billingGetBookingsPricingResponseSchema,
+  billingGetBookingsPricingStatus200Schema,
+  billingGetBookingsPricingStatus422Schema,
+} from "./billingGetBookingsPricingSchema.js";
+export {
   billingGetCustomerErrorSchema,
   billingGetCustomerPathCustomerIdSchema,
   billingGetCustomerPathSchema,
@@ -2791,6 +2800,8 @@ export {
   bookingsNoShowStudioBookingStatus409Schema,
   bookingsNoShowStudioBookingStatus422Schema,
 } from "./bookingsNoShowStudioBookingSchema.js";
+export { bookingsPriceQuoteSchema } from "./bookingsPriceQuoteSchema.js";
+export { bookingsPricingSchema } from "./bookingsPricingSchema.js";
 export {
   bookingsRecordManualDepositBodySchema,
   bookingsRecordManualDepositErrorSchema,
@@ -4957,6 +4968,23 @@ export {
   eregisterEmailRegisterObservationStatus422Schema,
 } from "./eregisterEmailRegisterObservationSchema.js";
 export {
+  eregisterExportRegisterObservationsErrorSchema,
+  eregisterExportRegisterObservationsQueryEndSchema,
+  eregisterExportRegisterObservationsQueryFormatSchema,
+  eregisterExportRegisterObservationsQuerySchema,
+  eregisterExportRegisterObservationsQueryStartSchema,
+  eregisterExportRegisterObservationsQueryStationIdSchema,
+  eregisterExportRegisterObservationsResponseSchema,
+  eregisterExportRegisterObservationsStatus200Schema,
+  eregisterExportRegisterObservationsStatus200SchemaCsv,
+  eregisterExportRegisterObservationsStatus200SchemaJson,
+  eregisterExportRegisterObservationsStatus401Schema,
+  eregisterExportRegisterObservationsStatus403Schema,
+  eregisterExportRegisterObservationsStatus413Schema,
+  eregisterExportRegisterObservationsStatus422Schema,
+  eregisterExportRegisterObservationsStatus429Schema,
+} from "./eregisterExportRegisterObservationsSchema.js";
+export {
   eregisterGetRegistryStationErrorSchema,
   eregisterGetRegistryStationPathSchema,
   eregisterGetRegistryStationPathStationIdSchema,
@@ -6109,6 +6137,7 @@ export {
   eventsUpdateSuggestionStatus422Schema,
   eventsUpdateSuggestionStatus429Schema,
 } from "./eventsUpdateSuggestionSchema.js";
+export { exportFormatSchema } from "./exportFormatSchema.js";
 export { externalCalendarFeedCreateSchema } from "./externalCalendarFeedCreateSchema.js";
 export { externalCalendarFeedPublicSchema } from "./externalCalendarFeedPublicSchema.js";
 export { externalCalendarFeedUpdateSchema } from "./externalCalendarFeedUpdateSchema.js";
@@ -13794,6 +13823,23 @@ export {
   wxproductsCreateTropicalSystemStatus422Schema,
   wxproductsCreateTropicalSystemStatus503Schema,
 } from "./wxproductsCreateTropicalSystemSchema.js";
+export {
+  wxproductsExportProductsErrorSchema,
+  wxproductsExportProductsQueryEndSchema,
+  wxproductsExportProductsQueryFormatSchema,
+  wxproductsExportProductsQuerySchema,
+  wxproductsExportProductsQueryStartSchema,
+  wxproductsExportProductsResponseSchema,
+  wxproductsExportProductsStatus200Schema,
+  wxproductsExportProductsStatus200SchemaCsv,
+  wxproductsExportProductsStatus200SchemaJson,
+  wxproductsExportProductsStatus401Schema,
+  wxproductsExportProductsStatus403Schema,
+  wxproductsExportProductsStatus413Schema,
+  wxproductsExportProductsStatus422Schema,
+  wxproductsExportProductsStatus429Schema,
+  wxproductsExportProductsStatus503Schema,
+} from "./wxproductsExportProductsSchema.js";
 export {
   wxproductsGetPublicProductErrorSchema,
   wxproductsGetPublicProductPathProductIdSchema,
