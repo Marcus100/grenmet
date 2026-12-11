@@ -7,6 +7,7 @@ import { TodayTab } from "@/components/today-tab";
 import { useJobs } from "@/components/waiting-work";
 import { env } from "@/env";
 import { resumeSession } from "@/lib/janitor-api";
+import { dropPendingLabel } from "@/lib/pending-label";
 import { type Problem, problemMessage } from "@/lib/problems";
 import {
   browserSessionStorage,
@@ -102,6 +103,7 @@ export function JanitorApp() {
     setSigningOut(true);
     workQueue?.clear();
     clearQueuedWork();
+    dropPendingLabel();
     if (session) {
       await session.signOut();
     }

@@ -20,6 +20,7 @@ import {
   startVisit,
   type TodayData,
 } from "@/lib/cleaner-api";
+import { takePendingLabel } from "@/lib/pending-label";
 import { photoDepsFor, queuePhotos } from "@/lib/photo-queue";
 import { indexedDbPhotos, type PhotoStore } from "@/lib/photo-store";
 import { loadPhotoSetup, type PhotoSetup } from "@/lib/photo-upload";
@@ -301,6 +302,21 @@ export function TodayTab(props: {
       await refresh();
     }
   }
+
+  const start = useRef(onToken);
+  start.current = onToken;
+  const ready = load.name === "ready";
+  useEffect(() => {
+    // A label opened with the phone's own camera starts its visit once Today is up.
+    if (!ready) {
+      return;
+    }
+    const token = takePendingLabel();
+    if (token !== null) {
+      setPanel("scan");
+      void start.current(token);
+    }
+  }, [ready]);
 
   async function onClockIn(shiftId: string) {
     if (busy.current) {
