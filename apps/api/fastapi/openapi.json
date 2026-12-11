@@ -15698,7 +15698,7 @@
           "bookings"
         ],
         "summary": "Add a service",
-        "description": "A bookable service with its duration, buffers, price and deposit. A member needs `bookings.services.create` (owners and admins hold it), and also `bookings.payment_settings.update` to set a deposit (`deposit_minor` other than 0), which overrides the business deposit rule, or to turn on `new_clients_only`, which makes a booking an unpaid request.",
+        "description": "A bookable service with its duration, buffers, price and deposit. A member needs `bookings.services.create` (owners and admins hold it), and also `bookings.payment_settings.update` to set a deposit (`deposit_minor` other than 0), which overrides the business deposit rule, or to turn on `new_clients_only`, which makes a booking an unpaid request. Such a change also needs a fresh \"Confirm it's you\" on the session (403 `recent_sign_in_required` otherwise).",
         "operationId": "bookingsCreateService",
         "security": [
           {
@@ -15815,7 +15815,7 @@
           "bookings"
         ],
         "summary": "Update a service",
-        "description": "Change a service, or set `active` to false to stop new bookings. A member needs `bookings.services.update` (owners and admins hold it), and also `bookings.payment_settings.update` to change `deposit_minor` or `new_clients_only`; the price (`price_minor`) stays with the services key.",
+        "description": "Change a service, or set `active` to false to stop new bookings. A member needs `bookings.services.update` (owners and admins hold it), and also `bookings.payment_settings.update` to change `deposit_minor` or `new_clients_only`; the price (`price_minor`) stays with the services key. Such a change also needs a fresh \"Confirm it's you\" on the session (403 `recent_sign_in_required` otherwise).",
         "operationId": "bookingsUpdateService",
         "security": [
           {
@@ -78920,7 +78920,7 @@
           "modern-auth"
         ],
         "summary": "Read account security",
-        "description": "Show verified sign-in methods and active sessions for the current account, without exposing session secrets.",
+        "description": "Show verified sign-in methods and active sessions for the current account, without exposing session secrets. A Bookings Studio session gets only whether the account has a password and two-step (the proof \"Confirm it's you\" asks for): no sessions, addresses or counts.",
         "operationId": "authGetAccountSecurity",
         "responses": {
           "200": {

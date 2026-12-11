@@ -297,6 +297,11 @@ async def get_confirm_identity_user(session: SessionDep, token: TokenDep) -> Use
     return await _own_account_any_user(session, token, CONFIRM_IDENTITY_APPS)
 
 
+def token_app_claim(token: str) -> str | None:
+    """The token's ``app`` claim, or None for a full account token."""
+    return _token_app_claim(token)
+
+
 def _token_app_claim(token: str) -> str | None:
     """The ``app`` claim, or None; invalid tokens fail in ``_token_user_id``."""
     try:

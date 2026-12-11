@@ -94,7 +94,7 @@ export function StudioConfirmItsYou({
       <div className="space-y-1">
         <h3 className="text-base font-semibold">Confirm it's you</h3>
         <p className="text-muted-foreground">
-          You stay signed in. This takes a moment and holds for 10 minutes.
+          You stay signed in. This takes a moment and holds for a few minutes.
         </p>
       </div>
       {error ? (
