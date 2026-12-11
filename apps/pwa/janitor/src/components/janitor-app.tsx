@@ -169,7 +169,7 @@ export function JanitorApp() {
         ) : null}
 
         {screen.name === "signed-in" && session && tab === "today" ? (
-          <TodayTab queue={workQueue} session={session} />
+          <TodayTab ownerId={personId} queue={workQueue} session={session} />
         ) : null}
         {screen.name === "signed-in" && session && outbox && tab === "me" ? (
           <MeTab

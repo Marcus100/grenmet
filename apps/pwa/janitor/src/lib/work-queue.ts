@@ -1,7 +1,8 @@
 // What the cleaner's phone keeps when there is no signal (ADR-0079, offline
 // amendment): a scanned label, a visit to finish, a problem report. They wait in
 // the pwa-kit work outbox (localStorage under `janitor.work.<user id>`, so it survives closing the app) and go out once, in
-// order, when the connection returns. Photos are not queued yet (#2893).
+// order, when the connection returns. Photos wait as blobs in IndexedDB
+// (`photo-store.ts`) and as `photo` jobs here.
 
 import type { CleanerProblemPropertiesCategoryEnum } from "@barrelsgd/api-client";
 import {
@@ -11,6 +12,12 @@ import {
   webStorageWorkStore,
 } from "@barrelsgd/pwa-kit/lib/work-outbox";
 import { completeVisit, reportProblem, startVisit } from "@/lib/cleaner-api";
+import {
+  indexedDbPhotos,
+  type PhotoStore,
+  purgeUnreferencedPhotos,
+} from "@/lib/photo-store";
+import { attachPhoto, uploadPhoto } from "@/lib/photo-upload";
 import type { Problem } from "@/lib/problems";
 import type { JanitorSession } from "@/lib/session";
 
@@ -27,6 +34,31 @@ export type WorkPayload =
       readonly areaName: string;
       readonly category: CleanerProblemPropertiesCategoryEnum;
       readonly description: string;
+    }
+  | {
+      readonly type: "photo";
+      readonly areaName: string;
+      /** The photo's key in IndexedDB (`photo-store.ts`). */
+      readonly blobId: string;
+      /** Set once the upload finished, so a retry only attaches. */
+      readonly fileId?: string;
+      readonly organisationId: string;
+      readonly target: PhotoTarget;
+    };
+
+/** What a waiting photo attaches to: a record the server knows, or a report still waiting. */
+export type PhotoTarget =
+  | { readonly kind: "visit"; readonly id: string }
+  | { readonly kind: "problem"; readonly id: string }
+  | {
+      readonly kind: "problem-key";
+      /** The waiting report job's key: the API answers a repeat with the first report. */
+      readonly key: string;
+      readonly report: {
+        readonly areaId: number;
+        readonly category: CleanerProblemPropertiesCategoryEnum;
+        readonly description: string;
+      };
     };
 
 export type WorkJobOf = WorkJob<WorkPayload>;
@@ -50,6 +82,15 @@ export function isWorkPayload(value: unknown): value is WorkPayload {
         typeof v.category === "string" &&
         typeof v.description === "string"
       );
+    case "photo":
+      return (
+        typeof v.blobId === "string" &&
+        typeof v.areaName === "string" &&
+        typeof v.organisationId === "string" &&
+        typeof v.target === "object" &&
+        v.target !== null &&
+        (v.fileId === undefined || typeof v.fileId === "string")
+      );
     default:
       return false;
   }
@@ -72,6 +113,22 @@ export function workStore(ownerId: string, storage = localStorageOrNull()) {
   );
 }
 
+async function wipePhotos(photos: PhotoStore, keepOwner?: string) {
+  try {
+    if (keepOwner === undefined) {
+      await photos.clear();
+      return;
+    }
+    for (const photo of await photos.all()) {
+      if (photo.ownerId !== keepOwner) {
+        await photos.remove(photo.id);
+      }
+    }
+  } catch {
+    // No IndexedDB, nothing to wipe.
+  }
+}
+
 /**
  * Wipes queued jobs on this phone: all of them on sign-out and session end, or
  * everyone's but `keepOwner` when a person signs in (a different person's
@@ -79,8 +136,11 @@ export function workStore(ownerId: string, storage = localStorageOrNull()) {
  */
 export function clearQueuedWork(
   storage = localStorageOrNull(),
-  keepOwner?: string
+  keepOwner?: string,
+  photos: PhotoStore = indexedDbPhotos
 ): void {
+  // Waiting photos go with the jobs (all of them, or everyone's but the keeper's).
+  void wipePhotos(photos, keepOwner);
   if (!storage) {
     return;
   }
@@ -120,7 +180,10 @@ function decide(
  * A scan whose key the server knows returns the first visit (sent); an open
  * visit from another start is a refusal the cleaner reads.
  */
-export function workSender(session: JanitorSession) {
+export function workSender(
+  session: JanitorSession,
+  photos: PhotoStore = indexedDbPhotos
+) {
   return async (job: WorkJobOf): Promise<WorkResult<WorkPayload>> => {
     const { payload } = job;
     if (payload.type === "scan") {
@@ -142,6 +205,9 @@ export function workSender(session: JanitorSession) {
         ? { outcome: "sent" }
         : decide(outcome.problem, ["forbidden", "visit-gone"]);
     }
+    if (payload.type === "photo") {
+      return await sendPhoto(session, photos, payload);
+    }
     const outcome = await reportProblem(session, {
       areaId: payload.areaId,
       category: payload.category,
@@ -158,6 +224,72 @@ export function workSender(session: JanitorSession) {
   };
 }
 
+type PhotoPayload = Extract<WorkPayload, { type: "photo" }>;
+
+const PHOTO_REFUSALS: readonly Problem["kind"][] = [
+  "photo-refused",
+  "photo-unavailable",
+  "photo-limit",
+  "forbidden",
+];
+
+/** Sends one photo: find the record, upload, attach, then forget the bytes. */
+async function sendPhoto(
+  session: JanitorSession,
+  photos: PhotoStore,
+  payload: PhotoPayload
+): Promise<WorkResult<WorkPayload>> {
+  const stored = await photos.get(payload.blobId).catch(() => undefined);
+  if (!stored) {
+    return { outcome: "rejected", code: "photo-refused" };
+  }
+  const refuse = async (code: string) => {
+    await photos.remove(payload.blobId).catch(() => undefined);
+    return { outcome: "rejected", code } as const;
+  };
+  let target: { kind: "visit" | "problem"; id: string };
+  if (payload.target.kind === "problem-key") {
+    const report = await reportProblem(session, {
+      ...payload.target.report,
+      idempotencyKey: payload.target.key,
+    });
+    if (!report.ok) {
+      const result = decide(report.problem, [
+        "not-on-shift",
+        "report-invalid",
+        "forbidden",
+      ]);
+      return result.outcome === "rejected" ? await refuse(result.code) : result;
+    }
+    target = { kind: "problem", id: report.value.id };
+  } else {
+    target = { kind: payload.target.kind, id: payload.target.id };
+  }
+  let { fileId } = payload;
+  if (fileId === undefined) {
+    const uploaded = await uploadPhoto(
+      session,
+      payload.organisationId,
+      stored.blob
+    );
+    if (!uploaded.ok) {
+      const result = decide(uploaded.problem, PHOTO_REFUSALS);
+      return result.outcome === "rejected" ? await refuse(result.code) : result;
+    }
+    fileId = uploaded.value;
+  }
+  const attached = await attachPhoto(session, target, fileId);
+  if (attached.ok || attached.problem.kind === "photo-attached") {
+    await photos.remove(payload.blobId).catch(() => undefined);
+    return { outcome: "sent" };
+  }
+  const result = decide(attached.problem, PHOTO_REFUSALS);
+  // Remember the finished upload so the next try only attaches.
+  return result.outcome === "rejected"
+    ? await refuse(result.code)
+    : { outcome: "retry", payload: { ...payload, fileId } };
+}
+
 /** What a waiting job is, in words a cleaner reads. */
 export function jobLabel(payload: WorkPayload): string {
   switch (payload.type) {
@@ -167,6 +299,8 @@ export function jobLabel(payload: WorkPayload): string {
       return `${payload.areaName} marked done`;
     case "report":
       return `Problem report, ${payload.areaName}`;
+    case "photo":
+      return `Photo, ${payload.areaName}`;
     default:
       return "Waiting";
   }
@@ -179,6 +313,12 @@ export function refusalMessage(code: string | undefined): string {
       return "The label was not recognised, so no visit was recorded.";
     case "not-on-shift":
       return "The area was not on your shift when this was sent.";
+    case "photo-refused":
+      return "The photo could not be sent. Take it again.";
+    case "photo-limit":
+      return "A visit or report can have at most 5 photos.";
+    case "photo-unavailable":
+      return "Photos are not set up for your company yet.";
     case "visit-gone":
       return "That visit was no longer there, so it could not be marked done.";
     case "visit-open":
@@ -197,7 +337,8 @@ export function refusalMessage(code: string | undefined): string {
  */
 export function purgeExpiredWork(
   now: Date,
-  storage = localStorageOrNull()
+  storage = localStorageOrNull(),
+  photos: PhotoStore = indexedDbPhotos
 ): void {
   if (!storage) {
     return;
@@ -210,6 +351,7 @@ export function purgeExpiredWork(
         keys.push(key);
       }
     }
+    const referenced = new Set<string>();
     for (const key of keys) {
       const parsed: unknown = JSON.parse(storage.getItem(key) ?? "[]");
       const kept = Array.isArray(parsed)
@@ -220,12 +362,21 @@ export function purgeExpiredWork(
               !isWorkJobExpired(job as WorkJobOf, now)
           )
         : [];
+      for (const job of kept) {
+        const blobId = (job as { payload?: { blobId?: unknown } }).payload
+          ?.blobId;
+        if (typeof blobId === "string") {
+          referenced.add(blobId);
+        }
+      }
       if (kept.length === 0) {
         storage.removeItem(key);
       } else if (kept.length !== (parsed as unknown[]).length) {
         storage.setItem(key, JSON.stringify(kept));
       }
     }
+    // Bytes of a job that has expired or been dismissed are not kept.
+    void purgeUnreferencedPhotos(photos, referenced).catch(() => undefined);
   } catch {
     // An unreadable key is wiped with the next sign-out.
   }
