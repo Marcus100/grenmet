@@ -8,7 +8,7 @@ expire an alert before the deploy loses that ability. Additive; re-running is
 harmless.
 
 Revision ID: capcancelexpire20261210
-Revises: aviationmet20261209
+Revises: userdob20261212
 """
 
 import uuid
@@ -18,7 +18,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "capcancelexpire20261210"
-down_revision = "aviationmet20261209"
+down_revision = "userdob20261212"
 branch_labels = None
 depends_on = None
 

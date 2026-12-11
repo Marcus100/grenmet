@@ -102,11 +102,11 @@ async def roles(
                 )
 
 
-def test_the_revision_follows_the_aviationmet_head() -> None:
+def test_the_revision_follows_the_user_dob_head() -> None:
     script = ScriptDirectory.from_config(Config("alembic.ini"))
     target = script.get_revision(REVISION)
     assert target is not None
-    assert target.down_revision == "aviationmet20261209"
+    assert target.down_revision == "userdob20261212"
 
 
 def test_every_publish_holder_gains_cancel_and_expire(
