@@ -244,6 +244,8 @@ class Visit(JanitorialModel):
     shift_assignment_id: Mapped[UUID] = mapped_column(
         ForeignKey("shift_assignments.id")
     )
+    #: The phone outbox's key: a retry of the same start answers with this row.
+    idempotency_key: Mapped[str | None] = mapped_column(Text)
     started_at: Mapped[datetime] = _now()
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

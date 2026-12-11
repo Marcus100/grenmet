@@ -41,7 +41,7 @@ include GMS Weather, Bus, Parking, Taxi and Traveler.
   staff work other than punches: ordered, one run at a time, stops at the first job
   that cannot be decided, `retry` may carry a new payload (a job remembers a finished
   step), refused jobs stay until dismissed, expiry 12 h pending and 24 h refused. The
-  host injects `send` and a store (`webStorageWorkStore`, per person) and calls
+  host injects `send` and a store (`webStorageWorkStore`, per person; the host picks session or local storage) and calls
   `clear()` on sign-out. Used by Janitor (`apps/pwa/janitor`).
 - `src/styles/base.css`: the colour names below, body defaults and the
   `.pwa-screen` fade for a screen that replaces another.

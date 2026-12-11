@@ -1,6 +1,6 @@
 // What the cleaner's phone keeps when there is no signal (ADR-0079, offline
 // amendment): a scanned label, a visit to finish, a problem report. They wait in
-// the pwa-kit work outbox (sessionStorage, this tab only) and go out once, in
+// the pwa-kit work outbox (localStorage under `janitor.work.<user id>`, so it survives closing the app) and go out once, in
 // order, when the connection returns. Photos are not queued yet (#2893).
 
 import type { CleanerProblemPropertiesCategoryEnum } from "@barrelsgd/api-client";
@@ -54,16 +54,16 @@ export function isWorkPayload(value: unknown): value is WorkPayload {
   }
 }
 
-export function sessionStorageOrNull(): Storage | null {
+export function localStorageOrNull(): Storage | null {
   try {
-    return typeof sessionStorage === "undefined" ? null : sessionStorage;
+    return typeof localStorage === "undefined" ? null : localStorage;
   } catch {
     return null;
   }
 }
 
 /** One storage key per person; `ownerId` is the opaque user id, never an email. */
-export function workStore(ownerId: string, storage = sessionStorageOrNull()) {
+export function workStore(ownerId: string, storage = localStorageOrNull()) {
   return webStorageWorkStore<WorkPayload>(
     `${STORAGE_PREFIX}${ownerId}`,
     storage,
@@ -71,8 +71,15 @@ export function workStore(ownerId: string, storage = sessionStorageOrNull()) {
   );
 }
 
-/** Wipes every queued job on this phone (sign-out, session end, a different person). */
-export function clearQueuedWork(storage = sessionStorageOrNull()): void {
+/**
+ * Wipes queued jobs on this phone: all of them on sign-out and session end, or
+ * everyone's but `keepOwner` when a person signs in (a different person's
+ * waiting work is never left behind).
+ */
+export function clearQueuedWork(
+  storage = localStorageOrNull(),
+  keepOwner?: string
+): void {
   if (!storage) {
     return;
   }
@@ -80,7 +87,10 @@ export function clearQueuedWork(storage = sessionStorageOrNull()): void {
     const keys: string[] = [];
     for (let i = 0; i < storage.length; i += 1) {
       const key = storage.key(i);
-      if (key?.startsWith(STORAGE_PREFIX)) {
+      if (
+        key?.startsWith(STORAGE_PREFIX) &&
+        key !== `${STORAGE_PREFIX}${keepOwner}`
+      ) {
         keys.push(key);
       }
     }
@@ -106,19 +116,22 @@ function decide(
  * Sends one job as the signed-in cleaner. A label that is not recognised, an
  * area off the shift and a refused report are final; no connection, a busy
  * server and an ended session are tried again (an ended session wipes the queue).
- * A scan that finds the visit already open counts as sent.
+ * A scan whose key the server knows returns the first visit (sent); an open
+ * visit from another start is a refusal the cleaner reads.
  */
 export function workSender(session: JanitorSession) {
   return async (job: WorkJobOf): Promise<WorkResult<WorkPayload>> => {
     const { payload } = job;
     if (payload.type === "scan") {
-      const outcome = await startVisit(session, payload.qrToken);
-      if (outcome.ok || outcome.problem.kind === "visit-open") {
+      // The job's key matches a start whose answer was lost, exactly.
+      const outcome = await startVisit(session, payload.qrToken, job.key);
+      if (outcome.ok) {
         return { outcome: "sent" };
       }
       return decide(outcome.problem, [
         "label-unknown",
         "not-on-shift",
+        "visit-open",
         "forbidden",
       ]);
     }
@@ -165,6 +178,8 @@ export function refusalMessage(code: string | undefined): string {
       return "The label was not recognised, so no visit was recorded.";
     case "not-on-shift":
       return "The area was not on your shift when this was sent.";
+    case "visit-open":
+      return "You already had a visit open at this area, so no new one was recorded.";
     case "report-invalid":
       return "The report could not be sent.";
     default:

@@ -34,10 +34,9 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
   (`problem-form.tsx`): area, one of 7 categories, 1-1,000 characters, no photo yet.
   **No signal** (ADR-0079 offline amendment): a scan, "Mark done" and a problem report
   that fail for want of signal (or `navigator.onLine` false) wait in the pwa-kit work
-  outbox (`src/lib/work-queue.ts`, `use-work-queue.ts`, `waiting-work.tsx`): "N waiting
+  outbox (`src/lib/work-queue.ts`, `use-work-queue.ts`, `waiting-work.tsx`; localStorage): "N waiting
   to send", "Done, waiting to send", sent in order once on `online`. A queued report
-  keeps the `idempotencyKey` of its first try (the API files it once); a queued scan that
-  finds the visit open counts as sent; a refusal after reconnect (label, shift, report)
+  and a queued scan keep the `idempotencyKey` of their first try (the API files each once); a replayed scan that meets another open visit is a refusal; a refusal after reconnect (label, shift, report)
   stays on screen with "Dismiss". Expiry 12 h pending, 24 h refused. A refresh that fails
   keeps the list already on screen. Cold start with no signal still shows "Try again"
   (Today is not cached). **Clock in** (per shift, shown while the API's window is open: 15 minutes
@@ -65,13 +64,13 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
 
 ## Rules
 
-- **Storage: only `sessionStorage`,** with one exception: the install hint's own
-  record (`pwa-kit.install.janitor` in `localStorage`). Nothing else in
+- **Storage: `sessionStorage`,** plus two `localStorage` keys: the install hint's
+  record (`pwa-kit.install.janitor`) and the waiting-work queue
+  (`janitor.work.<user id>`, ids only, no email). Nothing else in
   `localStorage`, IndexedDB, a service-worker cache or a URL
   (`src/components/janitor-app.test.tsx` proves it). The work queue
-  (`janitor.work.<user id>`) is also in `sessionStorage`, so it survives a reload but not
-  closing the tab; it is wiped on sign-out, session end and a different person. Keeping it
-  across a closed app (and queued photos, which need blobs) needs its own storage decision.
+  survives closing the app; it is wiped on sign-out, session end, and (everyone else's keys)
+  when a person signs in. Queued photos need blobs and go to IndexedDB in a follow-up.
 - Everything stays static: no server actions, no route handlers, no API logic in
   the app. Backend logic goes in FastAPI (`src/janitorial/`).
 - `src/env.ts` is the only place that reads `process.env`. `NEXT_PUBLIC_API_URL`

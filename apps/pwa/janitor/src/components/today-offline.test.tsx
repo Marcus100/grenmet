@@ -48,6 +48,7 @@ const NOW = () => new Date("2026-12-10T16:00:00Z");
 
 const RE_SAVED = /Saved on this phone/u;
 const RE_WAITING = /1 waiting to send/u;
+const RE_OPEN = /already had a visit open/u;
 const RE_REFUSED = /label was not recognised/u;
 
 const shift = {
@@ -126,11 +127,17 @@ async function scan() {
 describe("Today with no signal", () => {
   it("keeps a scanned label and sends the visit once when the signal returns", async () => {
     let started = false;
+    const sentKeys: string[] = [];
     const spy = routeFetch({
       [SHIFTS]: () => json(200, [shift]),
       [VISITS]: () => json(200, started ? [visit(null)] : []),
       [START]: async (request) => {
-        expect(await request.json()).toEqual({ qrToken: "label-1" });
+        const body = (await request.json()) as {
+          idempotencyKey: string;
+          qrToken: string;
+        };
+        expect(body.qrToken).toBe("label-1");
+        sentKeys.push(body.idempotencyKey);
         started = true;
         return json(201, visit(null));
       },
@@ -142,18 +149,20 @@ describe("Today with no signal", () => {
     expect(await screen.findByText(RE_SAVED)).toBeInTheDocument();
     expect(await screen.findByText(RE_WAITING)).toBeInTheDocument();
     expect(countCalls(spy, START)).toBe(0);
-    // The queue sits in sessionStorage under the person's id, not in localStorage.
-    expect(window.sessionStorage.getItem(`janitor.work.${OWNER}`)).toContain(
+    // The queue sits in localStorage under the person's id, so closing the app keeps it.
+    expect(window.localStorage.getItem(`janitor.work.${OWNER}`)).toContain(
       "label-1"
     );
-    expect(Object.keys(window.localStorage)).not.toContain(
+    expect(Object.keys(window.sessionStorage)).not.toContain(
       `janitor.work.${OWNER}`
     );
 
+    const waitingKey = queue.list()[0]?.key;
     setOnline(true);
     await queue.flush();
     await queue.flush();
     expect(countCalls(spy, START)).toBe(1);
+    expect(sentKeys).toEqual([waitingKey]);
     expect(
       await screen.findByRole("button", { name: "Mark Washroom 1 done" })
     ).toBeInTheDocument();
@@ -258,6 +267,22 @@ describe("Today with no signal", () => {
     expect(countCalls(spy, START)).toBe(1);
   });
 
+  it("tells the cleaner when a replayed scan finds a visit already open", async () => {
+    routeFetch({
+      [SHIFTS]: () => json(200, [shift]),
+      [VISITS]: () => json(200, []),
+      [START]: () => json(409, { detail: "open" }),
+    });
+    const { queue } = setup();
+    await screen.findByText("Washroom 1");
+    setOnline(false);
+    await scan();
+    await screen.findByText(RE_SAVED);
+    setOnline(true);
+    await queue.flush();
+    expect(await screen.findByText(RE_OPEN)).toBeInTheDocument();
+  });
+
   it("keeps the list on screen when a refresh fails after signal is lost", async () => {
     let fail = false;
     const spy = routeFetch({
@@ -279,10 +304,18 @@ describe("Today with no signal", () => {
   });
 
   it("wipes every waiting job on sign-out", () => {
-    window.sessionStorage.setItem(`janitor.work.${OWNER}`, "[]");
-    window.sessionStorage.setItem("janitor.session", "s");
+    window.localStorage.setItem(`janitor.work.${OWNER}`, "[]");
+    window.localStorage.setItem("pwa-kit.install.janitor", "x");
     clearQueuedWork();
-    expect(window.sessionStorage.getItem(`janitor.work.${OWNER}`)).toBeNull();
-    expect(window.sessionStorage.getItem("janitor.session")).toBe("s");
+    expect(window.localStorage.getItem(`janitor.work.${OWNER}`)).toBeNull();
+    expect(window.localStorage.getItem("pwa-kit.install.janitor")).toBe("x");
+  });
+
+  it("keeps only the signed-in person's waiting work when someone else signs in", () => {
+    window.localStorage.setItem("janitor.work.person-a", "[]");
+    window.localStorage.setItem(`janitor.work.${OWNER}`, "[]");
+    clearQueuedWork(undefined, OWNER);
+    expect(window.localStorage.getItem("janitor.work.person-a")).toBeNull();
+    expect(window.localStorage.getItem(`janitor.work.${OWNER}`)).toBe("[]");
   });
 });

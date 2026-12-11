@@ -237,14 +237,17 @@ export function TodayTab(props: {
     setScanning(true);
     setScanProblem(null);
     setActionProblem(null);
+    // One key for the first try and any retry from the queue.
+    const key = crypto.randomUUID();
     const offline = typeof navigator !== "undefined" && !navigator.onLine;
     const outcome = offline
       ? ({ ok: false, problem: { kind: "no-signal" } } as const)
-      : await startVisit(session, token);
-    const kept = await keep(outcome.ok ? null : outcome.problem, {
-      type: "scan",
-      qrToken: token,
-    });
+      : await startVisit(session, token, key);
+    const kept = await keep(
+      outcome.ok ? null : outcome.problem,
+      { type: "scan", qrToken: token },
+      key
+    );
     busy.current = false;
     setScanning(false);
     if (kept) {

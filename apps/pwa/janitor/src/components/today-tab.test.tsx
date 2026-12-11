@@ -159,7 +159,10 @@ describe("Today tab", () => {
           started ? [visit(completed ? "2026-12-10T10:20:00Z" : null)] : []
         ),
       [START]: async (request) => {
-        expect(await request.json()).toEqual({ qrToken: "label-1" });
+        expect(await request.json()).toEqual({
+          qrToken: "label-1",
+          idempotencyKey: expect.any(String),
+        });
         started = true;
         return json(201, visit(null));
       },

@@ -32,6 +32,14 @@ class VisitStart(BaseModel):
     # The signed value printed on the area's QR label. Time is never accepted
     # from the client: the server clock is the record.
     qrToken: Annotated[str, Field(max_length=100)]
+    # A retry with the same key and the same label answers with the first visit
+    # (the phone's outbox sends a start once, even when the reply is lost).
+    idempotencyKey: Annotated[
+        str | None,
+        Field(
+            default=None, min_length=8, max_length=100, pattern=r"^[A-Za-z0-9._:-]+$"
+        ),
+    ]
 
 
 class ProofPhoto(BaseModel):
