@@ -11,6 +11,7 @@ Run from apps/api/fastapi (scripts/verification/e2e-api.sh prepare does):
 """
 
 import logging
+import os
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -24,6 +25,9 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 logger = logging.getLogger("seed_e2e_passkeys")
 
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
+JOURNEY_MARKER = "(browser journeys)"  # PROJECT_NAME set by e2e-api.sh
+APP_DATABASE = "grenmet_e2e"
+CI_APP_DATABASE = "app"  # the browser-journeys workflow's own Postgres service
 AUDIENCE = {"everyone": True, "environments": ["local"]}
 FLAGS = {
     PASSKEYS: "Passkey routes (browser journeys only)",
@@ -31,13 +35,38 @@ FLAGS = {
 }
 
 
-def main() -> None:
-    if settings.ENVIRONMENT != "local":
-        raise SystemExit("seed_e2e_passkeys.py only runs against a local database")
-    if settings.POSTGRES_SERVER not in LOCAL_HOSTS:
+def check_throwaway(
+    *,
+    environment: str,
+    postgres_server: str,
+    postgres_db: str,
+    ci: bool,
+    project_name: str,
+) -> None:
+    """Refuse unless the target is the journeys stack's own throwaway database."""
+    if environment != "local":
+        raise SystemExit("seed_e2e_passkeys.py only runs with ENVIRONMENT=local")
+    if JOURNEY_MARKER not in project_name:
+        raise SystemExit("seed_e2e_passkeys.py only runs on the browser-journeys stack")
+    if postgres_server not in LOCAL_HOSTS:
         raise SystemExit(
             "seed_e2e_passkeys.py only runs against a database on this machine"
         )
+    if postgres_db != APP_DATABASE and not (ci and postgres_db == CI_APP_DATABASE):
+        raise SystemExit(
+            f"seed_e2e_passkeys.py only touches a database named {APP_DATABASE}"
+            f" (or {CI_APP_DATABASE} in CI), not {postgres_db!r}"
+        )
+
+
+def main() -> None:
+    check_throwaway(
+        environment=settings.ENVIRONMENT,
+        postgres_server=settings.POSTGRES_SERVER,
+        postgres_db=settings.POSTGRES_DB,
+        ci=bool(os.environ.get("CI")),
+        project_name=settings.PROJECT_NAME,
+    )
     with Session(engine) as session:
         for key, description in FLAGS.items():
             flag = session.scalar(select(FeatureFlag).where(FeatureFlag.key == key))

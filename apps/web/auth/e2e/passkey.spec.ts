@@ -108,7 +108,9 @@ test("a person adds a passkey, signs in with it, renames it, removes it and stil
     // The recovery codes screen shows only when the API made codes.
     const saved = page.getByRole("button", { name: SAVED_CODES });
     await expect
-      .poll(async () => page.url() === ACCOUNT_STUB || (await saved.isVisible()))
+      .poll(
+        async () => page.url() === ACCOUNT_STUB || (await saved.isVisible())
+      )
       .toBe(true);
     if (await saved.isVisible()) await saved.click();
     await expect(page).toHaveURL(ACCOUNT_STUB);
