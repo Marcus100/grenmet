@@ -1,5 +1,7 @@
 # GMS/core release candidate verification
 
+> Archived 2026-12-11: release-candidate log of 9 Sep 2026; current source: [release runbook](../operations/release-runbook.md).
+
 **Status:** Active reference  
 **Owner:** GMS (operational content); maintained by Barrels Grenada  
 **Last updated:** 2026-09-09

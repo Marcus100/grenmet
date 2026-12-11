@@ -58,7 +58,9 @@ async def test_gfs_latest_run_picks_newest_complete_cycle(monkeypatch):
             (datetime,),
             {
                 "now": classmethod(
-                    lambda cls, tz=None: datetime(2026, 10, 18, 13, 5, tzinfo=UTC)
+                    lambda _cls, *_args, **_kwargs: datetime(
+                        2026, 10, 18, 13, 5, tzinfo=UTC
+                    )
                 )
             },
         ),
@@ -125,7 +127,7 @@ class FakeFetcher:
     async def latest_run(self) -> datetime | None:
         return self.run
 
-    async def fetch_run(self, run_time, points) -> extract.Readings:
+    async def fetch_run(self, _run_time, points) -> extract.Readings:
         self.fetched += 1
         path = write_grib(
             self.tmp_path / "f.grib2",

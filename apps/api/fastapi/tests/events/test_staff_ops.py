@@ -931,7 +931,7 @@ async def test_member_without_the_org_key_who_is_staff_uses_the_staff_path(
     await _give_role(db_async, member.id, "events-staff-manager")
     token = create_access_token(member.id, expires_delta=timedelta(minutes=5))
     no_mfa = {"Authorization": f"Bearer {token}"}
-    mfa_user, mfa_headers = await _staff(db_async, "events-staff-manager")
+    mfa_user, _mfa_headers = await _staff(db_async, "events-staff-manager")
     await _give_role(db_async, mfa_user.id, "events-staff-manager", how="assignment")
     async with await _desk() as client:
         denied = await client.get(url, headers=_with_org(no_mfa, shop))

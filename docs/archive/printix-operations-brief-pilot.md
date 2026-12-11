@@ -1,5 +1,7 @@
 # Printix operations brief pilot
 
+> Archived 2026-12-11: the 26 Dec 2026 event is off (#2538, owner decision 7 Dec 2026); current source: none.
+
 **Status:** Archived (11 Dec 2026). The 26 Dec 2026 event is off (#2538, owner decision 7 Dec 2026). Kept for the Barrels Events ticket scanner.
 
 **Owner:** Barrels Grenada operations
@@ -8,7 +10,7 @@
 
 Compare a fixed template with an AI-assisted brief at the 14 December rehearsal
 and the 26 December event. The organiser and gate lead run the
-[Printix rehearsal checklist](./printix-rehearsal-checklist.md) as usual.
+[Printix rehearsal checklist](printix-rehearsal-checklist.md) as usual.
 The assigned pilot lead collects evidence, checks both drafts and records the
 result. The organiser still makes the event decisions.
 

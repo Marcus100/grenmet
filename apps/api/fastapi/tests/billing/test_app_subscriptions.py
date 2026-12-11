@@ -111,10 +111,10 @@ class FakeAppGateway:
         self.expired.append(session_id)
         self.session_status[session_id] = "expired"
 
-    def create_subscription_checkout(self, **kwargs: Any) -> CheckoutSessionResult:
+    def create_subscription_checkout(self, **_kwargs: Any) -> CheckoutSessionResult:
         raise AssertionError("the invoicing-era checkout is not used here")
 
-    def construct_webhook_event(self, **kwargs: Any) -> WebhookEventResult:
+    def construct_webhook_event(self, **_kwargs: Any) -> WebhookEventResult:
         raise AssertionError("webhooks use the real gateway in these tests")
 
 
@@ -1238,8 +1238,8 @@ def _retrieving_client(
         def retrieve(
             self,
             session_id: str,
-            params: object = None,
-            options: object = None,
+            _params: object = None,
+            _options: object = None,
         ) -> SimpleNamespace:
             seen.append(session_id)
             return SimpleNamespace(
@@ -1516,7 +1516,7 @@ def stripe_spy(monkeypatch: pytest.MonkeyPatch) -> _StripeSpy:
 
     class Sessions:
         def create(
-            self, params: dict[str, Any], options: dict[str, Any] | None = None
+            self, params: dict[str, Any], _options: dict[str, Any] | None = None
         ) -> SimpleNamespace:
             spy.creates.append(params)
             return SimpleNamespace(

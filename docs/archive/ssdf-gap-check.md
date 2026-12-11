@@ -1,5 +1,7 @@
 # Secure development gap check (NIST SSDF)
 
+> Archived 2026-12-11: assessment of 15 Oct 2026; several gaps it lists are closed (dev ruleset, CODEOWNERS, CodeQL, SECURITY.md, secret scanning); current source: [security baseline](../security.md).
+
 **Status:** Assessment of repository evidence on 2026-10-15; not an audit and not a compliance claim  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-10-15
@@ -23,7 +25,7 @@ States: **Meets** has repository evidence; **Partial** is present with a stated 
 
 | Practice | Evidence | State |
 | --- | --- | --- |
-| Define security requirements | [Security baseline](../security.md), rules for engineers, authorisation model; weather security needs in the [continuity plan](cybersecurity-continuity.md) | Partial: no per-product requirements for Events, Pay or Signal |
+| Define security requirements | [Security baseline](../security.md), rules for engineers, authorisation model; weather security needs in the [continuity plan](../operations/cybersecurity-continuity.md) | Partial: no per-product requirements for Events, Pay or Signal |
 | Roles and responsibilities | Owners named per document; agent rules in `AGENTS.md`; DTO and ISDS roles in the continuity plan | Partial: no named security owner for the repository |
 | Supporting toolchain | Frozen lockfiles, Biome and Ruff (including security rules), type checks, suppression and coverage ratchets, risk tiers, hooks that block dangerous git commands and protected files | Meets |
 | Criteria for security checks | Required checks on protected branches; an [image vulnerability policy](../security.md#image-vulnerability-policy) with dated exceptions | Meets |
@@ -35,7 +37,7 @@ States: **Meets** has repository evidence; **Partial** is present with a stated 
 | --- | --- | --- |
 | Protect source from tampering | Rulesets on `main` and `staging`: pull request and six required checks, no deletion, no force push, no bypass actors. `dev` has no ruleset and takes direct pushes by design. `CODEOWNERS` routes sensitive paths to the owner but is not enforced; no required reviewers (0 approvals), no signed-commit requirement. | Partial |
 | Verify release integrity | Actions are pinned to commit SHAs and deploys reference images by digest. Published images carry unsigned BuildKit provenance and SBOM attestations; no image signing or deploy-time verification. | Partial |
-| Archive each release | Published GitHub releases and an image tag per release. Retained release manifests for rollback are listed as later work in the [release runbook](release-runbook.md). | Partial |
+| Archive each release | Published GitHub releases and an image tag per release. Retained release manifests for rollback are listed as later work in the [release runbook](../operations/release-runbook.md). | Partial |
 | Fork pull request safety | Approval is required only for first-time contributors; the safest setting is every external contributor | Partial |
 
 ## Produce well-secured software
