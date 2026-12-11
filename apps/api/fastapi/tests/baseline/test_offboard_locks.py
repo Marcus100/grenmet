@@ -8,9 +8,10 @@ import uuid
 import pyotp
 import pytest
 from cryptography.fernet import Fernet
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit.models import SetupAudit
 from src.auth import service, superuser_invitation, totp
 from src.auth.config import auth_settings
 from src.auth.exceptions import LastSuperuserError
@@ -20,8 +21,8 @@ from src.baseline import service as baseline_service
 from src.baseline.console_guard import TRUSTED
 from src.database import async_session_factory
 from src.exceptions import AppException
-from src.hr.models import Grade
-from src.staff.models import StaffCredential
+from src.hr.models import Department, Grade, Organisation
+from src.staff.models import EmploymentRecord, EmploymentStatus, StaffCredential
 from src.utils.datetime import utc_now
 from tests.factories import (
     assign_role,
@@ -34,6 +35,9 @@ pytestmark = pytest.mark.asyncio
 
 DEPT = "dept_offboard_locks"
 GRADE = "GRADE_OFFBOARD_LOCKS"
+FOREIGN_ORG = "org_offboard_foreign"
+FOREIGN_DEPT = "dept_offboard_foreign"
+FOREIGN_GRADE = "GRADE_OFFBOARD_FOREIGN"
 
 
 @pytest.fixture(autouse=True)
@@ -191,3 +195,118 @@ async def test_offboarding_against_update_user_leaves_one_superuser(
 
     assert sorted(outcomes) == ["done", "refused"]
     assert len(await _active_superusers(db_async)) == 1
+
+
+async def test_offboard_uses_employment_changed_while_it_waited(
+    db_async: AsyncSession,
+) -> None:
+    """HR reinstates a terminated person while an offboarding waits on the lock. The
+    offboarding must decide on the reinstated record, end it again once, and leave the
+    account and the employment consistent."""
+    admin, admin_token = await _staff_superuser(db_async)
+    target, _ = await _staff_superuser(db_async)
+    target_id = target.id
+    target.is_superuser = False
+    db_async.add(target)
+    await db_async.commit()
+    department = await db_async.get(Department, DEPT)
+    assert department is not None
+    db_async.add(
+        EmploymentRecord(
+            user_id=target_id,
+            department_id=DEPT,
+            organisation_id=department.organisation_id,
+            status=EmploymentStatus.TERMINATED,
+        )
+    )
+    await db_async.commit()
+
+    async with async_session_factory() as hr:
+        # HR holds the account row, as its employment PATCH does, and reinstates.
+        await hr.execute(select(User.id).where(User.id == target_id).with_for_update())
+        record = (
+            await hr.scalars(
+                select(EmploymentRecord).where(EmploymentRecord.user_id == target_id)
+            )
+        ).one()
+        task = asyncio.create_task(_offboard(admin.id, target_id, admin_token))
+        await asyncio.sleep(1.0)
+        assert not task.done()
+        record.status = EmploymentStatus.ACTIVE
+        hr.add(record)
+        await hr.commit()
+        assert await asyncio.wait_for(task, 20) == "done"
+
+    db_async.expire_all()
+    final = (
+        await db_async.scalars(
+            select(EmploymentRecord).where(EmploymentRecord.user_id == target_id)
+        )
+    ).one()
+    assert final.status == EmploymentStatus.TERMINATED
+    assert (await db_async.get(User, target_id)).is_active is False
+    audits = await db_async.scalar(
+        select(func.count())
+        .select_from(SetupAudit)
+        .where(
+            SetupAudit.subject_id == target_id, SetupAudit.action == "staff.offboard"
+        )
+    )
+    assert audits == 1
+
+
+async def test_out_of_scope_account_is_refused_before_any_superuser_lock(
+    db_async: AsyncSession,
+) -> None:
+    """Staff of another organisation get the 404 without waiting on the locks."""
+    if not await db_async.get(Organisation, FOREIGN_ORG):
+        db_async.add(Organisation(id=FOREIGN_ORG, code=FOREIGN_ORG, name="Foreign"))
+        await db_async.flush()
+    await make_department(db_async, FOREIGN_DEPT, organisation_id=FOREIGN_ORG)
+    if not await db_async.get(Grade, FOREIGN_GRADE):
+        db_async.add(
+            Grade(
+                id=FOREIGN_GRADE,
+                department_id=FOREIGN_DEPT,
+                code="FO",
+                label="Foreign",
+                rank=1,
+            )
+        )
+    admin = await make_user(db_async)
+    role, _ = await make_role_with_permission(db_async, "hr.setup.manage")
+    await assign_role(
+        db_async,
+        user=admin,
+        role=role,
+        scope=RoleAssignmentScope.ALL,
+        organisation_id="gaa",
+    )
+    foreign = await make_user(db_async)
+    db_async.add(
+        StaffCredential(
+            user_id=foreign.id,
+            department_id=FOREIGN_DEPT,
+            grade_id=FOREIGN_GRADE,
+            number=f"FO-{uuid.uuid4().hex[:8]}",
+        )
+    )
+    await db_async.commit()
+    async with async_session_factory() as holder:
+        await superuser_invitation.lock_active_superusers(holder)
+        async with async_session_factory() as session:
+            actor = await session.get(User, admin.id)
+            assert actor is not None
+            with pytest.raises(AppException) as raised:
+                await asyncio.wait_for(
+                    baseline_service.offboard(
+                        session,
+                        actor,
+                        foreign.id,
+                        token="unused",
+                        console_guard=TRUSTED,
+                    ),
+                    5,
+                )
+        assert raised.value.status_code == 404
+        await holder.rollback()

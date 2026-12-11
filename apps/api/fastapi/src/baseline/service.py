@@ -576,6 +576,15 @@ async def offboard(
     if not user or not credential:
         # Removed while this request waited for the locks.
         raise AppException("Staff credential not found", 404)
+    # Employment second (after the user row), re-read from the database: the unlocked
+    # pre-check cached a copy that HR may have changed while this request waited, and
+    # every decision below must use the locked state.
+    await session.execute(
+        select(EmploymentRecord)
+        .where(EmploymentRecord.user_id == user_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
     await require_setup_organisation(
         session, actor, await staff_organisation_id(session, user_id)
     )
