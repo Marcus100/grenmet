@@ -546,6 +546,16 @@ async def offboard(
 ) -> None:
     if actor.id == user_id:
         raise AppException("Another administrator must offboard you", 400)
+    # Existence and organisation scope first, without locks: a missing or out-of-scope
+    # account is refused (404) before the caller waits on any superuser lock.
+    if (
+        await session.get(User, user_id) is None
+        or await session.get(StaffCredential, user_id) is None
+    ):
+        raise AppException("Staff credential not found", 404)
+    await require_setup_organisation(
+        session, actor, await staff_organisation_id(session, user_id)
+    )
     # Row lock, user then employment: the same order as save_staff and the HR
     # employment PATCH, so two of them on one person cannot deadlock. The roles read
     # below are the ones this offboarding removes (#3344). The active superusers are
@@ -555,11 +565,26 @@ async def offboard(
 
     await superuser_invitation.lock_active_superusers(session)
     user = (
-        await session.scalars(select(User).where(User.id == user_id).with_for_update())
+        await session.scalars(
+            select(User)
+            .where(User.id == user_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
     ).first()
-    credential = await session.get(StaffCredential, user_id)
+    credential = await session.get(StaffCredential, user_id, populate_existing=True)
     if not user or not credential:
+        # Removed while this request waited for the locks.
         raise AppException("Staff credential not found", 404)
+    # Employment second (after the user row), re-read from the database: the unlocked
+    # pre-check cached a copy that HR may have changed while this request waited, and
+    # every decision below must use the locked state.
+    await session.execute(
+        select(EmploymentRecord)
+        .where(EmploymentRecord.user_id == user_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
     await require_setup_organisation(
         session, actor, await staff_organisation_id(session, user_id)
     )
