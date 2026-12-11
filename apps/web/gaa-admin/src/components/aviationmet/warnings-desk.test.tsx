@@ -26,6 +26,7 @@ const RE_10 = /Failed to send/u;
 
 const RE_MORE = /More warnings exist/u;
 const RE_TGZZ = /TGZZ thunderstorm/u;
+const RE_ACCESS_FAILED = /could not check what you may do/u;
 const RE_WHO = /could not tell who you are/u;
 const RE_TIMELINE_CANCEL = /Cancelled by you: Storm moved away\./u;
 const RE_VALIDITY_ENDED = /Validity ended/u;
@@ -318,6 +319,28 @@ describe("WarningsDesk states", () => {
     });
     expect((await screen.findAllByText(RE_TGZZ)).length).toBeGreaterThan(0);
     expect(screen.queryByText(RE_1)).toBeNull();
+  });
+
+  it("explains a failed access read and brings the actions back on retry", async () => {
+    let fail = true;
+    server.use(
+      serve([]),
+      http.get("http://localhost/api/v1/aviationmet/org/access/me", () =>
+        fail
+          ? HttpResponse.json({ detail: "boom" }, { status: 500 })
+          : HttpResponse.json({ permission_keys: keys })
+      )
+    );
+    renderDesk();
+    expect(await screen.findByText(RE_ACCESS_FAILED)).toBeTruthy();
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() =>
+      expect(screen.queryByText(RE_ACCESS_FAILED)).toBeNull()
+    );
+    expect(
+      screen.getByRole("button", { name: "Draft a warning" })
+    ).toBeTruthy();
   });
 
   it("explains an identity failure without signing the user out", async () => {
