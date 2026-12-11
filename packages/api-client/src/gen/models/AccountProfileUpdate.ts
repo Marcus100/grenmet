@@ -26,7 +26,7 @@ export type AccountProfileUpdate = {
    */
   date_of_birth?: string | null;
   /**
-   * @description Optional postal address in Grenada, saved as a whole. Null removes it. Only the person ever reads it.
+   * @description Optional postal address in Grenada, saved as a whole. Null removes it. Only the person reads it back; the audit log records that it changed, never what it said.
    */
   address?: GrenadaAddress | null;
 };

@@ -8,12 +8,12 @@ from datetime import timedelta
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
-from src.auth import service
-from src.auth.models import User
+from src.auth import service, superuser_invitation
+from src.auth.models import Title, User
 from src.auth.schemas import AccountProfileUpdate
 from src.auth.utils import create_access_token
 from src.exceptions import AppException
@@ -135,38 +135,56 @@ async def test_every_parish_and_island_is_accepted(
         assert saved.json()["address"]["parish"] == parish
 
 
-async def test_an_address_edit_leaves_one_sensitive_audit_row(
+async def test_an_address_edit_is_audited_without_any_address_text(
     db_async: AsyncSession,
 ) -> None:
     user = await make_user(db_async)
     user_id = user.id
 
     async def rows() -> list[AuditEntry]:
-        db_async.expire_all()
         return list(
             (
                 await db_async.scalars(
-                    select(AuditEntry).where(
+                    select(AuditEntry)
+                    .where(
                         AuditEntry.entity_type == "account",
                         AuditEntry.entity_id == str(user_id),
                         AuditEntry.record_type == "account_profile",
                     )
+                    .order_by(AuditEntry.created_at)
                 )
             ).all()
         )
 
-    update = AccountProfileUpdate.model_validate({"address": ADDRESS})
-    await service.update_account_profile(session=db_async, user=user, profile_in=update)
+    async def save(address: dict[str, object] | None) -> None:
+        await service.update_account_profile(
+            session=db_async,
+            user=user,
+            profile_in=AccountProfileUpdate.model_validate({"address": address}),
+        )
+
+    await save(ADDRESS)
     (row,) = await rows()
     assert row.actor_user_id == user_id
-    by_field = {c["field"]: c for c in row.changes}
-    assert set(by_field) == {"address_line_1", "address_town", "address_parish"}
-    assert by_field["address_parish"]["new"] == "SAINT_GEORGE"
-    assert all(c["sensitive"] for c in row.changes)
+    (change,) = row.changes
+    assert (change["field"], change["old"], change["new"]) == (
+        "address",
+        None,
+        "added",
+    )
+    assert change["sensitive"] is True
 
     # The same address again changes nothing and writes nothing.
-    await service.update_account_profile(session=db_async, user=user, profile_in=update)
+    await save(ADDRESS)
     assert len(await rows()) == 1
+
+    await save({**ADDRESS, "town": "Gouyave"})
+    await save(None)
+    entries = await rows()
+    assert [e.changes[0]["new"] for e in entries] == ["added", "changed", "removed"]
+    text = str([e.changes for e in entries])
+    for fragment in ("Grand Anse", "Gouyave", "SAINT_GEORGE", "George"):
+        assert fragment not in text
 
 
 async def test_deleting_the_account_clears_the_address_and_redacts_its_audit(
@@ -219,3 +237,50 @@ async def test_an_address_save_on_a_deleted_account_is_refused(
     assert raised.value.status_code == 409
     await db_async.refresh(user)
     assert user.address_line_1 is None
+
+
+async def test_deletion_clears_personal_columns_written_after_it_loaded_the_row(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An edit that commits while the deletion is running is not seen by the
+    deletion's own read of the row (no row lock, and a stale None to None change
+    emits no UPDATE), so the deletion clears the columns in a Core statement."""
+    user = await make_user(db_async)
+    user_id = user.id
+    real = superuser_invitation.guard_last_superuser
+
+    async def late_write(session: AsyncSession, **kwargs: object) -> object:
+        # Another session commits after the deletion loaded the row and before it
+        # takes the row lock (which re-reads the username columns only).
+        async with session.bind.connect() as other:  # type: ignore[union-attr]
+            await other.execute(
+                update(User)
+                .where(User.id == user_id)
+                .values(
+                    address_line_1="12 Grand Anse Road",
+                    address_line_2="Flat 2",
+                    address_town="Gouyave",
+                    address_parish="SAINT_JOHN",
+                    middle_name="Ann",
+                    title=Title.DR.value,
+                )
+            )
+            await other.commit()
+        return await real(session, **kwargs)
+
+    monkeypatch.setattr(superuser_invitation, "guard_last_superuser", late_write)
+
+    await service.delete_user(session=db_async, user=user)
+
+    db_async.expire_all()
+    gone = await db_async.get(User, user_id)
+    assert gone is not None
+    assert (
+        gone.address_line_1,
+        gone.address_line_2,
+        gone.address_town,
+        gone.address_parish,
+        gone.middle_name,
+        gone.title,
+        gone.date_of_birth,
+    ) == (None,) * 7

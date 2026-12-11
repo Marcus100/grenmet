@@ -513,6 +513,36 @@ def name_is_placeholder(user: User) -> bool:
     return not (user.last_name or "").strip()
 
 
+def _address_of(user: User) -> tuple[object, ...] | None:
+    values = tuple(getattr(user, key) for key in ADDRESS_FIELDS)
+    return values if any(values) else None
+
+
+async def _audit_address_change(
+    session: AsyncSession, user: User, *, before: tuple[object, ...] | None
+) -> None:
+    """Record that the address was added, changed or removed, never what it said
+    (like the date of birth): the row holds one ``address`` field whose new value is
+    the action. Writes nothing when the address is unchanged."""
+    after = _address_of(user)
+    if before == after:
+        return
+    action = "removed" if after is None else "added" if before is None else "changed"
+    from src.audit import service as audit
+
+    audit.set_actor(session, user.id)
+    await audit.record_change(
+        session,
+        entity_type="account",
+        entity_id=str(user.id),
+        record_type="account_profile",
+        record_id=str(user.id),
+        action="updated",
+        changes={"address": (None, action)},
+        sensitive=frozenset({"address"}),
+    )
+
+
 async def update_account_profile(
     *, session: AsyncSession, user: User, profile_in: AccountProfileUpdate
 ) -> User:
@@ -524,8 +554,8 @@ async def update_account_profile(
     """
     await _lock_for_edit(session, user)
     fields = profile_in.model_fields_set
-    audited = (*PROFILE_AUDIT_FIELDS, *ADDRESS_FIELDS)
-    before = {key: getattr(user, key) for key in audited}
+    before = {key: getattr(user, key) for key in PROFILE_AUDIT_FIELDS}
+    address_before = _address_of(user)
     if "date_of_birth" in fields:
         # Checked first: a refusal saves nothing else from this request.
         await dob.apply_own(session=session, user=user, new=profile_in.date_of_birth)
@@ -550,8 +580,9 @@ async def update_account_profile(
         user,
         record_type="account_profile",
         before=before,
-        after={key: getattr(user, key) for key in audited},
+        after={key: getattr(user, key) for key in PROFILE_AUDIT_FIELDS},
     )
+    await _audit_address_change(session, user, before=address_before)
     session.add(user)
     await session.commit()
     await session.refresh(user)
@@ -970,9 +1001,19 @@ async def delete_user(
         delete(NotificationPreference).where(NotificationPreference.user_id == user_id)
     )
     # Core statement, not an ORM change: the HR audit tracks the User row's contact
-    # number, and an ORM change would store the old number in the audit trail.
+    # number, and an ORM change would store the old number in the audit trail. It also
+    # clears the columns an edit may have committed after this deletion read the row
+    # (the read takes no row lock, and a stale None to None change emits no UPDATE).
     await session.execute(
-        update(User).where(User.id == user_id).values(contact_phone=None)
+        update(User)
+        .where(User.id == user_id)
+        .values(
+            contact_phone=None,
+            middle_name=None,
+            title=None,
+            date_of_birth=None,
+            **dict.fromkeys(ADDRESS_FIELDS),
+        )
     )
     _anonymise_fields(user, token, now)
     # An anonymised superuser's open invitations must not outlive them (ADR-0059).

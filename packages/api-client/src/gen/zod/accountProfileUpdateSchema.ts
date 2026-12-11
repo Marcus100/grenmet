@@ -29,7 +29,7 @@ export const accountProfileUpdateSchema = z
       .union([grenadaAddressSchema, z.null()])
       .optional()
       .describe(
-        "Optional postal address in Grenada, saved as a whole. Null removes it. Only the person ever reads it."
+        "Optional postal address in Grenada, saved as a whole. Null removes it. Only the person reads it back; the audit log records that it changed, never what it said."
       ),
   })
   .describe(
