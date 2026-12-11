@@ -29,6 +29,11 @@ export interface HandoffRequest {
   app: string;
   /** Public clients (phone apps): PKCE challenge and the app's return address. */
   codeChallenge?: string;
+  /**
+   * `prompt=login` (ADR-0086): never hand a code over on the live account
+   * session; the person signs in again first. Sent by an app after its sign-out.
+   */
+  promptLogin?: boolean;
   redirectUri?: string;
   state: string;
 }
@@ -37,6 +42,8 @@ export interface PkceParams {
   codeChallenge: string | null;
   /** Only `S256` is accepted; anything else makes the request invalid. */
   codeChallengeMethod: string | null;
+  /** Only `login` has a meaning; anything else is ignored. */
+  prompt?: string | null;
   redirectUri: string | null;
 }
 
@@ -52,12 +59,13 @@ export function parseHandoffRequest(
   pkce?: PkceParams
 ): HandoffRequest | null {
   if (!(app && state && APP_KEY.test(app) && STATE.test(state))) return null;
+  const promptLogin = pkce?.prompt === "login" ? { promptLogin: true } : {};
   const given = pkce
     ? [pkce.codeChallenge, pkce.codeChallengeMethod, pkce.redirectUri].filter(
         Boolean
       ).length
     : 0;
-  if (!pkce || given === 0) return { app, state };
+  if (!pkce || given === 0) return { app, state, ...promptLogin };
   if (
     given !== 3 ||
     !pkce.codeChallenge ||
@@ -73,7 +81,14 @@ export function parseHandoffRequest(
     state,
     codeChallenge: pkce.codeChallenge,
     redirectUri: pkce.redirectUri,
+    ...promptLogin,
   };
+}
+
+/** The same request without `prompt=login`: where a fresh sign-in returns to. */
+export function withoutPrompt(request: HandoffRequest): HandoffRequest {
+  const { promptLogin: _promptLogin, ...rest } = request;
+  return rest;
 }
 
 export function continuePath({
@@ -81,8 +96,10 @@ export function continuePath({
   state,
   codeChallenge,
   redirectUri,
+  promptLogin,
 }: HandoffRequest): Route {
   const query = new URLSearchParams({ app, state });
+  if (promptLogin) query.set("prompt", "login");
   if (codeChallenge && redirectUri) {
     query.set("code_challenge", codeChallenge);
     query.set("code_challenge_method", "S256");
@@ -99,6 +116,7 @@ export function pkceFromQuery(
     codeChallenge: read("code_challenge"),
     codeChallengeMethod: read("code_challenge_method"),
     redirectUri: read("redirect_uri"),
+    prompt: read("prompt"),
   };
 }
 

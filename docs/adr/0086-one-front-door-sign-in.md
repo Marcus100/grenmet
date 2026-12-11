@@ -3,8 +3,9 @@
 ## Status
 
 Accepted 11 Dec 2026 (owner decision, #3611). Step 1 built: public clients and
-PKCE in the handoff, and the shared sign-in client in `packages/pwa-kit`. No
-phone app has switched yet (step 2). Amends
+PKCE in the handoff, and the shared sign-in client in `packages/pwa-kit`. Step 2
+built for Salesbus (#3611): it is the first public client and keeps everyday
+session lengths; Shop Keeper, Janitor and the Events Scanner have not switched. Amends
 [ADR-0016](0016-app-scoped-accounts-and-sessions.md) (an app can be a public
 client), [ADR-0017](0017-single-sign-on-handoff.md) (decision 3: "Apps without a
 secret don't take part") and
@@ -91,6 +92,77 @@ decided that one front door is worth it.
 - **Redeem reply.** The same `SessionLoginResponse` the email-code verify
   returns, so each app's session handling (ADR-0061 decision 2) stays as it is
   until a later step changes lifetimes.
+
+## Session token storage in the phone apps (step 2, Salesbus)
+
+Decision 3 asks for 30 days absolute and 14 idle. ADR-0061 kept the session
+token in `sessionStorage` so closing the tab ended it, and the longer lifetime
+means nothing if a phone that kills the home-screen app each day loses the
+token, so a switched app keeps the **session token in `localStorage`**. The
+**access token stays in memory** (15 minutes) and nothing goes in a URL,
+IndexedDB or a cache. The reasoning:
+
+- The server owns the lifetime: absolute 30 days, idle 14 days, ended on
+  revocation or sign-out everywhere, and carried through every refresh.
+- The token rotates on every refresh and a replay of an old one ends the session
+  (#3047), so a copy taken from storage stops working the first time the real app
+  refreshes, and the thief is not silently kept.
+- The exposure is script reading `localStorage`: the app is static with no
+  third-party scripts and a strict CSP without `unsafe-inline`
+  (`pwa-kit-pages-headers`), and the return address is cleaned so no code is
+  left to read.
+- A person who loses a phone ends the session from `account.barrels.gd`
+  ("Sign out everywhere"), as for any other app.
+
+The sign-in attempt (verifier, state) stays in `sessionStorage` for the round
+trip and is removed on the first read of any return. Shop Keeper, Janitor and
+the Events Scanner follow the same rule when they switch, except the Events
+Scanner, which stays at 12 hours (privileged) and keeps `sessionStorage`.
+
+## Sign-out on a shared phone: `prompt=login`
+
+Sign out in a phone app ends only that app's session, but `auth.barrels.gd`
+keeps its own account session (30 days, 14 idle). Without more, the next person
+holding a shared van phone would tap "Sign in with Barrels" and the handoff would
+issue a code silently, so they would become the previous driver with no
+credential (before this ADR a fresh emailed code was needed). So:
+
+- **The app asks for a fresh credential.** Sign out sets a not-secret flag in the
+  app; while it is set the sign-in address carries `prompt=login`, and the flag
+  is cleared when the next sign-in is adopted. The `pwa-kit` client takes
+  `freshCredential` for this.
+- **auth honours it.** `/continue` with `prompt=login` never issues a code on the
+  live account session. It shows "Sign in again to continue" with one button;
+  that ends this browser's account session only (other devices keep theirs) and
+  returns through the sign-in page to `/continue` **without** the prompt, so the
+  code is issued after a fresh credential and the loop ends. With no account
+  session, `/continue` goes to sign-in and drops the prompt. Any other value of
+  `prompt` is ignored.
+- **Sign out also reaches the account session (round 2).** Ending only the app
+  session leaves the previous person's account session on the phone, usable
+  from auth.barrels.gd or any other Barrels app there, and removing `prompt=login`
+  from an address would sign in silently. So when the phone is online the app's
+  Sign out continues to `auth.barrels.gd/signed-out?app=<key>&device=1`
+  (ADR-0017's page for an app's Log out). It says in plain words that the phone is
+  still signed in to the Barrels account and offers a button, "Sign out of
+  Barrels on this phone", a server action that ends this browser's account
+  session only (never a bare GET); "Stay signed in" leaves it. The `prompt=login`
+  flag stays as the fallback for an offline sign-out or a person who skips the
+  button. The page only looks up the label of a registry-shaped app key.
+- **Everyday sign-ins are unchanged.** Without the flag, a signed-in person is
+  handed straight back; the owner's "Continue as <name>" (build step 3) belongs
+  to that path and does not apply after a sign-out.
+- The flag is a hint from the app, not an enforcement: a person can drop it from
+  the address, which only matters to someone who already holds the phone and its
+  live account session. Ending the account session on sign-out for every app is
+  a later decision.
+
+Two instances of an app (a second tab, or the installed app beside the browser)
+share the `localStorage` session token. Each refresh replaces it, so an instance
+re-reads the stored token under a Web Lock before it refreshes and follows
+`storage` events; otherwise a stale copy would be replayed and the server would
+end the session as a reuse. A pasted `?code=` or `?error=` while signed in is
+ignored: the session stays and the address is cleaned.
 
 ## Consequences
 

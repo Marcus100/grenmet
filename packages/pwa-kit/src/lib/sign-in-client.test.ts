@@ -80,6 +80,18 @@ describe("startSignIn", () => {
   });
 });
 
+describe("buildContinueUrl prompt", () => {
+  it("adds prompt=login only when a fresh credential is wanted", () => {
+    const challenge = { challenge: "c", state: "s" };
+    expect(buildContinueUrl(config, challenge)).not.toContain("prompt");
+    expect(
+      new URL(
+        buildContinueUrl({ ...config, freshCredential: true }, challenge)
+      ).searchParams.get("prompt")
+    ).toBe("login");
+  });
+});
+
 describe("buildContinueUrl", () => {
   it("builds the handoff address", () => {
     const url = buildContinueUrl(config, { challenge: "c", state: "s" });
