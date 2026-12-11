@@ -229,3 +229,12 @@ Owner steps, in order:
    than Stripe's retry window, reconcile each subscription by hand against Stripe.
 
 **Amendment, 10 Dec 2026 (#2898, slice 2): per-seat quantity and Premium at checkout.** The Bookings checkout takes `staff_logins` and `premium` and sends Stripe the base price at quantity 1, a per-login price at quantity `staff_logins - 1` and a Premium price at quantity 1, each looked up in `BILLING_STRIPE_PRICES` (`bookings-monthly-extra-login:XCD`, `bookings-monthly-premium:XCD`). The amounts live only in `bookings_pricing.py`; the Stripe prices must match them, and creating them stays an owner step (runbook). Changing the quantity of a running subscription is not built.
+
+## Amendment, 11 December 2026: live plan billing is on for Bookings
+
+Owner decision, 11 December 2026. This amendment overrides the "test mode only" status above, "Live money also needs the ADR-0027 live gate" in the Decision, and "Flipping it does not clear the ADR-0027 live gate" in "Going live", for **Barrels' own app plan billing** only. The earlier text stays as the record of how the switch was built.
+
+- **Live plan billing is intended and on for Bookings.** Production runs with `BILLING_STRIPE_LIVE_ENABLED=true` and live Stripe keys (`sk_live_`), as the "Going live" steps describe. The switch stays the only gate on plan billing: with it `false`, every Stripe call is refused with 503 (test keys only), live-mode events are refused, and the rollback in "Going live" applies. Staging still refuses `true`.
+- **What the ADR-0027 live gate still covers.** It no longer holds back the Bookings plan checkout, which charges Barrels' own subscription to a business through the Barrels Stripe account. It still governs the payments core (`src/payments`): the Stripe adapter there stays test-mode only (`sk_test_` keys; a live `PAYMENTS_STRIPE_SECRET_KEY` is refused with 503), as do Stripe Connect and Events paid tiers.
+- **Deposits.** Bookings deposits taken through WiPay are still being tested; they are a payments core feature and are not part of plan billing.
+- **Not verified here.** The docs cannot show that a real live payment has completed. Check the Stripe dashboard.
