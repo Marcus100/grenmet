@@ -66,11 +66,11 @@ def backup(config):
     prefix += cutoff.strftime("%Y%m%dT%H%M%SZ") + "-" + uuid4().hex[:8] + "/"
     manifest = {"environment": environment, "kind": kind, "snapshot_at": cutoff.isoformat(), "artifacts": []}
 
-    def upload_encrypted(path, key):
+    def upload_encrypted(path, key, allow_empty=False):
         """Encrypt to <key>.age, delete the plaintext, upload only the ciphertext."""
         encrypted = path.with_name(path.name + ".age")
         try:
-            age_backup.encrypt_file(path, encrypted)
+            age_backup.encrypt_file(path, encrypted, allow_empty=allow_empty)
         finally:
             path.unlink(missing_ok=True)
         try:
@@ -124,7 +124,7 @@ def backup(config):
                     continue
                 destination = root / "object"
                 run(["aws", "s3api", "get-object", "--bucket", source_bucket, "--key", key, "--version-id", version["version"], "--endpoint-url", source_endpoint, str(destination)], env=credentials, stdout=subprocess.DEVNULL)
-                artifact = upload_encrypted(destination, prefix + f"objects/{index}")
+                artifact = upload_encrypted(destination, prefix + f"objects/{index}", allow_empty=True)
                 artifact["original_key"] = key
                 manifest["artifacts"].append(artifact)
             if selected != versions_at(source_api("list-object-versions"), cutoff):

@@ -174,7 +174,10 @@ test("sutron backup uploads only age objects, never plaintext", () => {
       key
     );
   }
-  assert.ok(!archives.some((key) => bodies[key].includes(SECRET)));
+  // The stand-in age used without the real binary is not a cipher.
+  if (hasAge) {
+    assert.ok(!archives.some((key) => bodies[key].includes(SECRET)));
+  }
   const marker = JSON.parse(
     bodies[keys.find((key) => key.endsWith("latest-success.json"))]
   );
@@ -199,6 +202,71 @@ test("restore round trip: a throwaway key decrypts the uploaded archive", {
   assert.equal(run.status, 0, run.stderr);
   assert.equal(decrypted.status, 0);
   assert.ok(decrypted.body.includes(SECRET));
+});
+
+test("an empty source object (a Spaces folder marker) encrypts only when allowed", () => {
+  const work = mkdtempSync(join(tmpdir(), "age-empty-"));
+  try {
+    const bin = join(work, "bin");
+    mkdirSync(bin);
+    writeFileSync(join(bin, "age"), AGE_STUB, { mode: 0o700 });
+    for (const tool of ["bash", "head", "tail", "grep", "cat"]) {
+      symlinkSync(`/usr/bin/${tool}`, join(bin, tool));
+    }
+    const recipients = join(work, "recipients.txt");
+    writeFileSync(recipients, "age1stubrecipient\n");
+    writeFileSync(join(work, "empty"), "");
+    const result = spawnSync(
+      "python3",
+      [
+        "-I",
+        "-c",
+        `
+import importlib.util, os
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("a", "scripts/production/age_backup.py")
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+r, e = Path(os.environ["RECIPIENTS"]), Path(os.environ["EMPTY"])
+try:
+    m.encrypt_file(e, e.with_name("x.age"), r)
+except m.AgeError:
+    pass
+else:
+    raise AssertionError("empty dump accepted")
+out = m.encrypt_file(e, e.with_name("y.age"), r, allow_empty=True)
+assert m.is_age_file(out)
+`,
+      ],
+      {
+        cwd: ROOT,
+        encoding: "utf8",
+        env: {
+          PATH: `${bin}:/usr/bin`,
+          RECIPIENTS: recipients,
+          EMPTY: join(work, "empty"),
+        },
+      }
+    );
+    assert.equal(result.status, 0, result.stderr);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test("weather backup: encryption failure still restarts stopped services", () => {
+  const source = readFileSync(
+    join(ROOT, "scripts/production/weather-backup.py"),
+    "utf8"
+  );
+  const stop = source.indexOf('"docker", "stop"');
+  const encrypt = source.indexOf("age_backup.encrypt_file(");
+  const finallyBlock = source.indexOf("finally:", encrypt + 200);
+  const restart = source.indexOf('["docker", "start"]');
+  assert.ok(stop > 0 && encrypt > stop && finallyBlock > encrypt);
+  assert.ok(restart > finallyBlock);
+  assert.ok(
+    source.lastIndexOf("try:", stop) > source.indexOf('repository = "')
+  );
 });
 
 test("weather backup encrypts every tar archive and deletes the plaintext", () => {
@@ -230,7 +298,8 @@ def weather(names):
     return {"environment": "production", "completed_at": now.isoformat(), "stores": sorted(m.WEATHER_STORES), "artifacts": [{"key": "production/weather/b/" + n} for n in names]}
 good = [n + ".tar.gz.age" for n in sorted(m.FILE_ARCHIVES)] + ["surface.dump.age", "minio-buckets.json"]
 m.check_marker(weather(good), "production", "weather", now)
-for bad in [good[:-3] + good[-2:], [n.removesuffix(".age") if n.startswith("grafana") else n for n in good]]:
+m.check_marker(weather(good + ["minio/bucket/export.tar.gz"]), "production", "weather", now)
+for bad in [good[:-3] + good[-2:], [n for n in good if n != "surface.dump.age"], [n.removesuffix(".age") if n.startswith("grafana") else n for n in good]]:
     try:
         m.check_marker(weather(bad), "production", "weather", now)
     except ValueError:

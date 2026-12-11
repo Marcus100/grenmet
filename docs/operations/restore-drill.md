@@ -82,9 +82,15 @@ age -d -i ~/path/to/age-key.txt -o handoff.tar.gz restored-batch/handoff.tar.gz.
 
 The freshness check (`check-backup-age.py`) now fails a marker that lists any plaintext
 `.tar.gz`, `.sqlite` or `.dump` artifact or lacks an expected `.age` archive. Objects and
-Sutron markers from before this change fail it until the next encrypted backup runs.
-Elasticsearch snapshots and MinIO object copies in the weather batch are not yet encrypted
-(they hold weather data, not credentials); tracked as a follow-up.
+Sutron and weather markers from before this change fail it until the next encrypted backup runs.
+
+Old plaintext archives (`wis2box-auth`, `mosquitto-config`, `grafana` and the rest, under
+`production/weather/`, `production/objects/` and `production/sutron/` batches written before
+2026-12-11) stay in the bucket for up to 30 days. They may hold credentials: the owner should
+delete those batches or let the 30-day rule rotate them out.
+
+Known gap: Elasticsearch snapshots and MinIO object copies in the weather batch are still
+uploaded unencrypted (weather data, not credentials). A follow-up issue covers them.
 
 Rotating the key: add the new recipient line to `infra/backups/age-recipients.txt`
 (age encrypts to every line), keep the old key until the last backup made only for it has
