@@ -132,6 +132,14 @@ logs off for them). Additive
 and off until the owner deploys it. Runbook:
 `docs/operations/bookings-on-workers.md`.
 
+### Phase 4, admin (11 December 2026, #2654)
+
+admin builds for Workers like account. Workers observability is off (staff
+pages and redirects carry user ids, emails and organisation ids in paths and
+queries). Additive and off until the owner deploys it. The Cloudflare Access
+application for the admin hosts is created before any domain is attached.
+Runbook: `docs/operations/admin-on-workers.md`.
+
 ### Rollback
 
 Each moved app keeps its compose service for one release, disabled by a

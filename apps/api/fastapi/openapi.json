@@ -48401,7 +48401,7 @@
           "contacts"
         ],
         "summary": "Record a consent decision",
-        "description": "Appends a grant or revocation; earlier decisions are kept.",
+        "description": "Appends a grant or revocation; earlier decisions are kept. A consent recorded here is always sourced `manual` (staff-recorded); any `source` in the body is ignored.",
         "operationId": "contactsSetOrgContactConsent",
         "security": [
           {
@@ -119897,13 +119897,6 @@
           "granted": {
             "type": "boolean",
             "title": "Granted"
-          },
-          "source": {
-            "type": "string",
-            "maxLength": 40,
-            "minLength": 1,
-            "title": "Source",
-            "default": "manual"
           }
         },
         "type": "object",
