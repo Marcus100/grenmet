@@ -80,7 +80,7 @@ Install and enable the appropriate daily timer templates only after a successful
 
 `/etc/grenmet/collectors.json` is a mapping from job name to `enabled`, `kind`, `env_file`, `args`, and `mounts`. Default to `enabled: false` until source credentials, inputs and outputs are verified. Deployment supplies `image` in the separate release descriptor.
 
-- wxwatch: one job per source (`goes19`, `sfcana`, `cimss`, `trackthetropics`, `uwyo`), with `kind: "wxwatch"`, `args: ["<source>"]`, and a mode-600 `.env.local`. Explicitly configure the matching core database and Spaces bucket; `DB_HOST` must be the core VPC address. The crawler owns its existing freshness and timeout contracts.
+- wxwatch: one job per source (`goes19`, `sfcana`, `cimss`, `trackthetropics`, `uwyo`), with `kind: "wxwatch"`, `args: ["<source>"]`, and a mode-600 `.env.local`. Explicitly configure the matching core API (`WXWATCH_API_URL`, `WXWATCH_INGEST_TOKEN`) and Spaces bucket; the crawler sends metadata to FastAPI and never connects to the database (`scripts/scrapy-wxwatch/README.md`). The crawler owns its existing freshness and timeout contracts.
 - GMS ingestion: `kind: "gms-ingest"`, `args: ["collect", "--output-dir", "/data/nhc"]`; mount an existing output directory there with `readonly: false`. Verify the existing web/file publishing handoff separately.
 - GEONETCast runs locally only. Its Docker target remains available for local work, but CI does not publish it and the online deployment and collector launcher reject it.
 

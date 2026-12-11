@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { grenadaAddressSchema } from "./grenadaAddressSchema.js";
 import { titleSchema } from "./titleSchema.js";
 
 export const accountProfileUpdateSchema = z
@@ -23,6 +24,12 @@ export const accountProfileUpdateSchema = z
       .optional()
       .describe(
         "Optional, never asked at sign-up. Once set it can only be moved later; an earlier date, or a re-add after removal, is refused (403). Null removes it and returns the account to the kid-safe defaults."
+      ),
+    address: z
+      .union([grenadaAddressSchema, z.null()])
+      .optional()
+      .describe(
+        "Optional postal address in Grenada, saved as a whole. Null removes it. Only the person reads it back; the audit log records that it changed, never what it said."
       ),
   })
   .describe(

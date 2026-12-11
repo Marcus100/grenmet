@@ -19,7 +19,7 @@ import { getMyUser } from "@/lib/account-user-api";
 import { getMyUsernameStatus } from "@/lib/account-username-api";
 import { formatDate } from "@/lib/format-date";
 import { fullName, type UsernameState } from "@/lib/profile-checklist";
-import { SAVED_NOTICES } from "@/lib/profile-form";
+import { formatAddress, SAVED_NOTICES } from "@/lib/profile-form";
 import { getMyProfilePhotoOnce } from "@/lib/profile-photo-api";
 import { reportError } from "@/lib/report-error";
 import { requireSession } from "@/lib/session";
@@ -109,6 +109,7 @@ function rowValues(
 ): {
   name: string;
   nameMissing: boolean;
+  address: string;
   dateOfBirth: string;
   phone: string;
   phoneMissing: boolean;
@@ -116,11 +117,13 @@ function rowValues(
 } {
   let name = NOT_LOADED;
   let phone = NOT_LOADED;
+  let address = NOT_LOADED;
   let dateOfBirth = NOT_LOADED;
   let username = NOT_LOADED;
   if (profile) {
     name = profile.name_is_placeholder ? NOT_SET : fullName(profile);
     phone = profile.phone ?? NOT_SET;
+    address = profile.address ? formatAddress(profile.address) : NOT_SET;
     // A date-only value is read in UTC so no time zone moves the day.
     dateOfBirth = profile.date_of_birth
       ? formatDate(profile.date_of_birth, "UTC")
@@ -128,6 +131,7 @@ function rowValues(
   }
   if (user) username = user.username ? `@${user.username}` : NOT_SET;
   return {
+    address,
     dateOfBirth,
     name,
     nameMissing: profile?.name_is_placeholder === true,
@@ -232,6 +236,17 @@ export default async function PersonalInfoPage({
             }
             description={values.phone}
             title="Phone number"
+          />
+          <SettingsRow
+            action={
+              profile ? (
+                <EditLink href="/profile/address">
+                  {profile.address ? "Change address" : "Add your address"}
+                </EditLink>
+              ) : null
+            }
+            description={values.address}
+            title="Address"
           />
           <SettingsRow
             action={
