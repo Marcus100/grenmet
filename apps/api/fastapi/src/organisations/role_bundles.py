@@ -32,6 +32,36 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
         "bookings-bookings-cancel": frozenset({"bookings.bookings.cancel"}),
         "bookings-bookings-no-show": frozenset({"bookings.bookings.no_show"}),
         "bookings-bookings-complete": frozenset({"bookings.bookings.complete"}),
+        "bookings-profile-update": frozenset({"bookings.profile.update"}),
+        "bookings-gallery-add": frozenset({"bookings.gallery.add"}),
+        "bookings-gallery-reorder": frozenset({"bookings.gallery.reorder"}),
+        "bookings-gallery-remove": frozenset({"bookings.gallery.remove"}),
+        "bookings-services-create": frozenset({"bookings.services.create"}),
+        "bookings-services-update": frozenset({"bookings.services.update"}),
+        "bookings-providers-create": frozenset({"bookings.providers.create"}),
+        "bookings-providers-update": frozenset({"bookings.providers.update"}),
+        "bookings-providers-offer-set": frozenset({"bookings.providers.offer.set"}),
+        "bookings-providers-offer-clear": frozenset({"bookings.providers.offer.clear"}),
+        "bookings-hours-replace": frozenset({"bookings.hours.replace"}),
+        "bookings-exceptions-create": frozenset({"bookings.exceptions.create"}),
+        "bookings-exceptions-delete": frozenset({"bookings.exceptions.delete"}),
+        "bookings-closures-create": frozenset({"bookings.closures.create"}),
+        "bookings-closures-delete": frozenset({"bookings.closures.delete"}),
+        "bookings-calendar-read": frozenset({"bookings.calendar.read"}),
+        "bookings-calendar-feed-create": frozenset({"bookings.calendar.feed.create"}),
+        "bookings-calendar-feed-rotate": frozenset({"bookings.calendar.feed.rotate"}),
+        "bookings-external-calendars-create": frozenset(
+            {"bookings.external_calendars.create"}
+        ),
+        "bookings-external-calendars-update": frozenset(
+            {"bookings.external_calendars.update"}
+        ),
+        "bookings-external-calendars-delete": frozenset(
+            {"bookings.external_calendars.delete"}
+        ),
+        "bookings-external-calendars-refresh": frozenset(
+            {"bookings.external_calendars.refresh"}
+        ),
         "events-door": frozenset({"events.door.scan"}),
         "events-till": frozenset({"events.tickets.sell"}),
         "events-manager": frozenset(
@@ -122,14 +152,108 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
 #: every screen that lists roles; a registry test requires an entry per bundle.
 BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
     {
-        "bookings-member": ("Customer notes", "Read and write the private notes about customers."),
-        "bookings-bookings-create": ("Create bookings", "Create a booking for a customer."),
+        "bookings-member": (
+            "Customer notes",
+            "Read and write the private notes about customers.",
+        ),
+        "bookings-bookings-create": (
+            "Create bookings",
+            "Create a booking for a customer.",
+        ),
         "bookings-bookings-confirm": ("Confirm bookings", "Confirm pending bookings."),
-        "bookings-bookings-reschedule": ("Reschedule bookings", "Move bookings to another time."),
+        "bookings-bookings-reschedule": (
+            "Reschedule bookings",
+            "Move bookings to another time.",
+        ),
         "bookings-bookings-decline": ("Decline bookings", "Decline pending bookings."),
         "bookings-bookings-cancel": ("Cancel bookings", "Cancel bookings."),
         "bookings-bookings-no-show": ("Mark no-shows", "Mark bookings as no-shows."),
-        "bookings-bookings-complete": ("Complete bookings", "Mark bookings as completed."),
+        "bookings-bookings-complete": (
+            "Complete bookings",
+            "Mark bookings as completed.",
+        ),
+        "bookings-profile-update": (
+            "Edit the studio's public profile",
+            "Edit the studio's public profile.",
+        ),
+        "bookings-gallery-add": (
+            "Add a photo to the studio gallery",
+            "Add a photo to the studio gallery.",
+        ),
+        "bookings-gallery-reorder": (
+            "Reorder the studio gallery",
+            "Reorder the studio gallery.",
+        ),
+        "bookings-gallery-remove": (
+            "Remove a photo from the studio gallery",
+            "Remove a photo from the studio gallery.",
+        ),
+        "bookings-services-create": ("Add a service", "Add a service."),
+        "bookings-services-update": (
+            "Edit, hide or retire a service",
+            "Edit, hide or retire a service.",
+        ),
+        "bookings-providers-create": ("Add a provider", "Add a provider."),
+        "bookings-providers-update": (
+            "Edit or retire a provider",
+            "Edit or retire a provider.",
+        ),
+        "bookings-providers-offer-set": (
+            "Set which services a provider offers and at what price",
+            "Set which services a provider offers and at what price.",
+        ),
+        "bookings-providers-offer-clear": (
+            "Stop a provider offering a service",
+            "Stop a provider offering a service.",
+        ),
+        "bookings-hours-replace": (
+            "Replace a provider's weekly working hours",
+            "Replace a provider's weekly working hours.",
+        ),
+        "bookings-exceptions-create": (
+            "Add a day off or special hours for a provider",
+            "Add a day off or special hours for a provider.",
+        ),
+        "bookings-exceptions-delete": (
+            "Remove a provider's day off or special hours",
+            "Remove a provider's day off or special hours.",
+        ),
+        "bookings-closures-create": (
+            "Close the studio on a date",
+            "Close the studio on a date.",
+        ),
+        "bookings-closures-delete": (
+            "Reopen the studio on a closed date",
+            "Reopen the studio on a closed date.",
+        ),
+        "bookings-calendar-read": (
+            "See whether the studio calendar feed is on",
+            "See whether the studio calendar feed is on.",
+        ),
+        "bookings-calendar-feed-create": (
+            "Turn on the studio calendar feed",
+            "Turn on the studio calendar feed.",
+        ),
+        "bookings-calendar-feed-rotate": (
+            "Rotate the studio calendar feed address",
+            "Rotate the studio calendar feed address.",
+        ),
+        "bookings-external-calendars-create": (
+            "Connect an external calendar",
+            "Connect an external calendar.",
+        ),
+        "bookings-external-calendars-update": (
+            "Edit a connected external calendar",
+            "Edit a connected external calendar.",
+        ),
+        "bookings-external-calendars-delete": (
+            "Disconnect an external calendar",
+            "Disconnect an external calendar.",
+        ),
+        "bookings-external-calendars-refresh": (
+            "Refresh a connected external calendar now",
+            "Refresh a connected external calendar now.",
+        ),
         "events-door": ("Door staff", "Scan tickets at the door."),
         "events-till": ("Ticket seller", "Sell tickets at the till."),
         "events-manager": (

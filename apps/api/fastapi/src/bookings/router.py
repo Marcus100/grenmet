@@ -517,6 +517,7 @@ BookingsOrgWrite = Annotated[
     ),
 ]
 
+
 def _studio_action(action: str) -> Any:
     """``BookingsOrgWrite``'s dependency with the member path gated by its own
     organisation key (``bookings.bookings.<action>``, #3424 B7); the
@@ -531,6 +532,14 @@ def _studio_action(action: str) -> Any:
             )
         )
     )
+
+
+def _setup_key(key: str) -> Any:
+    """The studio setup routes: a member needs the action's own organisation key
+    (``bookings.<area>.<action>``, #3424 B7 setup); owners and admins hold them all.
+    No API key path: these routes never had one (``bookings.write`` covers only the
+    lifecycle actions)."""
+    return Depends(with_tenant(require_org_permission(key, session_app="bookings")))
 
 
 BookingsOrgCreate = Annotated[OrgAccess, _studio_action("create")]
@@ -637,7 +646,10 @@ async def get_setup_checklist(*, session: SessionDep, org: BookingsOrgRead) -> A
     responses=WRITE_ERRORS,
 )
 async def upsert_profile(
-    *, session: SessionDep, org: BookingsOrgAdmin, payload: BookingProfileUpdate
+    *,
+    session: SessionDep,
+    org: Annotated[OrgContext, _setup_key("bookings.profile.update")],
+    payload: BookingProfileUpdate,
 ) -> Any:
     profile = await service.upsert_profile(
         session, organisation_id=org.organisation_id, payload=payload
@@ -678,7 +690,7 @@ async def list_gallery(*, session: SessionDep, org: BookingsOrgRead) -> Any:
 async def add_gallery_photo(
     *,
     session: SessionDep,
-    org: BookingsOrgAdmin,
+    org: Annotated[OrgContext, _setup_key("bookings.gallery.add")],
     payload: BookingGalleryPhotoCreate,
 ) -> Any:
     photo = await gallery.add_photo(
@@ -700,7 +712,10 @@ async def add_gallery_photo(
     responses=WRITE_ERRORS,
 )
 async def reorder_gallery(
-    *, session: SessionDep, org: BookingsOrgAdmin, payload: BookingOrder
+    *,
+    session: SessionDep,
+    org: Annotated[OrgContext, _setup_key("bookings.gallery.reorder")],
+    payload: BookingOrder,
 ) -> Any:
     photos = await gallery.reorder(
         session, organisation_id=org.organisation_id, ids=payload.ids
@@ -722,7 +737,10 @@ async def reorder_gallery(
     responses=WRITE_ERRORS,
 )
 async def remove_gallery_photo(
-    *, session: SessionDep, org: BookingsOrgAdmin, photo_id: uuid.UUID
+    *,
+    session: SessionDep,
+    org: Annotated[OrgContext, _setup_key("bookings.gallery.remove")],
+    photo_id: uuid.UUID,
 ) -> None:
     await gallery.remove_photo(
         session, organisation_id=org.organisation_id, photo_id=photo_id
@@ -755,7 +773,10 @@ async def list_services(*, session: SessionDep, org: BookingsOrgRead) -> Any:
     responses=WRITE_ERRORS,
 )
 async def create_service(
-    *, session: SessionDep, org: BookingsOrgAdmin, payload: BookingServiceCreate
+    *,
+    session: SessionDep,
+    org: Annotated[OrgContext, _setup_key("bookings.services.create")],
+    payload: BookingServiceCreate,
 ) -> Any:
     row = await service.create_service(
         session, organisation_id=org.organisation_id, payload=payload
@@ -775,7 +796,7 @@ async def create_service(
 async def update_service(
     *,
     session: SessionDep,
-    org: BookingsOrgAdmin,
+    org: Annotated[OrgContext, _setup_key("bookings.services.update")],
     service_id: uuid.UUID,
     payload: BookingServiceUpdate,
 ) -> Any:
@@ -812,7 +833,10 @@ async def list_providers(*, session: SessionDep, org: BookingsOrgRead) -> Any:
     responses=WRITE_ERRORS,
 )
 async def create_provider(
-    *, session: SessionDep, org: BookingsOrgAdmin, payload: BookingProviderCreate
+    *,
+    session: SessionDep,
+    org: Annotated[OrgContext, _setup_key("bookings.providers.create")],
+    payload: BookingProviderCreate,
 ) -> Any:
     row = await service.create_provider(
         session, organisation_id=org.organisation_id, payload=payload
@@ -832,7 +856,7 @@ async def create_provider(
 async def update_provider(
     *,
     session: SessionDep,
-    org: BookingsOrgAdmin,
+    org: Annotated[OrgContext, _setup_key("bookings.providers.update")],
     provider_id: uuid.UUID,
     payload: BookingProviderUpdate,
 ) -> Any:
@@ -880,7 +904,7 @@ async def list_provider_offers(
 async def set_provider_offer(
     *,
     session: SessionDep,
-    org: BookingsOrgAdmin,
+    org: Annotated[OrgContext, _setup_key("bookings.providers.offer.set")],
     provider_id: uuid.UUID,
     service_id: uuid.UUID,
     payload: BookingProviderOfferUpdate,
@@ -916,7 +940,7 @@ async def set_provider_offer(
 async def clear_provider_offer(
     *,
     session: SessionDep,
-    org: BookingsOrgAdmin,
+    org: Annotated[OrgContext, _setup_key("bookings.providers.offer.clear")],
     provider_id: uuid.UUID,
     service_id: uuid.UUID,
 ) -> Response:
@@ -960,7 +984,7 @@ async def get_working_hours(
 async def replace_working_hours(
     *,
     session: SessionDep,
-    org: BookingsOrgAdmin,
+    org: Annotated[OrgContext, _setup_key("bookings.hours.replace")],
     provider_id: uuid.UUID,
     payload: BookingWorkingHoursUpdate,
 ) -> Any:
@@ -1008,7 +1032,7 @@ async def list_exceptions(
 async def create_exception(
     *,
     session: SessionDep,
-    org: BookingsOrgAdmin,
+    org: Annotated[OrgContext, _setup_key("bookings.exceptions.create")],
     provider_id: uuid.UUID,
     payload: BookingExceptionCreate,
 ) -> Any:
@@ -1029,7 +1053,10 @@ async def create_exception(
     responses=WRITE_ERRORS,
 )
 async def delete_exception(
-    *, session: SessionDep, org: BookingsOrgAdmin, exception_id: uuid.UUID
+    *,
+    session: SessionDep,
+    org: Annotated[OrgContext, _setup_key("bookings.exceptions.delete")],
+    exception_id: uuid.UUID,
 ) -> None:
     await service.delete_exception(
         session, exception_id, organisation_id=org.organisation_id
@@ -1120,7 +1147,10 @@ async def list_closures(
     responses=WRITE_ERRORS,
 )
 async def create_closure(
-    *, session: SessionDep, org: BookingsOrgAdmin, payload: BookingClosureCreate
+    *,
+    session: SessionDep,
+    org: Annotated[OrgContext, _setup_key("bookings.closures.create")],
+    payload: BookingClosureCreate,
 ) -> Any:
     result = await service.create_closure(session, org.organisation_id, payload)
     await session.commit()
@@ -1139,7 +1169,10 @@ async def create_closure(
     responses=WRITE_ERRORS,
 )
 async def delete_closure(
-    *, session: SessionDep, org: BookingsOrgAdmin, closure_id: uuid.UUID
+    *,
+    session: SessionDep,
+    org: Annotated[OrgContext, _setup_key("bookings.closures.delete")],
+    closure_id: uuid.UUID,
 ) -> None:
     await service.delete_closure(
         session, closure_id, organisation_id=org.organisation_id
@@ -1162,7 +1195,9 @@ async def delete_closure(
     responses=READ_ERRORS,
 )
 async def get_calendar_feed_status(
-    *, session: SessionDep, org: BookingsOrgAdmin
+    *,
+    session: SessionDep,
+    org: Annotated[OrgContext, _setup_key("bookings.calendar.read")],
 ) -> Any:
     row = await calendar_feed.get_feed(session, org.organisation_id)
     if row is None:
@@ -1183,7 +1218,11 @@ async def get_calendar_feed_status(
     operation_id="bookingsCreateCalendarFeed",
     responses=WRITE_ERRORS,
 )
-async def create_calendar_feed(*, session: SessionDep, org: BookingsOrgAdmin) -> Any:
+async def create_calendar_feed(
+    *,
+    session: SessionDep,
+    org: Annotated[OrgContext, _setup_key("bookings.calendar.feed.create")],
+) -> Any:
     token, row = await calendar_feed.create_feed(session, org.organisation_id)
     payload = calendar_feed.link_payload(token, row)
     await session.commit()
@@ -1201,7 +1240,11 @@ async def create_calendar_feed(*, session: SessionDep, org: BookingsOrgAdmin) ->
     operation_id="bookingsRotateCalendarFeed",
     responses=WRITE_ERRORS,
 )
-async def rotate_calendar_feed(*, session: SessionDep, org: BookingsOrgAdmin) -> Any:
+async def rotate_calendar_feed(
+    *,
+    session: SessionDep,
+    org: Annotated[OrgContext, _setup_key("bookings.calendar.feed.rotate")],
+) -> Any:
     token, row = await calendar_feed.rotate_feed(session, org.organisation_id)
     payload = calendar_feed.link_payload(token, row)
     await session.commit()
@@ -1241,7 +1284,7 @@ async def create_external_calendar(
     *,
     request: Request,
     session: SessionDep,
-    org: BookingsOrgAdmin,
+    org: Annotated[OrgContext, _setup_key("bookings.external_calendars.create")],
     payload: ExternalCalendarFeedCreate,
 ) -> Any:
     _ = request  # the rate limiter reads it
@@ -1272,7 +1315,7 @@ async def update_external_calendar(
     *,
     request: Request,
     session: SessionDep,
-    org: BookingsOrgAdmin,
+    org: Annotated[OrgContext, _setup_key("bookings.external_calendars.update")],
     feed_id: uuid.UUID,
     payload: ExternalCalendarFeedUpdate,
 ) -> Any:
@@ -1298,7 +1341,10 @@ async def update_external_calendar(
     responses=WRITE_ERRORS,
 )
 async def delete_external_calendar(
-    *, session: SessionDep, org: BookingsOrgAdmin, feed_id: uuid.UUID
+    *,
+    session: SessionDep,
+    org: Annotated[OrgContext, _setup_key("bookings.external_calendars.delete")],
+    feed_id: uuid.UUID,
 ) -> None:
     await external_calendar.delete_feed(
         session, feed_id, organisation_id=org.organisation_id
@@ -1322,7 +1368,7 @@ async def refresh_external_calendar(
     *,
     request: Request,
     session: SessionDep,
-    org: BookingsOrgAdmin,
+    org: Annotated[OrgContext, _setup_key("bookings.external_calendars.refresh")],
     feed_id: uuid.UUID,
 ) -> Any:
     _ = request  # the rate limiter reads it
