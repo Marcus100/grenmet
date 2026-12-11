@@ -65,7 +65,7 @@ def _listing_handler(calls: list[httpx.Request] | None = None) -> Handler:
 
 
 class _SlowTransport(httpx.AsyncBaseTransport):
-    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+    async def handle_async_request(self, _request: httpx.Request) -> httpx.Response:
         await asyncio.sleep(5)
         return httpx.Response(200, text="")
 

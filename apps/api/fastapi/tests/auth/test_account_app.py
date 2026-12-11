@@ -227,7 +227,7 @@ async def test_skipped_join_grant_is_audited_once_with_ids_only(
     secret = await _account_session(db_async, email=email)
     user = await _user_by_email(db_async, email)
 
-    started, state = await _account_handoff(async_client, secret)
+    started, _state = await _account_handoff(async_client, secret)
     assert started.status_code == 200, started.text
     rows = await _auto_grant_rows(db_async, user)
     assert len(rows) == 1

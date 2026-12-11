@@ -594,11 +594,11 @@ async def test_a_contractor_without_an_organisation_cannot_attach_a_photo(
     assert _rows(fresh_weather_engine, "SELECT 1 FROM proof_photos") == []
 
 
+@pytest.mark.usefixtures("fresh_weather_engine")
 async def test_a_photo_must_be_owned_by_the_contractors_organisation(
     api: Callable[..., httpx.AsyncClient],
     accounts: Accounts,
     orgs: dict[str, str],
-    fresh_weather_engine: Engine,
     usable: list[tuple[UUID, str, str]],
 ) -> None:
     ids = await _roster(api, accounts)
@@ -626,10 +626,10 @@ async def test_a_photo_must_be_owned_by_the_contractors_organisation(
     ]
 
 
+@pytest.mark.usefixtures("orgs")
 async def test_an_upload_storage_does_not_accept_is_refused(
     api: Callable[..., httpx.AsyncClient],
     accounts: Accounts,
-    orgs: dict[str, str],
     fresh_weather_engine: Engine,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -649,11 +649,11 @@ async def test_an_upload_storage_does_not_accept_is_refused(
 
 
 @pytest.mark.usefixtures("usable")
+@pytest.mark.usefixtures("orgs")
+@pytest.mark.usefixtures("fresh_weather_engine")
 async def test_photos_attach_only_to_the_cleaners_own_records_once_and_up_to_a_cap(
     api: Callable[..., httpx.AsyncClient],
     accounts: Accounts,
-    orgs: dict[str, str],
-    fresh_weather_engine: Engine,
 ) -> None:
     ids = await _roster(api, accounts)
     await _own(api, "CleanCo", "cleanco")
@@ -696,10 +696,10 @@ async def test_photos_attach_only_to_the_cleaners_own_records_once_and_up_to_a_c
 
 
 @pytest.mark.usefixtures("usable")
+@pytest.mark.usefixtures("orgs")
 async def test_parallel_photo_attaches_cannot_exceed_the_cap(
     api: Callable[..., httpx.AsyncClient],
     accounts: Accounts,
-    orgs: dict[str, str],
     fresh_weather_engine: Engine,
 ) -> None:
     ids = await _roster(api, accounts)
@@ -738,11 +738,11 @@ async def test_an_oversized_area_id_is_a_validation_error_not_a_server_error(
 
 
 @pytest.mark.usefixtures("usable")
+@pytest.mark.usefixtures("fresh_weather_engine")
 async def test_a_supervisor_with_the_building_can_fetch_its_problem_photo(
     api: Callable[..., httpx.AsyncClient],
     accounts: Accounts,
     orgs: dict[str, str],
-    fresh_weather_engine: Engine,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     ids = await _roster(api, accounts)
@@ -814,11 +814,11 @@ def test_the_janitor_photo_purpose_is_private_and_owned_by_an_organisation_produ
     assert purpose.max_bytes <= 10 * 1024 * 1024
 
 
+@pytest.mark.usefixtures("fresh_weather_engine")
 async def test_the_upload_must_have_been_started_by_the_acting_cleaner(
     api: Callable[..., httpx.AsyncClient],
     accounts: Accounts,
     orgs: dict[str, str],
-    fresh_weather_engine: Engine,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     ids = await _roster(api, accounts)
