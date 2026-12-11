@@ -1,4 +1,7 @@
-import { MDXContent } from "@content-collections/mdx/react";
+import * as React from "react";
+import * as jsxRuntime from "react/jsx-runtime";
+import * as ReactDOM from "react-dom";
+import { docsLoaders } from "../../../.content-collections/docs-modules/index.js";
 import {
   DocsButton,
   DocsLink,
@@ -21,7 +24,15 @@ const components = {
   wrapper: DocsProse,
 };
 
-/** Renders a page compiled at build time (content-collections.ts). */
-export function DocsMdxContent({ code }: { code: string }) {
-  return <MDXContent code={code} components={components} />;
+/**
+ * Renders a page compiled at build time (content-collections.ts). The page is
+ * a plain module called with the React scope: no eval, so it runs on Workers.
+ */
+export function DocsMdxContent({ path }: { path: string }) {
+  const load = docsLoaders[path];
+  if (!load) {
+    return null;
+  }
+  const Page = load(React, ReactDOM, jsxRuntime).default;
+  return <Page components={components} />;
 }

@@ -37,7 +37,7 @@ export default async function DocsPage({ params }: PageProps) {
   }
   return (
     <div className="p-4 md:p-6">
-      <DocsMdxContent code={page.body} />
+      <DocsMdxContent path={page.path} />
       {page.path === "index" && <DocsPageList />}
     </div>
   );

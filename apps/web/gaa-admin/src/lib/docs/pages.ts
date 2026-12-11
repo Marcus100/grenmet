@@ -1,27 +1,21 @@
 import type { Route } from "next";
-import { allStaffdocs } from "../../../.content-collections/generated";
+import manifest from "../../../.content-collections/docs-modules/manifest.json";
 
 // The staff documentation (#2908): MDX in src/content/docs, compiled at build
-// time by content-collections (content-collections.ts). Owner: GAA/GMS.
+// time by content-collections (content-collections.ts), which also writes one
+// plain module per page. Nothing is compiled or evaluated from a string at
+// runtime, so it runs on a Cloudflare Worker. Owner: GAA/GMS.
 
 export const DOCS_BASE = "/docs";
 
 export interface DocsPage {
-  body: string;
   description: string;
   /** Path under /docs, "index" for the landing page. */
   path: string;
   title: string;
 }
 
-export const docsPages: DocsPage[] = allStaffdocs
-  .map((page) => ({
-    body: page.body,
-    description: page.description,
-    path: page._meta.path.replaceAll("\\", "/"),
-    title: page.title,
-  }))
-  .sort((a, b) => a.path.localeCompare(b.path));
+export const docsPages: DocsPage[] = manifest;
 
 /** The page for a catch-all slug (`undefined` is the landing page). */
 export function findDocsPage(slug?: string[]): DocsPage | undefined {

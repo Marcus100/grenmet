@@ -1,4 +1,4 @@
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { docsHref, docsPageHref, docsPages, findDocsPage } from "./pages";
@@ -47,5 +47,33 @@ describe("staff documentation pages", () => {
     expect(docsHref("#top")).toBe("#top");
     expect(docsPageHref("index")).toBe("/docs");
     expect(docsPageHref("pre-season/general")).toBe("/docs/pre-season/general");
+  });
+});
+
+describe("Worker safety", () => {
+  it("ships plain modules: no eval or new Function in the docs code", () => {
+    const modules = path.resolve(
+      import.meta.dirname,
+      "../../../.content-collections/docs-modules"
+    );
+    const files = readdirSync(modules).filter((name) => name.endsWith(".js"));
+    // index.js plus one module per page.
+    expect(files).toHaveLength(docsPages.length + 1);
+    const risky = ["new Function", "eval(", "Function("];
+    for (const file of files) {
+      const source = readFileSync(path.join(modules, file), "utf8");
+      for (const token of risky) {
+        expect(source, `${file} contains ${token}`).not.toContain(token);
+      }
+    }
+    const component = readFileSync(
+      path.resolve(
+        import.meta.dirname,
+        "../../components/docs/docs-mdx-content.tsx"
+      ),
+      "utf8"
+    );
+    expect(component).not.toContain("@content-collections/mdx/react");
+    expect(component).not.toContain("new Function");
   });
 });
