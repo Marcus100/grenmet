@@ -659,7 +659,11 @@ def test_every_route_with_a_step_up_dependency_is_in_the_enforced_list() -> None
     check against the real gate (the conftest fixture otherwise opens it)."""
     from src.main import app
 
-    gates = {"get_step_up_superuser", "require_console_step_up"}
+    gates = {
+        "get_step_up_superuser",
+        "require_console_step_up",
+        "require_holder_step_up",
+    }
     listed = [(m, p) for m, p, _ in ROUTES]
     gated = {
         (method, path)
@@ -738,7 +742,11 @@ GATED_IN_SERVICE = {("POST", "/api/v1/auth/access-reviews/{}")}
 def _gated_routes() -> set[tuple[str, str]]:
     from src.main import app
 
-    gates = {"get_step_up_superuser", "require_console_step_up"}
+    gates = {
+        "get_step_up_superuser",
+        "require_console_step_up",
+        "require_holder_step_up",
+    }
     return GATED_IN_SERVICE | {
         (method, _template(path))
         for path, route in _api_routes(app.routes, "")

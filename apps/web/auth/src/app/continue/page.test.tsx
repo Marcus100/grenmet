@@ -17,6 +17,11 @@ vi.mock("@/lib/handoff", () => ({
     `/continue?app=${app}&state=${state}`,
   parseHandoffRequest: (app: string | null, state: string | null) =>
     app && state && state.length >= 16 ? { app, state } : null,
+  pkceFromQuery: () => ({
+    codeChallenge: null,
+    codeChallengeMethod: null,
+    redirectUri: null,
+  }),
   startHandoff,
 }));
 vi.mock("./actions", () => ({ joinApp: vi.fn() }));

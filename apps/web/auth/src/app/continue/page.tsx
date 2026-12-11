@@ -9,6 +9,7 @@ import {
   continuePath,
   type HandoffRequest,
   parseHandoffRequest,
+  pkceFromQuery,
   startHandoff,
 } from "@/lib/handoff";
 import { readQueryParam } from "@/lib/return-to";
@@ -46,7 +47,8 @@ export default async function ContinuePage({ searchParams }: PageProps) {
   const params = await searchParams;
   const request = parseHandoffRequest(
     readQueryParam(params.app),
-    readQueryParam(params.state)
+    readQueryParam(params.state),
+    pkceFromQuery((name) => readQueryParam(params[name]) ?? null)
   );
   if (!request) {
     return (
@@ -148,6 +150,25 @@ export default async function ContinuePage({ searchParams }: PageProps) {
           <form action={joinApp} className="grid grid-cols-2 gap-3">
             <input name="app" type="hidden" value={request.app} />
             <input name="state" type="hidden" value={request.state} />
+            {request.codeChallenge && request.redirectUri ? (
+              <>
+                <input
+                  name="code_challenge"
+                  type="hidden"
+                  value={request.codeChallenge}
+                />
+                <input
+                  name="code_challenge_method"
+                  type="hidden"
+                  value="S256"
+                />
+                <input
+                  name="redirect_uri"
+                  type="hidden"
+                  value={request.redirectUri}
+                />
+              </>
+            ) : null}
             <a
               className="border-border hover:bg-muted inline-flex h-10 items-center justify-center rounded-lg border text-sm font-medium"
               href="/"
