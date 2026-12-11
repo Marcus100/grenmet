@@ -507,3 +507,42 @@ async def test_the_staff_write_locks_the_account_before_it_writes(
 
     assert done.status_code == 200, done.text
     assert events.index("lock") < events.index("write")
+
+
+async def test_the_staff_write_locks_superusers_before_the_account(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Global lock order (#3443): active superusers, then the account row."""
+    from src.auth import superuser_invitation
+
+    target = await make_user(db_async)
+    agent = await _staff(db_async, OVERRIDE)
+    events: list[str] = []
+    real_refresh = AsyncSession.refresh
+    real_lock = superuser_invitation.lock_active_superusers
+
+    async def spy_refresh(self, instance, *args, **kwargs):
+        if (
+            isinstance(instance, User)
+            and instance.id == target.id
+            and kwargs.get("with_for_update")
+        ):
+            events.append("account")
+        return await real_refresh(self, instance, *args, **kwargs)
+
+    async def spy_lock(session):
+        events.append("superusers")
+        return await real_lock(session)
+
+    monkeypatch.setattr(AsyncSession, "refresh", spy_refresh)
+    monkeypatch.setattr(superuser_invitation, "lock_active_superusers", spy_lock)
+    done = await async_client.put(
+        _admin(target),
+        headers=headers_for(agent),
+        json={"date_of_birth": "1990-01-01", "reason": "Checked"},
+    )
+
+    assert done.status_code == 200, done.text
+    assert events == ["superusers", "account"]

@@ -465,14 +465,19 @@ async def _dob_target(
 ) -> User:
     """The person whose date of birth staff handle. ``lock`` takes the account row lock
     account deletion takes and re-checks under it, so a deletion that committed after
-    the first read cannot leave a date on the anonymised row (#3485). Only the account
-    row is locked (no superuser rows), so no lock order is at stake."""
+    the first read cannot leave a date on the anonymised row (#3485). Lock order is the
+    global one: active superusers in id order, then the account row. The audit insert
+    needs the actor row, and a superuser actor or target is locked by a concurrent
+    deletion or demotion, so taking the target first could deadlock with it."""
     if user_id == actor.id:
         raise AuthorizationError("Use your own profile for your own date of birth.")
     target = await session.get(User, user_id)
     if target is None or service.is_anonymised(target):
         raise NotFoundError("Person not found")
     if lock:
+        from src.auth import superuser_invitation
+
+        await superuser_invitation.lock_active_superusers(session)
         await session.refresh(target, with_for_update=True)
         if service.is_anonymised(target):
             raise NotFoundError("Person not found")
