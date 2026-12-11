@@ -648,9 +648,17 @@ order below.
 - The expressions above were read from this document, not the live zone. The first
   plan against a saved copy of the live rules shows every field that differs; review
   it before `--apply`.
-- **After applying to production, check the flight board per origin** (read-only):
-  send `curl -sD- -o/dev/null -H "Origin: <allowed origin A>" https://api.barrels.gd/api/v1/flights/board`
-  twice, then the same with a second allowed origin B and with a disallowed origin.
-  Each answer must carry its own `Access-Control-Allow-Origin` (A, B, none); a
-  disallowed origin must never receive A's header, and MBIA's answer must not change
-  after the disallowed request. Run each twice to see `cf-cache-status: HIT` on the second.
+- **After applying to production, check the flight board per origin** (read-only).
+  Cloudflare's default cache key includes the client `Origin` header (see
+  "Default cache key" in Cloudflare's Cache documentation), so the board is stored once
+  per origin. The query string is part of the key (the rule keeps `airport`), so use a
+  fresh `?cfcheck=<unix time>` for every run, or an earlier answer is served from cache:
+  1. Disallowed origin first: `curl -sD- -o/dev/null -H "Origin: https://evil.example" "https://api.barrels.gd/api/v1/flights/board?cfcheck=$T"`
+     (twice). No `Access-Control-Allow-Origin` (ACAO) in either answer.
+  2. MBIA's allowed origin (`https://mbia.barrels.gd`), same `$T`, twice: its own ACAO
+     (`https://mbia.barrels.gd`), never the disallowed one's answer, and
+     `cf-cache-status: MISS` then `HIT`.
+  3. A second allowed origin, same `$T`: its own ACAO, not MBIA's.
+  **If any step fails, roll back at once:** `python3 scripts/production/cloudflare-cache-rules.py --environment production --remove --apply`
+  removes the managed rules (the storm rule included), or re-apply the previous
+  rules file from the commit before this change.
