@@ -4,7 +4,7 @@ One new table, ``bookings.held_address``: the address, the organisation that rel
 it and when the hold ends. Additive; the downgrade drops only this table.
 
 Revision ID: bookingsheldaddress20261211
-Revises: wxsystemsplits20261214
+Revises: billingboughtlogins20261215
 """
 
 import sqlalchemy as sa
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "bookingsheldaddress20261211"
-down_revision = "wxsystemsplits20261214"
+down_revision = "billingboughtlogins20261215"
 branch_labels = None
 depends_on = None
 
