@@ -20,7 +20,11 @@ DOMAIN = Domain(
     # is imported at startup so a broken dependency stops the worker early.
     # Its reward source (rewards imports no Bookings code), and its plan page and
     # subscription status reaction (billing imports no Bookings code).
-    registrations=("src.bookings.rewards_source", "src.bookings.billing_hooks"),
+    registrations=(
+        "src.bookings.rewards_source",
+        "src.bookings.billing_hooks",
+        "src.bookings.logins",
+    ),
     worker_modules=("src.bookings.outbox_handlers", "src.bookings.reminders"),
     jobs=(
         # Booking reminders (24 hours ahead) and asked-for rebook reminders, hourly.
