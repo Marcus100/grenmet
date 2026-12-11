@@ -598,7 +598,10 @@ async def offboard(
         .execution_options(populate_existing=True)
     )
     await require_setup_organisation(
-        session, actor, await staff_organisation_id(session, user_id)
+        session,
+        actor,
+        await staff_organisation_id(session, user_id),
+        key=HR_OFFBOARD_KEY,
     )
     if user.is_superuser:
         # Deactivating a superuser needs what PATCH /auth/users/{id} needs: a superuser

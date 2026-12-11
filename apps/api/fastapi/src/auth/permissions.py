@@ -487,6 +487,7 @@ DEPARTMENT_AUTHORITY_KEYS = tuple(
             *DEFAULT_ROLES["staff"][1],
             *DEFAULT_ROLES["hr-supervisor"][1],
             "user.manage",
+            "auth.roles.read",
             "hr.employment.manage",
             "roster.manage",
             "roster.import",

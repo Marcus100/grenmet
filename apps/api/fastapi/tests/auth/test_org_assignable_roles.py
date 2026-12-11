@@ -109,3 +109,48 @@ async def test_a_superuser_lists_every_ordinary_role(
 @pytest.mark.parametrize("key", ["auth.roles.read"])
 def test_the_hr_admin_default_role_holds_the_read_key(key: str) -> None:
     assert key in DEFAULT_ROLES["hr-admin"][1]
+
+
+async def test_a_caller_without_live_employment_lists_nothing(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await seed_permissions_and_roles_async(db_async)
+    admin = await make_user(db_async)
+    role, _ = await make_role_with_permission(
+        db_async, "auth.roles.read", "user.manage", *STAFF_KEYS
+    )
+    await assign_role(
+        db_async,
+        user=admin,
+        role=role,
+        scope=RoleAssignmentScope.ALL,
+        organisation_id="gaa",
+    )
+    assert await _names(async_client, admin) == []
+
+
+async def test_keys_spread_over_two_sources_do_not_make_a_role_listable(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    admin = await _administrator(db_async, "auth.roles.read", "user.manage")
+    half = len(STAFF_KEYS) // 2
+    for keys in (STAFF_KEYS[:half], STAFF_KEYS[half:]):
+        role, _ = await make_role_with_permission(db_async, "user.manage", *keys)
+        await assign_role(
+            db_async,
+            user=admin,
+            role=role,
+            scope=RoleAssignmentScope.ALL,
+            organisation_id="gaa",
+        )
+    # No single source covers every key of `staff`, so a grant would be refused.
+    assert await _names(async_client, admin) == []
+
+
+def test_every_default_role_holding_user_manage_holds_the_read_key() -> None:
+    """Fresh databases match migrated ones: the migration copies the key to every
+    role that holds `user.manage`."""
+    holders = {n for n, (_d, keys) in DEFAULT_ROLES.items() if "user.manage" in keys}
+    assert {"hr-admin", "department-manager"} <= holders
+    for name in holders:
+        assert "auth.roles.read" in DEFAULT_ROLES[name][1], name

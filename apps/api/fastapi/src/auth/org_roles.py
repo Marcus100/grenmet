@@ -1,8 +1,8 @@
 """Roles an organisation administrator may assign (#3424, B3).
 
 The list is the delegation rule made visible: ordinary roles only, each within the
-caller's own access in that organisation. It never lists a role the caller could
-not grant, so reading it widens nothing.
+caller's own access in that organisation, from one source and with the employment
+check a grant makes, so it never lists a role the caller would be refused granting.
 """
 
 from sqlalchemy import select
@@ -17,16 +17,29 @@ from src.auth.policy import _active_assignments
 READ_KEY = "auth.roles.read"
 
 
-async def _grantor_keys(
+async def _grantor_sources(
     session: AsyncSession, actor: User, organisation_id: str
-) -> set[str]:
-    """Keys of the actor's organisation-wide assignments that hold ``user.manage``.
+) -> list[set[str]]:
+    """One key set per source the actor could grant from in ``organisation_id``.
 
-    The same sources ``assignments.delegation_authority`` accepts for a grant (a
-    department assignment is narrower than this list and is left out).
+    The same checks ``assignments.delegation_authority`` makes for a grant: an
+    organisation-wide assignment holding ``user.manage``, not itself delegated, with
+    the actor in live employment in that organisation. Sources are kept apart, so a
+    role is listed only when one source covers all of its keys.
     """
+    from src.staff.models import EmploymentRecord, live_employment_clause
+    from src.utils.timezones import local_today
+
+    issuer = await session.scalar(
+        select(EmploymentRecord).where(
+            EmploymentRecord.user_id == actor.id,
+            live_employment_clause(local_today()),
+        )
+    )
+    if issuer is None or issuer.organisation_id != organisation_id:
+        return []
     roles = {r.id: r for r in actor.roles}
-    keys: set[str] = set()
+    sources: list[set[str]] = []
     for assignment in await _active_assignments(session=session, user_id=actor.id):
         role = roles.get(assignment.role_id)
         if (
@@ -38,8 +51,8 @@ async def _grantor_keys(
             continue
         held = permission_keys(role)
         if "user.manage" in held:
-            keys |= held
-    return keys
+            sources.append(held)
+    return sources
 
 
 async def assignable_roles(
@@ -61,5 +74,9 @@ async def assignable_roles(
     ]
     if actor.is_superuser:
         return candidates
-    ceiling = await _grantor_keys(session, actor, organisation_id)
-    return [role for role in candidates if permission_keys(role) <= ceiling]
+    sources = await _grantor_sources(session, actor, organisation_id)
+    return [
+        role
+        for role in candidates
+        if any(permission_keys(role) <= source for source in sources)
+    ]
