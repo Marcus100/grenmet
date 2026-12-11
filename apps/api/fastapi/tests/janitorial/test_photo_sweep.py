@@ -360,4 +360,101 @@ def test_the_sweep_job_is_scheduled_hourly_and_monitored() -> None:
 
 def test_the_grace_period_is_at_least_twice_the_janitor_outbox_give_up_time() -> None:
     # The phone outbox gives up on a photo after 12 hours (apps/pwa/janitor/AGENTS.md).
-    assert photo_sweep.MIN_AGE >= timedelta(hours=24)
+    assert timedelta(hours=24) <= photo_sweep.MIN_AGE
+
+
+# --- review additions (#3594) ------------------------------------------------------------
+
+
+@pytest.mark.usefixtures("orgs")
+async def test_a_janitorial_database_error_deletes_nothing(
+    db_async: AsyncSession, orgs: dict[str, str], store: FakeStore
+) -> None:
+    row = await _upload(db_async, orgs["cleanco"])
+
+    class UnreachableJanitorialSession:
+        async def scalars(self, *_args: object, **_kwargs: object) -> None:
+            raise RuntimeError("janitorial database unreachable")
+
+        async def execute(self, *_args: object, **_kwargs: object) -> None:
+            raise RuntimeError("janitorial database unreachable")
+
+    with pytest.raises(RuntimeError):
+        await _sweep(UnreachableJanitorialSession())  # type: ignore[arg-type]
+
+    assert await _row_exists(row.id)
+    assert store.deleted == []
+
+
+@pytest.mark.usefixtures("orgs")
+async def test_an_empty_proof_table_with_old_candidates_skips_the_run(
+    db_async: AsyncSession,
+    orgs: dict[str, str],
+    janitor_session: AsyncSession,
+    store: FakeStore,
+) -> None:
+    # Nothing is attached anywhere: the janitorial database may be empty or wrong, not
+    # the photos unattached. The run must not delete old uploads it cannot check.
+    row = await _upload(db_async, orgs["cleanco"])
+
+    await _sweep(janitor_session)
+
+    assert await _row_exists(row.id)
+    assert store.deleted == []
+
+
+@pytest.mark.usefixtures("orgs")
+async def test_a_second_contractors_unattached_old_photo_is_swept(
+    db_async: AsyncSession,
+    orgs: dict[str, str],
+    janitor_session: AsyncSession,
+    store: FakeStore,
+) -> None:
+    row = await _upload(db_async, orgs["other-cleaners"])
+
+    await _sweep(janitor_session)
+
+    assert not await _row_exists(row.id)
+    assert store.deleted == [row.object_key]
+
+
+@pytest.mark.parametrize("purpose", ["janitorial-photo-x", "janitorial-problem"])
+@pytest.mark.usefixtures("orgs")
+async def test_a_near_miss_purpose_is_never_swept(
+    db_async: AsyncSession,
+    orgs: dict[str, str],
+    janitor_session: AsyncSession,
+    store: FakeStore,
+    purpose: str,
+) -> None:
+    row = await _upload(db_async, orgs["cleanco"], purpose=purpose)
+
+    await _sweep(janitor_session)
+
+    assert await _row_exists(row.id)
+    assert store.deleted == []
+
+
+@pytest.mark.parametrize(
+    ("age", "swept"),
+    [
+        (DAY - timedelta(minutes=1), False),
+        (DAY + timedelta(minutes=1), True),
+    ],
+    ids=["just-under-24h-kept", "just-over-24h-swept"],
+)
+@pytest.mark.usefixtures("orgs")
+async def test_the_grace_period_boundary_is_exactly_24_hours(
+    db_async: AsyncSession,
+    orgs: dict[str, str],
+    janitor_session: AsyncSession,
+    store: FakeStore,
+    age: timedelta,
+    swept: bool,
+) -> None:
+    row = await _upload(db_async, orgs["cleanco"], created_ago=age, completed_ago=age)
+
+    await _sweep(janitor_session)
+
+    assert (not await _row_exists(row.id)) is swept
+    assert (row.object_key in store.deleted) is swept
