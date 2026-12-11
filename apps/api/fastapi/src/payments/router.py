@@ -16,8 +16,15 @@ from fastapi import APIRouter, Depends, Query, Request, Response, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from src import idempotency
+from src.auth.models import User
 from src.auth.policy import require_permission
-from src.dependencies import AdminUser, CurrentUser, SessionDep, StepUpAdminUser
+from src.dependencies import (
+    CurrentUser,
+    SessionDep,
+    StepUpAdminUser,
+    require_global_permission,
+    require_global_permission_step_up,
+)
 from src.feature_flags.dependencies import require_org_flag
 from src.feature_flags.keys import PAYMENTS_STRIPE_CONNECT
 from src.models import ApiError
@@ -69,6 +76,15 @@ WiPayRefundOrgManager = Annotated[
 # Stripe Connect set-up for the business: owners and admins hold the key by default.
 ConnectOrgManager = Annotated[
     OrgContext, Depends(require_org_permission("payments.connect.manage"))
+]
+
+
+# Platform-wide routes: one global key each; a superuser holds every global key (#3424).
+PaymentsAdminReader = Annotated[
+    User, Depends(require_global_permission("payments.admin.read"))
+]
+PaymentsPayoutCreator = Annotated[
+    User, Depends(require_global_permission_step_up("payments.payouts.create"))
 ]
 
 
@@ -610,14 +626,17 @@ async def admin_set_live_approval(
     "/admin/intents",
     response_model=schemas.PaymentIntentListPublic,
     summary="List every payment",
-    description="Superusers see all organisations' payments, optionally for one.",
+    description=(
+        "Needs `payments.admin.read` (superusers hold it). All organisations' payments, "
+        "optionally for one."
+    ),
     operation_id="paymentsAdminListIntents",
     responses={**AUTHENTICATED},
 )
 async def admin_list_intents(
     *,
     session: SessionDep,
-    _admin: AdminUser,
+    _admin: PaymentsAdminReader,
     pagination: PaginationDep,
     organisation_id: Annotated[str | None, Query(max_length=100)] = None,
     status_filter: Annotated[IntentStatus | None, Query(alias="status")] = None,
@@ -640,14 +659,14 @@ async def admin_list_intents(
     "/admin/ledger",
     response_model=schemas.PaymentLedgerListPublic,
     summary="List ledger entries",
-    description="The append-only ledger, newest first.",
+    description="Needs `payments.admin.read` (superusers hold it). The append-only ledger, newest first.",
     operation_id="paymentsAdminListLedger",
     responses={**AUTHENTICATED},
 )
 async def admin_list_ledger(
     *,
     session: SessionDep,
-    _admin: AdminUser,
+    _admin: PaymentsAdminReader,
     pagination: PaginationDep,
     organisation_id: Annotated[str | None, Query(max_length=100)] = None,
     kind: LedgerKind | None = None,
@@ -668,11 +687,13 @@ async def admin_list_ledger(
     "/admin/balances",
     response_model=schemas.PaymentBalanceListPublic,
     summary="What Barrels holds for each organisation",
-    description="Ledger balances per organisation and currency.",
+    description="Needs `payments.admin.read` (superusers hold it). Ledger balances per organisation and currency.",
     operation_id="paymentsAdminListBalances",
     responses={**AUTHENTICATED},
 )
-async def admin_list_balances(*, session: SessionDep, _admin: AdminUser) -> Any:
+async def admin_list_balances(
+    *, session: SessionDep, _admin: PaymentsAdminReader
+) -> Any:
     return schemas.PaymentBalanceListPublic(data=await service.balances(session, None))
 
 
@@ -716,14 +737,18 @@ async def admin_set_platform_fee(
     status_code=status.HTTP_201_CREATED,
     summary="Record a payout to an organisation",
     description=(
-        "Appends a payout entry after Barrels has paid the organisation. It "
-        "cannot exceed what the organisation is owed."
+        "Needs `payments.payouts.create` (superusers hold it), an MFA session and a "
+        "fresh step-up (403 `step_up_required`). Appends a payout entry after Barrels "
+        "has paid the organisation. It cannot exceed what the organisation is owed."
     ),
     operation_id="paymentsAdminCreatePayout",
     responses={**WRITE_ERRORS},
 )
 async def admin_create_payout(
-    *, session: SessionDep, admin: StepUpAdminUser, payload: schemas.PaymentPayoutCreate
+    *,
+    session: SessionDep,
+    admin: PaymentsPayoutCreator,
+    payload: schemas.PaymentPayoutCreate,
 ) -> Any:
     result = await service.create_payout(session, actor=admin, payload=payload)
     await session.commit()
@@ -735,6 +760,7 @@ async def admin_create_payout(
     response_model=schemas.PaymentReconciliationPublic,
     summary="Reconcile the ledger for a period",
     description=(
+        "Needs `payments.admin.read` (superusers hold it). "
         "Per organisation and currency: opening balance, charges, refunds, fees, "
         "adjustments, payouts and closing balance for Grenada days start to end "
         "inclusive."
@@ -745,7 +771,7 @@ async def admin_create_payout(
 async def admin_get_reconciliation(
     *,
     session: SessionDep,
-    _admin: AdminUser,
+    _admin: PaymentsAdminReader,
     start_date: date,
     end_date: date,
     organisation_id: Annotated[str | None, Query(max_length=100)] = None,
@@ -763,7 +789,10 @@ async def admin_get_reconciliation(
     response_class=Response,
     status_code=status.HTTP_200_OK,
     summary="Export the reconciliation as CSV",
-    description="The reconciliation report as a spreadsheet-ready CSV download.",
+    description=(
+        "Needs `payments.admin.read` (superusers hold it). The reconciliation report as "
+        "a spreadsheet-ready CSV download."
+    ),
     operation_id="paymentsAdminGetReconciliationCsv",
     responses={
         **AUTHENTICATED,
@@ -773,7 +802,7 @@ async def admin_get_reconciliation(
 async def admin_get_reconciliation_csv(
     *,
     session: SessionDep,
-    _admin: AdminUser,
+    _admin: PaymentsAdminReader,
     start_date: date,
     end_date: date,
     organisation_id: Annotated[str | None, Query(max_length=100)] = None,
