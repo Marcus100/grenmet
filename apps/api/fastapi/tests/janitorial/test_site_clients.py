@@ -203,3 +203,46 @@ async def test_site_links_are_written_to_history(
         "contractor_site:created",
         "contractor_site:updated",
     ]
+
+
+@pytest.mark.usefixtures("orgs")
+async def test_an_inactive_contractor_link_can_still_be_ended(
+    api: Callable[..., httpx.AsyncClient],
+) -> None:
+    async with api(*MANAGER) as client:
+        site = await _site(client)
+        made = (
+            await client.post(f"{BASE}/contractors", json={"name": "CleanCo"})
+        ).json()
+        other = await _contractor(client, "OtherCo")
+        linked = await client.put(
+            f"{BASE}/sites/{site['siteId']}/contractors/{made['id']}",
+            json={"startsOn": "2026-12-01"},
+        )
+        await client.patch(
+            f"{BASE}/contractors/{made['id']}",
+            json={
+                "name": "CleanCo",
+                "active": False,
+                "expectedRevision": made["revision"],
+            },
+        )
+        ended = await client.put(
+            f"{BASE}/sites/{site['siteId']}/contractors/{made['id']}",
+            json={
+                "startsOn": "2026-12-01",
+                "endsOn": "2026-12-15",
+                "expectedRevision": linked.json()["contractors"][0]["revision"],
+            },
+        )
+        await client.patch(
+            f"{BASE}/contractors/{other}",
+            json={"name": "OtherCo", "active": False, "expectedRevision": 1},
+        )
+        new = await client.put(
+            f"{BASE}/sites/{site['siteId']}/contractors/{other}",
+            json={"startsOn": "2026-12-01"},
+        )
+    assert ended.status_code == 200
+    assert ended.json()["contractors"][0]["endsOn"] == "2026-12-15"
+    assert new.status_code == 404  # a new link needs an active contractor

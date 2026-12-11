@@ -121,7 +121,7 @@ async def set_contractor(
     _require_manager(user)
     site = await _site(session, site_id, lock=True)
     contractor = await session.get(Contractor, contractor_id)
-    if contractor is None or not contractor.active:
+    if contractor is None:
         raise NotFoundError("Contractor not found")
     link = await session.scalar(
         select(ContractorSite).where(
@@ -130,6 +130,10 @@ async def set_contractor(
         )
     )
     if link is None:
+        # Only a new link needs an active contractor; an existing one can always
+        # be ended or corrected.
+        if not contractor.active:
+            raise NotFoundError("Contractor not found")
         link = ContractorSite(
             contractor_id=contractor.id,
             site_id=site.id,
