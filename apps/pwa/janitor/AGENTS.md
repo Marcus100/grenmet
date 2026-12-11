@@ -44,8 +44,8 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
   with a per-shift idempotency key kept in memory only, so a retry after a lost
   answer is safe; a 200 duplicate or a 409 reads "You are clocked in"; 403 explains
   the window; no connection keeps the button. It does not use the punch outbox
-  (that carries `/hr/clock` tokens), so it is online only. **My reports** (`my-reports.tsx`, `GET /janitorial/me/problems`): area, kind, words, Sent or Sorted; "Try again" on failure. Photo proof (#2893): `GET /me/photo-upload` is read on each refresh; when `ready` is false no photo control shows and "Mark done" and reports still work. Not yet built (#2893): opening a label
-  with the phone's own camera (the `/a/<code>` link still lands on `/`).
+  (that carries `/hr/clock` tokens), so it is online only. **My reports** (`my-reports.tsx`, `GET /janitorial/me/problems`): area, kind, words, Sent or Sorted; "Try again" on failure. Photo proof (#2893): `GET /me/photo-upload` is read on each refresh; when `ready` is false no photo control shows and "Mark done" and reports still work. **Label link:** opening an area label with the phone camera (`/a/<token>`, served by the 404 page)
+  keeps the token in sessionStorage (`janitor.label`, `pending-label.ts`, read once and removed, dropped on sign-out) and sends the tab to `/`; Today starts the visit when it has loaded, after sign-in if needed.
 - **Me** (`me-tab.tsx`, `src/lib/me-source.ts`): name, email, Sign out, and the shared Me tab
   from `packages/pwa-kit` (#2890). Clock-in is hidden (`clock={false}`) until cleaners have
   their own (#2892); `punchSender` and the outbox (`use-punch-outbox.ts`, above the tabs, in
@@ -63,7 +63,7 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
 
 ## Rules
 
-- **Storage: `sessionStorage`,** plus two `localStorage` keys (and IndexedDB for waiting photos only): the install hint's
+- **Storage: `sessionStorage`** (the session token, and `janitor.label` for a moment), plus two `localStorage` keys (and IndexedDB for waiting photos only): the install hint's
   record (`pwa-kit.install.janitor`) and the waiting-work queue
   (`janitor.work.<user id>`, ids only, no email). Nothing else in
   `localStorage`, IndexedDB, a service-worker cache or a URL
