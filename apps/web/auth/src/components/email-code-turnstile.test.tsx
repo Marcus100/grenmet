@@ -74,7 +74,9 @@ describe("EmailCodeForm Turnstile", () => {
     render(<EmailCodeForm returnTo={null} />);
     expect(screen.queryByRole("button", { name: "Solve check" })).toBeNull();
 
-    const send = screen.getByRole("button", { name: "Continue" });
+    const send = screen.getByRole("button", {
+      name: "Agree and create account",
+    });
     expect(send).toBeEnabled();
     fireEvent.change(screen.getByLabelText("Email address"), {
       target: { value: "jane@example.com" },
@@ -89,14 +91,18 @@ describe("EmailCodeForm Turnstile", () => {
     actionState.current = { needsCheck: true };
     render(<EmailCodeForm returnTo={null} />);
     expect(screen.queryByRole("button", { name: "Solve check" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
+    expect(
+      screen.getByRole("button", { name: "Agree and create account" })
+    ).toBeEnabled();
   });
 
   it("waits for the check once the API asks, then sends its token", () => {
     siteKey.current = "0xAUTH";
     actionState.current = { email: "jane@example.com", needsCheck: true };
     render(<EmailCodeForm returnTo={null} />);
-    const send = screen.getByRole("button", { name: "Continue" });
+    const send = screen.getByRole("button", {
+      name: "Agree and create account",
+    });
     expect(send).toBeDisabled();
 
     fireEvent.click(screen.getByRole("button", { name: "Solve check" }));

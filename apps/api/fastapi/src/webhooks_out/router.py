@@ -1,7 +1,7 @@
 """Outbound webhook routes (ADR-0029, PF6).
 
-Organisation routes (`/webhooks-out/org/*`) need an owner or admin of an
-organisation entitled to the `webhooks` product. Admin routes
+Organisation routes (`/webhooks-out/org/*`) each need one organisation key (owners
+and admins hold them all) in an organisation entitled to the `webhooks` product. Admin routes
 (`/webhooks-out/admin/*`) need a global key (superusers hold every one). Routers commit; services flush.
 """
 
@@ -13,8 +13,7 @@ from fastapi import APIRouter, Depends, Query, Response, status
 from src.auth.models import User
 from src.dependencies import SessionDep, require_global_permission
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
-from src.organisations.dependencies import OrgContext, require_org_app
-from src.organisations.models import MembershipRole
+from src.organisations.dependencies import OrgContext, require_org_permission
 from src.pagination import PaginationDep
 from src.utils import secret_box
 
@@ -37,8 +36,27 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/webhooks-out", tags=["webhooks-out"])
 
-WebhooksOrgAdmin = Annotated[
-    OrgContext, Depends(require_org_app(service.PRODUCT, MembershipRole.ADMIN))
+# One organisation key per action (#3424); owners and admins hold them all.
+WebhookEndpointReader = Annotated[
+    OrgContext, Depends(require_org_permission("webhooks.endpoints.read"))
+]
+WebhookEndpointCreator = Annotated[
+    OrgContext, Depends(require_org_permission("webhooks.endpoints.create"))
+]
+WebhookEndpointUpdater = Annotated[
+    OrgContext, Depends(require_org_permission("webhooks.endpoints.update"))
+]
+WebhookEndpointDeleter = Annotated[
+    OrgContext, Depends(require_org_permission("webhooks.endpoints.delete"))
+]
+WebhookSecretRotator = Annotated[
+    OrgContext, Depends(require_org_permission("webhooks.secret.rotate"))
+]
+WebhookEndpointTester = Annotated[
+    OrgContext, Depends(require_org_permission("webhooks.endpoints.test"))
+]
+WebhookDeliveryReader = Annotated[
+    OrgContext, Depends(require_org_permission("webhooks.deliveries.read"))
 ]
 
 # Platform-wide routes: one global key each; a superuser holds every global key (#3424).
@@ -78,7 +96,7 @@ def _page(
     operation_id="webhooksOutListEventTypes",
     responses=READ_ERRORS,
 )
-async def list_event_types(*, org: WebhooksOrgAdmin) -> Any:
+async def list_event_types(*, org: WebhookEndpointReader) -> Any:
     _ = org
     return WebhookEventTypeList(
         data=[
@@ -105,7 +123,7 @@ async def list_event_types(*, org: WebhooksOrgAdmin) -> Any:
     responses=WRITE_ERRORS,
 )
 async def create_endpoint(
-    *, session: SessionDep, org: WebhooksOrgAdmin, payload: WebhookEndpointCreate
+    *, session: SessionDep, org: WebhookEndpointCreator, payload: WebhookEndpointCreate
 ) -> Any:
     endpoint, secret = await service.create_endpoint(
         session, org.user, organisation_id=org.organisation_id, payload=payload
@@ -131,7 +149,7 @@ async def create_endpoint(
     responses=READ_ERRORS,
 )
 async def list_endpoints(
-    *, session: SessionDep, org: WebhooksOrgAdmin, pagination: PaginationDep
+    *, session: SessionDep, org: WebhookEndpointReader, pagination: PaginationDep
 ) -> Any:
     rows, total = await service.list_endpoints(
         session,
@@ -156,7 +174,7 @@ async def list_endpoints(
 async def update_endpoint(
     *,
     session: SessionDep,
-    org: WebhooksOrgAdmin,
+    org: WebhookEndpointUpdater,
     endpoint_id: str,
     payload: WebhookEndpointUpdate,
 ) -> Any:
@@ -181,7 +199,7 @@ async def update_endpoint(
     responses=READ_ERRORS,
 )
 async def delete_endpoint(
-    *, session: SessionDep, org: WebhooksOrgAdmin, endpoint_id: str
+    *, session: SessionDep, org: WebhookEndpointDeleter, endpoint_id: str
 ) -> Response:
     await service.delete_endpoint(
         session, org.user, organisation_id=org.organisation_id, endpoint_id=endpoint_id
@@ -201,7 +219,7 @@ async def delete_endpoint(
     responses=WRITE_ERRORS,
 )
 async def rotate_secret(
-    *, session: SessionDep, org: WebhooksOrgAdmin, endpoint_id: str
+    *, session: SessionDep, org: WebhookSecretRotator, endpoint_id: str
 ) -> Any:
     endpoint, secret = await service.rotate_secret(
         session, org.user, organisation_id=org.organisation_id, endpoint_id=endpoint_id
@@ -230,7 +248,7 @@ async def rotate_secret(
     responses=WRITE_ERRORS,
 )
 async def test_endpoint(
-    *, session: SessionDep, org: WebhooksOrgAdmin, endpoint_id: str
+    *, session: SessionDep, org: WebhookEndpointTester, endpoint_id: str
 ) -> Any:
     endpoint = await service.get_endpoint(
         session, organisation_id=org.organisation_id, endpoint_id=endpoint_id
@@ -263,7 +281,7 @@ async def test_endpoint(
 async def list_deliveries(
     *,
     session: SessionDep,
-    org: WebhooksOrgAdmin,
+    org: WebhookDeliveryReader,
     endpoint_id: str,
     pagination: PaginationDep,
 ) -> Any:

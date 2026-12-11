@@ -10,6 +10,7 @@ import {
 } from "react";
 import { initialEmailCodeState } from "@/app/actions-types";
 import { emailCodeAction } from "@/app/code/actions";
+import { AgreementLine } from "@/components/agreement-line";
 import { CodeField } from "@/components/code-field";
 import {
   errorBoxClass,
@@ -22,6 +23,9 @@ import {
 import { env } from "@/lib/env";
 import { mailLinksFor } from "@/lib/mail-links";
 import { useHydrated } from "@/lib/use-hydrated";
+
+/** The button is the agreement (#3419): the line above it links the Terms and Privacy Notice. */
+const AGREE_LABEL = "Agree and create account";
 
 interface EmailCodeFormProps {
   readonly returnTo: string | null;
@@ -133,6 +137,7 @@ function EmailCodeStep({
     });
   }
 
+  const buttonLabel = sent ? "Continue" : AGREE_LABEL;
   const canResend = hydrated && !pending && secondsLeft === 0 && !check.waiting;
 
   return (
@@ -218,12 +223,13 @@ function EmailCodeStep({
         </>
       ) : null}
 
+      {sent ? null : <AgreementLine buttonLabel={AGREE_LABEL} />}
       <button
         className={primaryButtonClass}
         disabled={pending || !hydrated || (!sent && check.waiting)}
         type="submit"
       >
-        {pending ? "Please wait…" : "Continue"}
+        {pending ? "Please wait…" : buttonLabel}
       </button>
 
       {sent ? (

@@ -1,9 +1,9 @@
 import uuid
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 from starlette.requests import Request
 
-from src.auth import app_service, step_up
+from src.auth import app_service, step_up, terms
 from src.auth import modern_service as service
 from src.auth import superuser_invitation as invitations
 from src.auth.account_security import (
@@ -15,16 +15,17 @@ from src.auth.app_schemas import AccountEmailCodeStart, AppEmailCodeVerify
 from src.auth.code_risk import code_request_risk
 from src.auth.lockout import normalised_address
 from src.auth.modern_schemas import (
+    AccountGoogleStart,
     AccountSecurityPublic,
     EmailConfirm,
     EmailRequest,
     GoogleChallengePublic,
     GoogleComplete,
     GoogleFinish,
-    GoogleStart,
     GoogleStartPublic,
     RecoveryCodesPublic,
     SecurityProof,
+    TermsVersions,
 )
 from src.auth.schemas import SessionLoginResponse
 from src.auth.superuser_invitation_schemas import (
@@ -88,6 +89,29 @@ async def email_confirm(
     return await service.email_confirm(request=request, session=session, body=body)
 
 
+@router.get(
+    "/terms/current",
+    response_model=TermsVersions,
+    summary="Current Terms and Privacy Notice versions",
+    status_code=200,
+    description=(
+        "The versions of the Terms and Privacy Notice in force. Public and the same "
+        "for everyone: the sign-in page reads it when a visitor asks for a code or "
+        "starts Google, and sends the versions back, so the API is the one source of "
+        "the current versions (#3419)."
+    ),
+    responses={429: {"model": RateLimitedBody, "description": "Rate limit exceeded"}},
+)
+@limiter.limit("60/minute")
+async def current_terms(*, request: Request, response: Response) -> TermsVersions:
+    _ = request  # the rate limiter reads it
+    response.headers["Cache-Control"] = "no-store"
+    return TermsVersions(
+        terms_version=terms.CURRENT_TERMS_VERSION,
+        privacy_version=terms.CURRENT_PRIVACY_VERSION,
+    )
+
+
 @router.post(
     "/google/start",
     response_model=GoogleStartPublic,
@@ -101,7 +125,7 @@ async def email_confirm(
 )
 @limiter.limit("10/minute")
 async def google_start(
-    *, request: Request, session: SessionDep, body: GoogleStart
+    *, request: Request, session: SessionDep, body: AccountGoogleStart
 ) -> GoogleStartPublic:
     return await service.google_start(request=request, session=session, body=body)
 
