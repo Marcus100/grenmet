@@ -326,8 +326,9 @@ def _apps() -> dict[str, AppDefinition]:
         public_client=True,
         redirect_uris=_salesbus_redirect_uris(),
     )
-    # Janitor (ADR-0079 decision 2, #2891): the cleaner's phone app, same rules as
-    # Salesbus. A contractor admin or a Barrels admin gives the janitor-member role.
+    # Janitor (ADR-0079 decision 2, #2891): the cleaner's phone app, browser-only with
+    # an emailed code and a 12-hour cap (Salesbus left these rules in ADR-0086 step 2).
+    # A contractor admin or a Barrels admin gives the janitor-member role.
     janitor = AppDefinition(
         key="janitor",
         label="Janitor",

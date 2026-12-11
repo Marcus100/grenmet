@@ -11,10 +11,11 @@ import {
   parseHandoffRequest,
   pkceFromQuery,
   startHandoff,
+  withoutPrompt,
 } from "@/lib/handoff";
 import { readQueryParam } from "@/lib/return-to";
 import { readSessionCookie } from "@/lib/session";
-import { joinApp } from "./actions";
+import { joinApp, signInAgain } from "./actions";
 
 export const metadata: Metadata = { title: "Continue — Barrels account" };
 export const dynamic = "force-dynamic";
@@ -59,7 +60,46 @@ export default async function ContinuePage({ searchParams }: PageProps) {
   }
 
   const sessionToken = await readSessionCookie();
-  if (!sessionToken) redirect(signInPath(request));
+  if (!sessionToken) redirect(signInPath(withoutPrompt(request)));
+
+  // The app asked for a fresh credential (`prompt=login`, after its sign-out on a
+  // shared phone): never issue a code on this live session. No "Continue" button.
+  if (request.promptLogin) {
+    return (
+      <AuthShell>
+        <AuthHeading title="Sign in again to continue">
+          You signed out of this app on this phone. Sign in with your Barrels
+          account again to open it.
+        </AuthHeading>
+        <form action={signInAgain} className="grid gap-3">
+          <input name="app" type="hidden" value={request.app} />
+          <input name="state" type="hidden" value={request.state} />
+          <input name="prompt" type="hidden" value="login" />
+          {request.codeChallenge && request.redirectUri ? (
+            <>
+              <input
+                name="code_challenge"
+                type="hidden"
+                value={request.codeChallenge}
+              />
+              <input name="code_challenge_method" type="hidden" value="S256" />
+              <input
+                name="redirect_uri"
+                type="hidden"
+                value={request.redirectUri}
+              />
+            </>
+          ) : null}
+          <button
+            className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex h-10 items-center justify-center rounded-lg text-sm font-medium"
+            type="submit"
+          >
+            Sign in again
+          </button>
+        </form>
+      </AuthShell>
+    );
+  }
 
   // A self-service app needs no question: the API hands the code over and the
   // app's own callback (which checks `state`) does the joining (#3081). Only a

@@ -119,6 +119,40 @@ trip and is removed on the first read of any return. Shop Keeper, Janitor and
 the Events Scanner follow the same rule when they switch, except the Events
 Scanner, which stays at 12 hours (privileged) and keeps `sessionStorage`.
 
+## Sign-out on a shared phone: `prompt=login`
+
+Sign out in a phone app ends only that app's session, but `auth.barrels.gd`
+keeps its own account session (30 days, 14 idle). Without more, the next person
+holding a shared van phone would tap "Sign in with Barrels" and the handoff would
+issue a code silently, so they would become the previous driver with no
+credential (before this ADR a fresh emailed code was needed). So:
+
+- **The app asks for a fresh credential.** Sign out sets a not-secret flag in the
+  app; while it is set the sign-in address carries `prompt=login`, and the flag
+  is cleared when the next sign-in is adopted. The `pwa-kit` client takes
+  `freshCredential` for this.
+- **auth honours it.** `/continue` with `prompt=login` never issues a code on the
+  live account session. It shows "Sign in again to continue" with one button;
+  that ends this browser's account session only (other devices keep theirs) and
+  returns through the sign-in page to `/continue` **without** the prompt, so the
+  code is issued after a fresh credential and the loop ends. With no account
+  session, `/continue` goes to sign-in and drops the prompt. Any other value of
+  `prompt` is ignored.
+- **Everyday sign-ins are unchanged.** Without the flag, a signed-in person is
+  handed straight back; the owner's "Continue as <name>" (build step 3) belongs
+  to that path and does not apply after a sign-out.
+- The flag is a hint from the app, not an enforcement: a person can drop it from
+  the address, which only matters to someone who already holds the phone and its
+  live account session. Ending the account session on sign-out for every app is
+  a later decision.
+
+Two instances of an app (a second tab, or the installed app beside the browser)
+share the `localStorage` session token. Each refresh replaces it, so an instance
+re-reads the stored token under a Web Lock before it refreshes and follows
+`storage` events; otherwise a stale copy would be replayed and the server would
+end the session as a reuse. A pasted `?code=` or `?error=` while signed in is
+ignored: the session stays and the address is cleaned.
+
 ## Consequences
 
 - One sign-in look, method order and second step for every app; a passkey added

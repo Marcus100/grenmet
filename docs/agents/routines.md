@@ -2,15 +2,15 @@
 
 **Status:** Reference; the scheduled routines are planned, not connected (1 Dec 2026)  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-09
+**Last updated:** 2026-12-11
 
-Versioned prompts for unattended agent runs. **Planned, not connected** (1 Dec
-2026): the Claude cloud scheduled tasks are not set up yet, and the Codex
-GitHub review is not connected to this repository (#1991); both are open
-follow-ups in [factory.md](factory.md). Until then no routine runs on a
-schedule. Once connected, Claude builds and Codex reviews: routines run as
-Claude cloud scheduled tasks, and Codex reviews their PRs on GitHub (it builds
-only when the owner assigns it a task). Only **one** runner
+**No routine runs on a schedule today.** The Claude cloud scheduled tasks are
+not set up, and the Codex GitHub review is not connected to this repository
+(#1991); both are open follow-ups in [factory.md](factory.md). Everything below
+describes the plan: when connected, routines would run as Claude cloud
+scheduled tasks and Codex would add an advisory review of their PRs (it builds
+only when the owner assigns it a task). Versioned prompts for the planned
+unattended runs follow. Only **one** runner
 per routine may be active at a time, so two runs never pick the same issue.
 Edit the prompt here first, then update the live routine to match.
 
@@ -168,7 +168,7 @@ active per routine, so a second runner needs its own routine and `area:` labels.
 
 ## Nightly intake
 
-Schedule: daily 02:00 America/Grenada. Cap: **2 issues per run**. This is the
+Planned schedule: daily 02:00 America/Grenada. Cap: **2 issues per run**. This is the
 factory's automatic trigger: an issue labelled `ready-for-agent` by the owner
 or by the factory's own automation, with an allowed `area:` label, is picked up
 the next night, failures first and then the roadmap order above. A red CI run
@@ -205,7 +205,7 @@ docs/agents/routines.md, and follow "Shared rules for every routine".
 
 ## Weekly factory review (local)
 
-Schedule: Fridays, in an attended session on the machine that holds the
+Planned schedule: Fridays, in an attended session on the machine that holds the
 transcripts (scoring reads `~/.claude` and `~/.codex`, which cloud routines cannot
 see). Cap: **1 factory change per week**.
 
@@ -219,7 +219,7 @@ model or `AGENTS.md` change.
 
 ## Daily signal sweep
 
-Schedule: daily 06:00 America/Grenada. Cap: **5 new issues per run**.
+Planned schedule: daily 06:00 America/Grenada. Cap: **5 new issues per run**.
 Requires Sentry read access for the runner (Sentry MCP connector or a read-only
 token configured in the routine environment, never committed).
 
@@ -248,7 +248,7 @@ routine files issues only; it makes no code changes).
 
 ## Weekly cleanup
 
-Schedule: Wednesdays 02:00 America/Grenada. Cap: **1 PR per run**, at most 10 files.
+Planned schedule: Wednesdays 02:00 America/Grenada. Cap: **1 PR per run**, at most 10 files.
 
 ```text
 You are the weekly cleanup agent for barrels-grenada/grenmet. Read AGENTS.md and

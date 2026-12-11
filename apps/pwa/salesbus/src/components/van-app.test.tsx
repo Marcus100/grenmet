@@ -304,6 +304,60 @@ describe("Salesbus sign-in at auth.barrels.gd", () => {
     ).toBeInTheDocument();
   });
 
+  it("asks auth for a fresh credential after Sign out, then goes back to normal", async () => {
+    signInAlready();
+    routeFetch({
+      ...SIGNED_IN_ROUTES,
+      [RUNS]: () => json(200, page([])),
+      "POST /api/v1/auth/sessions/logout": () => json(200, {}),
+    });
+    const navigate = vi.fn();
+    render(<VanApp navigate={navigate} />);
+    await screen.findByText("North run");
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Sign in with Barrels" })
+    );
+    await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+    const url = new URL(navigate.mock.calls[0]?.[0] as string);
+    expect(url.searchParams.get("prompt")).toBe("login");
+    expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+
+    // The return signs in and clears the flag.
+    const attempt = JSON.parse(
+      window.sessionStorage.getItem(PENDING_KEY) ?? "{}"
+    );
+    cleanup();
+    comeBackWith(`?code=one-use-code-0123456789&state=${attempt.state}`);
+    routeFetch({
+      [REDEEM]: () => json(200, loginBody({ sessionToken: "s-9" })),
+      [ORGS]: () => json(200, [SHOP]),
+    });
+    render(<VanApp />);
+    await screen.findByRole("button", { name: RE_HARBOUR_DISTRIBUTORS });
+    expect(window.localStorage.getItem("salesbus.fresh-sign-in")).toBeNull();
+  });
+
+  it("ignores a pasted code or error while signed in, keeps the session and cleans the address", async () => {
+    signInAlready();
+    for (const query of [
+      "?code=pasted-code-0123456789&state=x",
+      "?error=access_denied",
+    ]) {
+      comeBackWith(query);
+      const spy = routeFetch({
+        ...SIGNED_IN_ROUTES,
+        [RUNS]: () => json(200, page([])),
+      });
+      render(<VanApp />);
+      expect(await screen.findByText("North run")).toBeInTheDocument();
+      expect(window.location.search).toBe("");
+      expect(countCalls(spy, REDEEM)).toBe(0);
+      expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).not.toBeNull();
+      cleanup();
+    }
+  });
+
   it("keeps a stored session across a restart and never calls the old email-code routes", async () => {
     signInAlready();
     const spy = routeFetch({

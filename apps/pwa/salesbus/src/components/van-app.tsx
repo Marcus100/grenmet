@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  cleanCallbackUrl,
+  PENDING_KEY,
   type PendingStorage,
   readCallback,
   startSignIn,
@@ -45,6 +47,12 @@ function attemptStorage(): PendingStorage | null {
   } catch {
     return null;
   }
+}
+
+/** Whether the address carries a sign-in return (`code` or `error`). */
+function hasReturnParams(): boolean {
+  const params = new URL(window.location.href).searchParams;
+  return params.has("code") || params.has("error");
 }
 
 const ENDED_NOTICE: Record<EndReason, string> = {
@@ -103,13 +111,31 @@ export function VanApp({
     });
     const next = sessionRef.current;
     setSession(next);
-    const stop = next.onEnded((reason) =>
+    const stopEnded = next.onEnded((reason) =>
       setScreen({ name: "sign-in", notice: ENDED_NOTICE[reason] })
     );
+    const stopWatching = next.watchStorage(window);
+    const stop = () => {
+      stopEnded();
+      stopWatching();
+    };
     // A return from auth.barrels.gd is read once, even where React runs this
     // effect twice. The address is cleaned inside readCallback, before any request.
     const handledBefore = returnHandled.current;
     const attempt = attemptStorage();
+    // A pasted or stale `?code=` or `?error=` while signed in is ignored: the
+    // session stays, the address is cleaned, the attempt (if any) is dropped.
+    if (!handledBefore && next.hasSession() && hasReturnParams()) {
+      returnHandled.current = true;
+      window.history.replaceState(
+        null,
+        "",
+        cleanCallbackUrl(window.location.href)
+      );
+      attempt?.removeItem(PENDING_KEY);
+      void openBusinesses(next, setScreen, true);
+      return stop;
+    }
     const returned =
       !handledBefore && attempt
         ? readCallback(window.location.href, attempt, (url) =>
@@ -153,7 +179,12 @@ export function VanApp({
       throw new Error("No storage for the sign-in attempt");
     }
     await startSignIn(
-      { app: VAN_APP, authUrl: env.AUTH_URL, redirectUri: returnAddress() },
+      {
+        app: VAN_APP,
+        authUrl: env.AUTH_URL,
+        freshCredential: session?.needsFreshCredential() ?? false,
+        redirectUri: returnAddress(),
+      },
       attempt,
       navigate
     );
