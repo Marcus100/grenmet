@@ -42,12 +42,14 @@ export interface WorkJob<P> {
  * - `skip`: could not decide now, but nothing later depends on it (a photo): the
  *   run goes on with the next job and this one is tried again on the next run.
  *   `payload` replaces the stored one, so a job can count its own attempts.
+ *   `retryAfterMs` asks for a run after that wait (the earliest of all asks wins),
+ *   while the outbox is started, so a backed-off job retries on its own.
  */
 export type WorkResult<P> =
   | { outcome: "sent" }
   | { outcome: "rejected"; code: string }
   | { outcome: "retry"; payload?: P }
-  | { outcome: "skip"; payload?: P };
+  | { outcome: "skip"; payload?: P; retryAfterMs?: number };
 
 export interface WorkStore<P> {
   load: () => WorkJob<P>[];
@@ -181,6 +183,31 @@ export function createWorkOutbox<P>(
   let stopped = false;
   let closed = false;
   let starts = 0;
+  let wake: { at: number; timer: ReturnType<typeof setTimeout> } | null = null;
+
+  function cancelWake(): void {
+    if (wake) {
+      clearTimeout(wake.timer);
+      wake = null;
+    }
+  }
+
+  // Runs the queue after `ms`, keeping only the earliest ask; idle unless started.
+  function wakeIn(ms: number): void {
+    if (stopped || starts === 0) {
+      return;
+    }
+    const at = Date.now() + ms;
+    if (wake && wake.at <= at) {
+      return;
+    }
+    cancelWake();
+    const timer = setTimeout(() => {
+      wake = null;
+      void flush();
+    }, ms);
+    wake = { at, timer };
+  }
 
   const expired = (job: WorkJob<P>) => isWorkJobExpired(job, now());
 
@@ -214,6 +241,9 @@ export function createWorkOutbox<P>(
     }
     if (result.outcome === "retry" || result.outcome === "skip") {
       const { payload } = result;
+      if (result.outcome === "skip" && result.retryAfterMs !== undefined) {
+        wakeIn(result.retryAfterMs);
+      }
       if (payload !== undefined) {
         commit((cur) =>
           cur.map((j) => (j.key === key ? { ...j, payload } : j))
@@ -251,11 +281,12 @@ export function createWorkOutbox<P>(
   }
 
   async function drain(): Promise<void> {
-    let progressed: boolean;
+    // A flush that arrives mid-run (a job written after the run read the queue)
+    // asks for another pass; only outside callers set `rerun`, so this ends.
     do {
       rerun = false;
-      progressed = await run();
-    } while (rerun && progressed && !stopped);
+      await run();
+    } while (rerun && !stopped);
   }
 
   function flush(): Promise<void> {
@@ -300,6 +331,7 @@ export function createWorkOutbox<P>(
     clear() {
       stopped = true;
       closed = true;
+      cancelWake();
       commit(() => []);
     },
     subscribe(listener) {
@@ -326,6 +358,7 @@ export function createWorkOutbox<P>(
         target.removeEventListener("online", onOnline);
         if (starts === 0) {
           stopped = true;
+          cancelWake();
         }
       };
     },

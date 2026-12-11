@@ -266,6 +266,7 @@ async function photoLater(
   const wait = BACKOFF_BASE_MS * 2 ** (attempts - 1);
   return {
     outcome: "skip",
+    retryAfterMs: wait,
     payload: {
       ...payload,
       attempts,
@@ -283,7 +284,10 @@ async function sendPhoto(
   now: Date
 ): Promise<WorkResult<WorkPayload>> {
   if (payload.notBefore !== undefined && new Date(payload.notBefore) > now) {
-    return { outcome: "skip" };
+    return {
+      outcome: "skip",
+      retryAfterMs: new Date(payload.notBefore).getTime() - now.getTime(),
+    };
   }
   const stored = await photos.get(payload.blobId).catch(() => undefined);
   if (!stored) {
