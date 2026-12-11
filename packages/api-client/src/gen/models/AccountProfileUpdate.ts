@@ -3,6 +3,7 @@
  * Do not edit manually.
  */
 
+import type { GrenadaAddress } from "./GrenadaAddress.js";
 import type { Title } from "./Title.js";
 
 /**
@@ -24,4 +25,8 @@ export type AccountProfileUpdate = {
    * @description Optional, never asked at sign-up. Once set it can only be moved later; an earlier date, or a re-add after removal, is refused (403). Null removes it and returns the account to the kid-safe defaults.
    */
   date_of_birth?: string | null;
+  /**
+   * @description Optional postal address in Grenada, saved as a whole. Null removes it. Only the person reads it back; the audit log records that it changed, never what it said.
+   */
+  address?: GrenadaAddress | null;
 };

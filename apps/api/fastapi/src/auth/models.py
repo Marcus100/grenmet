@@ -50,6 +50,21 @@ class Title(str, Enum):
     DR = "DR"
 
 
+class AddressParish(str, Enum):
+    """Grenada's six parishes plus its two island dependencies, for the person's own
+    postal address (#3427). Same values as the HR address parish; auth is a platform
+    module and does not import HR."""
+
+    SAINT_GEORGE = "SAINT_GEORGE"
+    SAINT_ANDREW = "SAINT_ANDREW"
+    SAINT_DAVID = "SAINT_DAVID"
+    SAINT_JOHN = "SAINT_JOHN"
+    SAINT_MARK = "SAINT_MARK"
+    SAINT_PATRICK = "SAINT_PATRICK"
+    CARRIACOU = "CARRIACOU"
+    PETITE_MARTINIQUE = "PETITE_MARTINIQUE"
+
+
 # Shared properties
 class UserBase(PydanticBaseModel):
     email: EmailStr
@@ -119,6 +134,14 @@ class User(Base):
     date_of_birth_ever_set: Mapped[bool] = mapped_column(
         default=False, server_default="false"
     )
+    # The person's own postal address in Grenada (#3427). Own data only: only the
+    # person reads it back (no admin route returns it); never public, never in
+    # telemetry, and the audit row records that it changed, never the text. Cleared
+    # when the account is deleted. The country is always Grenada and is not stored.
+    address_line_1: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    address_line_2: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    address_town: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    address_parish: Mapped[str | None] = mapped_column(String(24), nullable=True)
     email_verification_required: Mapped[bool] = mapped_column(default=False)
     password_setup_pending: Mapped[bool] = mapped_column(default=False)
     registration_pending: Mapped[bool] = mapped_column(default=False)
