@@ -6,7 +6,7 @@ new Premium features (text and WhatsApp reminders, full branding, locations,
 marketing) without calling Stripe. Every existing row is not Premium.
 
 Revision ID: billingapppremium20261213
-Revises: sessionconfirmed20261211
+Revises: opspicture20261210
 """
 
 import sqlalchemy as sa
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "billingapppremium20261213"
-down_revision = "sessionconfirmed20261211"
+down_revision = "opspicture20261210"
 branch_labels = None
 depends_on = None
 
