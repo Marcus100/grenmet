@@ -137,6 +137,14 @@ async def sync_target(gateway: SeatGateway, target: SeatTarget) -> bool | None:
     )
     if not price_id or not base_price_id:
         return None
+    if price_id == base_price_id:
+        # The per-login item would be the base item: writing it would set the base
+        # quantity to the seat count.
+        logger.error(
+            "Seat sync misconfigured: the extra-login price id equals the base price id",
+            extra={"target_id": target.stripe_subscription_id},
+        )
+        return None
     return await run_in_threadpool(
         gateway.sync_extra_login_quantity,
         stripe_subscription_id=target.stripe_subscription_id,

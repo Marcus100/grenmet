@@ -266,8 +266,10 @@ class _Items:
     ) -> None:
         self.calls.append(("update", item_id, params, options))
 
-    def delete(self, item_id: str, *, options: dict[str, Any]) -> None:
-        self.calls.append(("delete", item_id, options))
+    def delete(
+        self, item_id: str, params: dict[str, Any], options: dict[str, Any]
+    ) -> None:
+        self.calls.append(("delete", item_id, params, options))
 
 
 def _adapter(
@@ -352,7 +354,12 @@ def test_adapter_creates_the_item_when_missing(monkeypatch: pytest.MonkeyPatch) 
     assert changed is True
     kind, params, options = _write(calls)
     assert kind == "create"
-    assert params == {"subscription": "sub_test_1", "price": EXTRA_PRICE, "quantity": 2}
+    assert params == {
+        "subscription": "sub_test_1",
+        "price": EXTRA_PRICE,
+        "quantity": 2,
+        "proration_behavior": "create_prorations",
+    }
     assert options["idempotency_key"].startswith("app-seats-sub_test_1-0-2-")
 
 
@@ -360,7 +367,11 @@ def test_adapter_updates_and_deletes(monkeypatch: pytest.MonkeyPatch) -> None:
     gateway, calls = _adapter(monkeypatch, [NEW_BASE, _item(1)])
     assert _sync(gateway, 3)
     kind, item_id, params, options = _write(calls)
-    assert (kind, item_id, params) == ("update", "si_test_extra", {"quantity": 3})
+    assert (kind, item_id, params) == (
+        "update",
+        "si_test_extra",
+        {"quantity": 3, "proration_behavior": "create_prorations"},
+    )
     assert options["idempotency_key"].startswith("app-seats-sub_test_1-1-3-")
 
     gateway, calls = _adapter(monkeypatch, [NEW_BASE, _item(1)])
@@ -497,3 +508,38 @@ async def test_each_run_starts_one_subscription_further_along(
 
     firsts = [gateway.order[0], gateway.order[3], gateway.order[6]]
     assert len(set(firsts)) == 3
+
+
+def test_adapter_states_proration_on_create_update_and_delete(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    gateway, calls = _adapter(monkeypatch, [NEW_BASE])
+    assert _sync(gateway, 2)
+    assert _write(calls)[1]["proration_behavior"] == "create_prorations"
+    gateway, calls = _adapter(monkeypatch, [NEW_BASE, _item(1)])
+    assert _sync(gateway, 3)
+    assert _write(calls)[2]["proration_behavior"] == "create_prorations"
+    gateway, calls = _adapter(monkeypatch, [NEW_BASE, _item(1)])
+    assert _sync(gateway, 0)
+    assert _write(calls)[2] == {"proration_behavior": "create_prorations"}
+
+
+async def test_an_extra_login_price_equal_to_the_base_price_is_refused(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(
+        billing_settings,
+        "STRIPE_PRICES",
+        {f"{PLAN}-extra-login:XCD": BASE_PRICE, f"{PLAN}:XCD": BASE_PRICE},
+    )
+    await _business(db_async, logins=3)
+    gateway = FakeSeatGateway()
+
+    with caplog.at_level("ERROR"):
+        result = await seat_sync.reconcile_bookings_seats(db_async, gateway)
+
+    assert (result.unconfigured, result.changed) == (1, 0)
+    assert gateway.order == []
+    assert "misconfigured" in caplog.text

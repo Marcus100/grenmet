@@ -28,6 +28,10 @@ LIVE_EVENT_REFUSAL = "Live mode is on: only live-mode Stripe events are accepted
 
 logger = logging.getLogger(__name__)
 
+#: A mid-period seat change is prorated onto the next invoice (owner-visible choice,
+#: #2898), stated rather than left to Stripe's default.
+PRORATION = "create_prorations"
+
 #: Off (the default): only Stripe TEST keys may call Stripe (ADR-0027).
 #: On (BILLING_STRIPE_LIVE_ENABLED, ADR-0065 "Going live"): only LIVE keys may.
 TEST_KEY_PREFIX = "sk_test_"
@@ -349,10 +353,14 @@ class StripeSdkGateway:
                 )
             }
             if item is not None and quantity == 0:
-                client.v1.subscription_items.delete(item["id"], options=options)
+                client.v1.subscription_items.delete(
+                    item["id"], {"proration_behavior": PRORATION}, options
+                )
             elif item is not None:
                 client.v1.subscription_items.update(
-                    item["id"], {"quantity": quantity}, options
+                    item["id"],
+                    {"quantity": quantity, "proration_behavior": PRORATION},
+                    options,
                 )
             else:
                 client.v1.subscription_items.create(
@@ -360,6 +368,7 @@ class StripeSdkGateway:
                         "subscription": stripe_subscription_id,
                         "price": price_id,
                         "quantity": quantity,
+                        "proration_behavior": PRORATION,
                     },
                     options,
                 )
