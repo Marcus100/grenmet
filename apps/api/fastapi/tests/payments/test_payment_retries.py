@@ -230,10 +230,10 @@ async def test_a_retry_after_a_provider_timeout_does_not_refund_twice(
 # --- webhooks ---------------------------------------------------------------------------
 
 
+@pytest.mark.usefixtures("stripe_env")
 async def test_a_checkout_completed_delivered_twice_at_once_credits_once(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
-    stripe_env: StripeStub,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Sequential replays are covered in ``test_payments.py`` and out-of-order

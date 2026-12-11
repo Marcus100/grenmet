@@ -46,6 +46,27 @@ async def test_a_raced_visit_retry_returns_the_filed_visit(
     assert raced.json()["id"] == first.json()["id"]
 
 
+async def test_a_raced_visit_retry_after_the_first_is_completed(
+    api: Callable[..., httpx.AsyncClient],
+    accounts: Accounts,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ids = await _roster(api, accounts)
+    token = await _area_code(api, 10)
+    body = {"qrToken": token, "idempotencyKey": KEY}
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        first = await client.post(f"{BASE}/me/visits", json=body)
+        done = await client.post(f"{BASE}/me/visits/{first.json()['id']}/complete")
+        _miss_once(service, "_replay_visit", monkeypatch)
+        raced = await client.post(f"{BASE}/me/visits", json=body)
+        listed = (await client.get(f"{BASE}/me/visits")).json()
+    assert done.status_code == 200, done.text
+    # No second open visit: the lost unique index answers with the filed one.
+    assert raced.status_code == 201, raced.text
+    assert raced.json()["id"] == first.json()["id"]
+    assert len(listed) == 1
+
+
 async def test_a_raced_report_retry_returns_the_filed_report(
     api: Callable[..., httpx.AsyncClient],
     accounts: Accounts,

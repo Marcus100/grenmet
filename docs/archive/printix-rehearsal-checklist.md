@@ -1,5 +1,7 @@
 # Printix rehearsal and event checklist
 
+> Archived 2026-12-11: the 26 Dec 2026 event is off (#2538, owner decision 7 Dec 2026); current source: [printix onboarding](../operations/printix-onboarding.md).
+
 **Status:** Archived (11 Dec 2026). The 26 Dec 2026 event is off and the 15-27 Dec freeze is lifted (#2538, owner decision 7 Dec 2026). Kept for the Barrels Events ticket scanner.  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-12-06
@@ -16,7 +18,7 @@ sign-in: their phone is paired with a gate code.
 For the week before, the paper fallback, escalation, rollback and the close-out, use the
 [event-day runbook](printix-event-day-runbook.md).
 
-Use the [operations brief pilot](./printix-operations-brief-pilot.md) to compare
+Use the [operations brief pilot](printix-operations-brief-pilot.md) to compare
 readiness and closeout summaries from recorded rehearsal evidence.
 
 ## Before the day
@@ -24,7 +26,7 @@ readiness and closeout summaries from recorded rehearsal evidence.
 ### 1. Access (a Barrels administrator)
 
 - [ ] Give the organisation and each person their access. Follow
-      [printix-onboarding.md](printix-onboarding.md): admin.barrels.gd, the Printix
+      [printix-onboarding.md](../operations/printix-onboarding.md): admin.barrels.gd, the Printix
       organisation, App access, then "Printix access" and "Add person to Printix".
 - [ ] Each person has a Barrels account and **adds an authenticator** at
       auth.barrels.gd/security. Without one, sign-in at the scanner is refused.

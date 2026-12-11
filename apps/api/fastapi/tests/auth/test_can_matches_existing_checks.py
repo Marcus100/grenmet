@@ -286,9 +286,7 @@ async def test_acting_on_a_person_has_pinned_answers(db_async: AsyncSession) -> 
                 db_async,
                 people[holder],
                 KEY,
-                scope=AccessScope(
-                    target_user_id=target_user.id, allow_self=allow_self
-                ),
+                scope=AccessScope(target_user_id=target_user.id, allow_self=allow_self),
             )
             is expected
         ), (holder, target, allow_self)
@@ -421,9 +419,7 @@ async def test_holders_whose_employment_ended_match(db_async: AsyncSession) -> N
         )
         answers.append(expected_org)
         assert (
-            await can(
-                db_async, person, KEY, organisation="gaa", scope=AccessScope()
-            )
+            await can(db_async, person, KEY, organisation="gaa", scope=AccessScope())
             == expected_org
         )
         assert (
