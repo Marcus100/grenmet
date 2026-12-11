@@ -904,7 +904,10 @@ function disarm(gh, report) {
 /** Disarms auto-merge; a PR that is still queued must be removed by hand. */
 function disarmedNote(gh, report) {
   const note = disarm(gh, report);
-  return queueState(gh, report)?.queued
+  const state = queueState(gh, report);
+  if (state === null)
+    return `${note}; the merge queue could not be read, check by hand whether the PR is still queued and remove it if so`;
+  return state.queued
     ? `${note}; the PR is still queued, remove it from the merge queue by hand now`
     : note;
 }

@@ -58,6 +58,7 @@ const NOT_CONFIRMED_QUEUED = /NOT CONFIRMED: the PR head is b{40}/u;
 const STILL_QUEUED =
   /the PR is still queued, remove it from the merge queue by hand/u;
 const REVIEWED_HINT = /land\.mjs 7 --head <reviewed sha>/u;
+const QUEUE_UNREADABLE = /the merge queue could not be read, check by hand/u;
 const READY = /^READY$/mu;
 const DISABLED_OK = /auto-merge was disabled/u;
 const ARMED =
@@ -650,6 +651,13 @@ test("a merged or queued head that is not the reviewed head is never reported as
   });
   assert.equal(pushed.exitCode, EXIT.MERGE_UNCONFIRMED);
   assert.match(pushed.text, STILL_QUEUED);
+  const unreadable = land(["7", "--merge"], {
+    graphqlFails: true,
+    queue: { forever: true, polls: 3 },
+    queuedHead: OLD,
+  });
+  assert.equal(unreadable.exitCode, EXIT.MERGE_UNCONFIRMED);
+  assert.match(unreadable.text, QUEUE_UNREADABLE);
   assert.match(land(["7"], { alreadyQueued: true }).text, REVIEWED_HINT);
 });
 
