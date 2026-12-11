@@ -97,14 +97,14 @@ switch). Missing:
      owner confirms them with the salon; the salon then maintains them in
      `/studio/settings`.
    - Checklist, verification commands and owner or agent split (A1.3):
-     [babydoll-bookings-cutover.md](../operations/babydoll-bookings-cutover.md).
+     [babydoll-bookings-cutover.md](../archive/babydoll-bookings-cutover.md).
 4. **Cutover runbook** (14 Nov 2026: the `BABYDOLL_ONLINE_BOOKING` switch no
    longer exists; the step is now to point the site's Book buttons at
    `bookings.barrels.gd/babydoll-beauty-bar`): salon re-enters
    upcoming appointments in `/studio`, retire the Acuity link the same day,
    watch the first week's bookings and emails.
    - Runbook, week-one watch list and rollback (A1.4):
-     [babydoll-bookings-cutover.md](../operations/babydoll-bookings-cutover.md#3-cutover-runbook).
+     [babydoll-bookings-cutover.md](../archive/babydoll-bookings-cutover.md#3-cutover-runbook).
 5. **Deposits later**: keep `deposit_minor = 0` on every service until a
    provider is approved, then switch on per service.
 

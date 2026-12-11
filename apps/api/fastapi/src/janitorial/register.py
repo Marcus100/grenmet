@@ -6,11 +6,20 @@ Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, Mount, PermissionDef
+from src.domain_manifest import Domain, EventDef, Mount, PermissionDef
 
 DOMAIN = Domain(
     name="janitorial",
     mounts=(Mount("janitorial.janitorial", "src.janitorial.router:router"),),
+    # The notification for a new problem report (``notifications.py``).
+    registrations=("src.janitorial.notifications",),
+    # Published after the janitorial commit (``events.py``).
+    events=(
+        EventDef("janitorial.visit_recorded", "src.janitorial.events:VisitRecorded"),
+        EventDef(
+            "janitorial.problem_reported", "src.janitorial.events:ProblemReported"
+        ),
+    ),
     permissions=(
         # Janitorial — cleaning programme (admin portal, janitor app). Where a user
         # may act is further limited by building grants (src/janitorial/access.py).

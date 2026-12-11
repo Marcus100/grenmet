@@ -45,7 +45,7 @@ September 2026 execution followed the
 (archived). Earlier Janitor → Bus → PWA sequencing below remains historical
 context where it conflicts with the current focus above or with
 [ADR-0079](../adr/0079-airport-and-met-ecosystem.md).
-The [readiness ledger](../operations/launch-readiness-coverage.md) holds current
+The [readiness ledger](../archive/launch-readiness-coverage.md) holds current
 journey evidence; HR/People implementation is assigned to a separate model.
 
 This plan coordinates Barrels delivery for GAA while keeping two programmes
@@ -96,7 +96,7 @@ acceptance gate pass.
 
 ### Workstream register
 
-The [GMS operating baseline](../operations/gms-operating-baseline.md) records
+The [GMS operating baseline](../archive/gms-operating-baseline.md) records
 user-confirmed practice as of 2026-09-10 and the ordered acceptance checklist.
 It distinguishes operational practice from repository implementation and
 unverified deployment. DigitalOcean is the interim hosting choice until an AWS
@@ -163,7 +163,7 @@ Detailed requirements remain in the GMS
 
 ### Masterlist evidence for existing workstreams
 
-The [GMS masterlist adoption brief](../operations/gms-masterlist-adoption.md)
+The [GMS masterlist adoption brief](../archive/gms-masterlist-adoption.md)
 provides an extracted 85-entry institutional document inventory, candidate
 procedure crosswalk and bounded delivery slices for document control,
 product traceability, handover and corrective actions. Use it to refine the

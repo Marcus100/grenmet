@@ -3266,6 +3266,76 @@
         }
       }
     },
+    "/api/v1/auth/org/roles": {
+      "get": {
+        "tags": [
+          "roles"
+        ],
+        "summary": "List the roles you may assign in an organisation",
+        "description": "Needs `auth.roles.read` for the organisation (403 otherwise). Lists only ordinary roles within the caller's own delegation ceiling there, the same rule a role assignment is checked against, so it never shows a role the caller could not grant. Superusers see every ordinary role.",
+        "operationId": "authListAssignableRoles",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Roles returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolesPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/permissions": {
       "get": {
         "tags": [
@@ -83066,7 +83136,7 @@
           "staff-setup"
         ],
         "summary": "Invalidate staff credential and revoke access",
-        "description": "Invalidate staff credential and revoke access. Needs hr.setup.manage for the organisation; superusers may act for any organisation. Offboarding a superuser needs a superuser whose session passed two-step sign-in (403 otherwise). The last active superuser cannot be offboarded (409, generic text). Offboarding someone who holds a console role needs a fresh console step-up (403).",
+        "description": "Invalidate staff credential and revoke access. Needs hr.staff.offboard for the organisation; superusers may act for any organisation. Offboarding a superuser needs a superuser whose session passed two-step sign-in (403 otherwise). The last active superuser cannot be offboarded (409, generic text). Offboarding someone who holds a console role needs a fresh console step-up (403).",
         "operationId": "hrOffboardStaff",
         "security": [
           {
@@ -84014,7 +84084,7 @@
           "staff-setup"
         ],
         "summary": "Approve a verified staff registration",
-        "description": "Administrator approves a registration after email verification or completed administrator-mediated activation and staff membership linkage. Grants only the staff role; elevated roles remain separately managed. Needs hr.setup.manage for the organisation; superusers may act for any organisation.",
+        "description": "Administrator approves a registration after email verification or completed administrator-mediated activation and staff membership linkage. Grants only the staff role; elevated roles remain separately managed. Needs hr.staff.approve_registration for the organisation; superusers may act for any organisation.",
         "operationId": "hrApproveStaffRegistration",
         "security": [
           {
@@ -84542,7 +84612,7 @@
           "staff-setup"
         ],
         "summary": "Import missing GMS reference data",
-        "description": "Add only missing GMS reference data atomically; preserve existing records and reject conflicts. Needs hr.setup.manage for the organisation; superusers may act for any organisation.",
+        "description": "Add only missing GMS reference data atomically; preserve existing records and reject conflicts. Needs hr.catalogue.apply for the organisation; superusers may act for any organisation.",
         "operationId": "hrImportCatalogue",
         "security": [
           {
@@ -150652,6 +150722,27 @@
         },
         "type": "object",
         "title": "RoleUpdate"
+      },
+      "RolesPublic": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/RolePublic"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "count"
+        ],
+        "title": "RolesPublic"
       },
       "RosterAssignmentBulkCreate": {
         "properties": {

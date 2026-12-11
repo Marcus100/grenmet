@@ -31,7 +31,7 @@ const ACCOUNT_HOME = "http://account.e2e.test/";
 const password = (page: Page) =>
   page.getByRole("textbox", { name: "Password" });
 
-test.describe("Sign-in page", { tag: "@journey-sign-in" }, () => {
+test.describe("Sign-in page", { tag: ["@journey-sign-in", "@smoke"] }, () => {
   test("code-first — the emailed code is offered before the password", async ({
     page,
   }) => {

@@ -85,6 +85,7 @@ export { authIssueSignInSetup } from "./authIssueSignInSetup.js";
 export { authJoinAccountApp } from "./authJoinAccountApp.js";
 export { authLeaveAccountApp } from "./authLeaveAccountApp.js";
 export { authListAccountApps } from "./authListAccountApps.js";
+export { authListAssignableRoles } from "./authListAssignableRoles.js";
 export { authListPasskeys } from "./authListPasskeys.js";
 export { authListSuperuserInvitations } from "./authListSuperuserInvitations.js";
 export { authLoginAccessToken } from "./authLoginAccessToken.js";

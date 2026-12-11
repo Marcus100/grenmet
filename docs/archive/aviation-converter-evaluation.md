@@ -1,5 +1,7 @@
 # Aviation converter evaluation
 
+> Archived 2026-12-11: evaluation of 23 to 24 Sep 2026; the converter was not adopted and eRegister encodes IWXXM itself (`src/eregister/iwxxm.py`); current source: [eRegister WMO conformance](../operations/eregister-wmo-conformance.md).
+
 **Status:** Active reference  
 **Owner:** GMS (operational content); maintained by Barrels Grenada  
 **Last updated:** 2026-09-24
