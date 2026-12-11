@@ -111,8 +111,9 @@ so it has no `VISITOR_IP_PROXY_HOPS` to set. The weather droplet
    never caches) or an `Origin` header (cross-origin browser calls get
    per-origin CORS headers that Cloudflare would otherwise share). The flight
    board is the one exception to the `Origin` bypass: MBIA's browser always
-   sends it, so that path is cached per origin (a custom cache key with the
-   `Origin` header) and the API answers `Vary: Origin` (tested in
+   sends it, so that path is cached per origin: Cloudflare's default cache key
+   already includes the `Origin` header (a custom key cannot add it, and custom-key
+   headers are Enterprise only), and the API answers `Vary: Origin` (tested in
    `tests/flights`). Edge time comes from the origin: every other response
    sends `s-maxage=60` (the flight board 120)
    (browsers revalidate within a minute too), and anything without
@@ -647,3 +648,9 @@ order below.
 - The expressions above were read from this document, not the live zone. The first
   plan against a saved copy of the live rules shows every field that differs; review
   it before `--apply`.
+- **After applying to production, check the flight board per origin** (read-only):
+  send `curl -sD- -o/dev/null -H "Origin: <allowed origin A>" https://api.barrels.gd/api/v1/flights/board`
+  twice, then the same with a second allowed origin B and with a disallowed origin.
+  Each answer must carry its own `Access-Control-Allow-Origin` (A, B, none); a
+  disallowed origin must never receive A's header, and MBIA's answer must not change
+  after the disallowed request. Run each twice to see `cf-cache-status: HIT` on the second.

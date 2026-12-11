@@ -459,7 +459,6 @@ test("storm exception: exactly the public feeds, signed-out GETs only, origin de
       edge_ttl: { mode: "bypass_by_default" },
       browser_ttl: { mode: "bypass_by_default" },
       // Origin is only ever stored for the flight board (see its own test).
-      cache_key: { custom_key: { header: { include: ["origin"] } } },
     });
     // The push sign-up (GET returns a key, POST/DELETE change data), sign-up
     // forms and staff CAP routes stay out.
@@ -816,11 +815,10 @@ test("the flight board is edge-cacheable on the API host: signed-out GETs, origi
     // The edge keeps what the origin says (s-maxage=120, stale-while-revalidate=300); no header, no cache.
     assert.equal(storm.action_parameters.edge_ttl.mode, "bypass_by_default");
     assert.equal(storm.action_parameters.cache, true);
-    // MBIA's browser always sends Origin: the board is cached per Origin (custom key),
-    // and every other storm path still bypasses on Origin.
-    assert.deepEqual(storm.action_parameters.cache_key, {
-      custom_key: { header: { include: ["origin"] } },
-    });
+    // MBIA's browser always sends Origin: the board is cached per Origin by the default
+    // cache key (no custom key: header keys are Enterprise only), and every other
+    // storm path still bypasses on Origin.
+    assert.equal(storm.action_parameters.cache_key, undefined);
     assert.ok(
       storm.expression.includes(
         '(any(lower(http.request.headers.names[*])[*] == "origin") and not http.request.uri.path eq "/api/v1/flights/board")'

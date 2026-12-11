@@ -27,7 +27,7 @@ Rules run in order and a later match wins, so the five rules are:
      only when the origin's Cache-Control says so (each handler sends
      s-maxage=60 or less); never with a session cookie, an Authorization header
      or an Origin header (cross-origin calls get per-origin CORS headers), except the flight board,
-     which is cached per Origin (custom cache key header, the API's Vary: Origin).
+     which is cached per Origin (the default cache key includes Origin; the API sends Vary: Origin).
 Runbooks: docs/operations/cloudflare-proxy.md, docs/operations/cloudflare-storm-cache.md.
 """
 
@@ -177,9 +177,9 @@ def rules(environment):
                 # The origin's s-maxage (60 s or less) is the edge time; no header, no cache.
                 "edge_ttl": {"mode": "bypass_by_default"},
                 "browser_ttl": {"mode": "bypass_by_default"},
-                # Only the flight board is ever stored with an Origin; the key keeps each
-                # origin's CORS headers apart. Cookies are not part of the key.
-                "cache_key": {"custom_key": {"header": {"include": ["origin"]}}},
+                # Only the flight board is ever stored with an Origin. The default cache
+                # key already includes the Origin header; a custom key could not (headers
+                # in a custom key are Enterprise only).
             },
             "enabled": True,
         },
