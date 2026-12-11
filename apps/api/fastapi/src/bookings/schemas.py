@@ -875,12 +875,18 @@ class BookingServiceUpdate(BaseModel):
     )
 
     @field_validator(
-        "active", "is_add_on", "also_add_on", "new_clients_only", "price_varies"
+        "active",
+        "is_add_on",
+        "also_add_on",
+        "new_clients_only",
+        "price_varies",
+        "price_minor",
+        "deposit_minor",
     )
     @classmethod
-    def _not_null(cls, value: bool | None) -> bool | None:
-        # Leaving a flag out keeps it; an explicit null would write NULL to a
-        # NOT NULL column.
+    def _not_null[T](cls, value: T | None) -> T:
+        # Leaving a field out keeps it; an explicit null would write NULL to a
+        # NOT NULL column (or fail the deposit-versus-price check with a 500).
         if value is None:
             raise ValueError("Leave the field out to keep it; null is not allowed")
         return value

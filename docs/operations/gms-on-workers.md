@@ -1,9 +1,16 @@
 # GMS weather site on Cloudflare Workers: runbook
 
-**Status:** Built. `deploy-gms-workers.yml` deploys the staging Worker when `staging` moves (first successful run 10 Dec 2026); the production Worker and the custom domains are owner steps, so check Cloudflare for which origin serves weather.barrels.gd (Docker `web-gms` until the cutover)  
+**Status:** Built, **not for the weather cutover.** `deploy-gms-workers.yml` deploys the staging Worker when `staging` moves (first successful run 10 Dec 2026). The owner decided on 11 Dec 2026 that `weather.barrels.gd` and the other weather hosts stay on the droplets (Docker `web-gms`), as ADR-0073's 10 Dec 2026 amendment says ("Explicitly not moving: ... the weather hosts"; #3636). Only the staff pages of `gms` may move to Workers; the public weather host does not  
 **Owner:** Barrels Grenada engineering (the owner runs the Cloudflare steps)  
 **Last updated:** 2026-12-11  
 **Issue:** #2653 (ADR-0073 phase 3)
+
+> **Decision (11 Dec 2026): weather stays on Docker.** Do not attach a Custom Domain
+> for `weather.barrels.gd` (or `weather.staging.barrels.gd` as a stand-in for a
+> production move) to a Worker. Revisit only after Events and gmsdash have run on
+> Workers for weeks with proven edge caching **and** a storm-day load test of the
+> weather site has passed. Until then, the sections below describe what the Worker
+> build needs and how to verify it on staging; they are not a plan to cut over.
 
 `apps/web/gms` builds for Workers the same way Events and gmsdash do. Read
 [events-on-workers.md](events-on-workers.md) for the background (DNS cutover
@@ -23,7 +30,7 @@ sign-in, so there is no SSO secret.
 - **Storm mode:** alert pages are meant to be cached by the CDN. Confirm on staging that `/alerts/*` shows `cf-cache-status` as expected before the production cutover.
 - Workflow: `.github/workflows/deploy-gms-workers.yml` (staging when the `staging` branch moves, production on a published `v*` release behind the `production` reviewer, manual run from `staging` or a tag). The staging environment has its Cloudflare token (the staging deploy succeeded on 10 Dec 2026); production needs its own.
 
-## Owner steps
+## Owner steps (staging verification only; production cutover is on hold)
 
 1. GitHub environments `staging` and `production`: secret `CLOUDFLARE_API_TOKEN`, variable `CLOUDFLARE_ACCOUNT_ID` (the Events ones if already set), optional variable `SENTRY_DSN_GMS`, existing `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `NEXT_PUBLIC_POSTHOG_KEY`.
 2. Create the buckets:
@@ -38,11 +45,11 @@ sign-in, so there is no SSO secret.
    pnpm exec wrangler secret put TRUSTED_WEB_SECRET   # production
    ```
 4. Run the workflow for staging, then a Cloudflare Access application for `weather.staging.barrels.gd` (replaces Traefik's basic-auth), then the Custom Domain on `gms-web-staging`. Check `/api/health`, home, an alert page, a forecast page, search, the data-request form (Turnstile) and `/runtime-env.js`.
-5. Production: first run the workflow for production from an eligible `v*` tag (a published release, behind the `production` reviewer) and wait for it to succeed, so `gms-web` has an application deployment. Only then attach the Custom Domain `weather.barrels.gd` to `gms-web`, after staging passes, at a quiet hour. Keep Docker `web-gms` for one release.
+5. Production: **on hold.** `weather.barrels.gd` stays on Docker `web-gms`. When the revisit condition above is met, the cutover is an infrastructure-as-code PR (ADR-0073 amendment, ADR-0083): run the production workflow from an eligible `v*` tag first so `gms-web` has an application deployment, then change the host's target at a quiet hour, keeping Docker `web-gms` for one release.
 
 ## Rollback
 
-Remove the Custom Domain from the Worker and re-create the DNS record for `weather.barrels.gd` pointing at the droplet (proxied, as the other web hosts); Docker `web-gms` still answers. Older Worker build: `pnpm exec wrangler rollback --env staging` (no `--env` for production).
+Only relevant once the weather host has been moved (it has not). Remove the Custom Domain from the Worker and re-create the DNS record for `weather.barrels.gd` pointing at the droplet (proxied, as the other web hosts); Docker `web-gms` still answers. Older Worker build: `pnpm exec wrangler rollback --env staging` (no `--env` for production).
 
 ## Not verified
 
