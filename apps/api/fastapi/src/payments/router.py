@@ -268,6 +268,7 @@ async def record_manual_payment(
     intent_id: uuid.UUID,
     payload: schemas.ManualPaymentCreate,
 ) -> Any:
+    await service.require_generic_intent(session, org.organisation_id, intent_id)
     result = await service.record_manual_payment(
         session,
         organisation_id=org.organisation_id,
@@ -305,6 +306,8 @@ async def create_refund(
     idempotency_key: idempotency.RequiredIdempotencyKey,
 ) -> Any:
     async def refund_once() -> tuple[int, dict[str, Any]]:
+        # Inside the idempotent run: a key reused for another payment keeps its 409.
+        await service.require_generic_intent(session, org.organisation_id, intent_id)
         refund = await service.refund_intent(
             session,
             organisation_id=org.organisation_id,
