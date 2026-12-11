@@ -6,7 +6,7 @@ phone never link, and an existing link to another account is never changed.
 """
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -984,7 +984,7 @@ async def test_my_bookings_row_manage_url_opens_the_booking(
 
 
 def test_hold_ends_at_is_the_sweeper_clock_for_unpaid_holds() -> None:
-    created = datetime(2026, 11, 22, 12, 0, 0)
+    created = datetime(2026, 11, 22, 12, 0, 0, tzinfo=UTC)
     held = Booking(status=BookingStatus.PENDING_PAYMENT.value, created_at=created)
     assert public.hold_ends_at(
         held, bookings_settings.DEPOSIT_HOLD_MINUTES
