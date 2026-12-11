@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** GMS (operational content); maintained by Barrels Grenada  
-**Last updated:** 2026-10-30
+**Last updated:** 2026-12-11
 
 This document maps the GMS warning workflow to the current codebase. The strategic warning framework — lifecycle, severity levels, IBF matrix, and content contract — lives in [../operations/warning-ibf-framework.md](../operations/warning-ibf-framework.md). This file is the engineering contract for what is implemented now.
 
@@ -20,7 +20,7 @@ The domain stores:
 - Resources, references, and incidents.
 - XML snapshots.
 - CAP settings and predefined areas.
-- Webhook, MQTT broker (kept, not yet delivering), feed-import, and job-event records.
+- Webhook, MQTT broker (table kept; MQTT is not planned), feed-import, and job-event records.
 - Audit events.
 
 ## Lifecycle
@@ -63,6 +63,11 @@ Supported actions:
 | Expire | `POST /api/v1/cap/alerts/{alert_id}/expire` | `PUBLISHED` | `EXPIRED` | `cap.alert.expire` |
 
 Publishing validates the alert, generates CAP XML, stores a snapshot, queues publish side-effect records, and writes an audit event.
+
+The worker job `expire_cap_alerts` (every five minutes, `src/cap/expiry.py`) moves a
+`PUBLISHED` alert to `EXPIRED` once it has at least one info block and every info
+block has ended. It writes the same `expire` audit action as a manual expiry, with
+no user as the actor, and sends nothing.
 
 ### Linkage to authored bulletins (ADR-0013)
 
@@ -139,7 +144,6 @@ MQTT and WIS2 are not queued. Owner decision (2026-10-30): MQTT is not planned, 
 ## Current Gaps
 
 - MQTT is not planned. WIS2 publishing waits for the local wis2box (see Publish Side Effects).
-- No automated stale-alert expiry job.
 - No alert consistency check across website, XML, RSS, and future channels.
 - Individual SOPs pending formal approval — index and status at [docs/operations/sop-index.md](../operations/sop-index.md).
 
