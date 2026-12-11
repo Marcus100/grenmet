@@ -34,7 +34,7 @@ This document must stay in sync with the code. Do not mark a gap as resolved unt
 
 **Two-step setup in one step (#3084).** `POST /api/v1/auth/users/me/security/2fa/activate` answers `{enabled, recovery_codes}`: a correct code enables two-step and returns eight recovery codes, shown once and stored only as hashes (a wrong code returns none, and counts on the factor lockout as before). A session under ten minutes old on an ordinary account is also marked two-step verified. A privileged account keeps the emailed code unless its session was opened by an emailed code under ten minutes ago (ADR-0059 rules 2 and 4).
 
-**Step-up (ADR-0070 step 2).** `POST /api/v1/auth/sessions/me/step-up` takes `{"code": "<authenticator code>"}` on a `barrels-admin` session that already passed two-step sign-in and answers `{step_up_verified_at, expires_at}`. Recovery codes are refused (400 or 422); wrong codes count on the sign-in factor lockout (429 when locked). Each success and failure is audited (`step_up`, `step_up_failed`). For `AUTH_STEP_UP_MAX_AGE_MINUTES` (default 10) after that, these superuser actions are allowed; otherwise they answer 403 with body `{"detail": ..., "code": "step_up_required"}`: feature flag create, change and delete; superuser invitation create and revoke; `POST /organisations/admin/api-keys/{id}/revoke`; site create and update that set a Turnstile secret; `POST /payments/admin/payouts`; the platform fee route; WiPay live approval; the access rule (ADR-0070, 2 Dec 2026): `PUT /organisations/{id}/apps/{key}`, `PATCH /organisations/{id}` when it sends `status`, `POST /organisations/{id}/verify` and `/unverify`, the member writes under `/organisations/{id}/admin/members`, the two Printix member-access writes (`PUT /printix/admin/organisations/{id}/members/{membership}/access`, `POST /printix/admin/organisations/{id}/members`), and organiser approval (`POST /admin/moderation/organisers/{id}/approve`, `PATCH /events/moderation/organisers/{id}`); also `POST /printix/admin/events` when it sends an `organisation_id`, `POST /printix/admin/events/{id}/pairings` and `POST /printix/admin/events/{id}/organisation`, and, for a superuser, `PATCH /auth/users/{id}` beyond names and titles and `DELETE /auth/users/{id}` (delegated `user.manage` holders are never asked on the user routes; the GMS portal's own session is exempt only for a `PATCH` that sends nothing but `is_active`, `cms_access` and names, and `DELETE` always needs a real step-up). Plain organisation edits (name, slug, kind), organisation create and organiser rejection stay ungated. Role definition writes (`/auth/roles` POST, PATCH, DELETE; `PUT /hr/setup/roles/{id}`) and role assignment create, update and revoke ask only superusers. A delegated non-superuser manager (`user.manage`) is never asked. A superuser on the GMS portal's own session (`gaa-admin`) is exempt until ADR-0070 step 6 (#2274), but only for a `PATCH` with no fields beyond `is_active`, `cms_access` and names; `DELETE` always needs a real step-up on a console session, and so does a `PATCH` that sets `is_active: true` on an inactive account holding a console role or being a superuser (assignment or plain link; deactivation leaves them in place, #3453); a superuser on any other app's session or a sid-less token gets 403 `step_up_required`. Clients show a code form, call the step-up route, then repeat the action themselves.
+**Step-up (ADR-0070 step 2).** `POST /api/v1/auth/sessions/me/step-up` takes `{"code": "<authenticator code>"}` on a `barrels-admin` session that already passed two-step sign-in and answers `{step_up_verified_at, expires_at}`. Recovery codes are refused (400 or 422); wrong codes count on the sign-in factor lockout (429 when locked). Each success and failure is audited (`step_up`, `step_up_failed`). For `AUTH_STEP_UP_MAX_AGE_MINUTES` (default 10) after that, these superuser actions are allowed; otherwise they answer 403 with body `{"detail": ..., "code": "step_up_required"}`: feature flag create, change and delete; superuser invitation create and revoke; `POST /organisations/admin/api-keys/{id}/revoke`; site create and update that set a Turnstile secret; `POST /payments/admin/payouts`; the platform fee route; WiPay live approval; the access rule (ADR-0070, 2 Dec 2026): `PUT /organisations/{id}/apps/{key}`, `PATCH /organisations/{id}` when it sends `status`, `POST /organisations/{id}/verify` and `/unverify`, the member writes under `/organisations/{id}/admin/members`, the two Printix member-access writes (`PUT /printix/admin/organisations/{id}/members/{membership}/access`, `POST /printix/admin/organisations/{id}/members`), and organiser approval (`POST /admin/moderation/organisers/{id}/approve`, which a holder of the global key `events.organisers.approve` also reaches with an MFA session and a fresh step-up, as does a holder of `app_waitlists.app_open.send` for the app-open send; superusers hold both; `PATCH /events/moderation/organisers/{id}`); also `POST /printix/admin/events` when it sends an `organisation_id`, `POST /printix/admin/events/{id}/pairings` and `POST /printix/admin/events/{id}/organisation`, and, for a superuser, `PATCH /auth/users/{id}` beyond names and titles and `DELETE /auth/users/{id}` (delegated `user.manage` holders are never asked on the user routes; the GMS portal's own session is exempt only for a `PATCH` that sends nothing but `is_active`, `cms_access` and names, and `DELETE` always needs a real step-up). Plain organisation edits (name, slug, kind), organisation create and organiser rejection stay ungated. Role definition writes (`/auth/roles` POST, PATCH, DELETE; `PUT /hr/setup/roles/{id}`) and role assignment create, update and revoke ask only superusers. A delegated non-superuser manager (`user.manage`) is never asked. A superuser on the GMS portal's own session (`gaa-admin`) is exempt until ADR-0070 step 6 (#2274), but only for a `PATCH` with no fields beyond `is_active`, `cms_access` and names; `DELETE` always needs a real step-up on a console session, and so does a `PATCH` that sets `is_active: true` on an inactive account holding a console role or being a superuser (assignment or plain link; deactivation leaves them in place, #3453); a superuser on any other app's session or a sid-less token gets 403 `step_up_required`. Clients show a code form, call the step-up route, then repeat the action themselves.
 
 Role assignment responses include `authority_assignment_id` (null for explicit grants) and `is_effective`, which list/get calculate from live authority and expiry. Revoking authority disables its dependent grants immediately. See [department authority](../hr/department-authority.md) for scope and audit rules.
 
@@ -230,7 +230,7 @@ site key), never a secret. Superusers manage sites through
 
 - "Now open" mail for a launched app (additive, #2495): `POST /api/v1/subscriptions/admin/app-open/{app_id}`
   (`subscriptionsSendAppOpen`, body `{dry_run}` default true, 200 `{app_id, dry_run, to_send, already_sent, suppressed, queued}`).
-  Superuser with a step-up (ADR-0070). Mails each confirmed, unsuppressed address on the app's notify list once, through the
+  Needs `app_waitlists.app_open.send` (every superuser holds it) and a step-up (ADR-0070). Mails each confirmed, unsuppressed address on the app's notify list once, through the
   worker's outbox drain. 409 while the app is not in `LAUNCHED_APPS`, and 409 while a send for that app is still queued. Every call is audited.
 - Notify me when a coming-soon app opens (additive, #2475): `POST /api/v1/subscriptions/public/apps/{app_id}/notify`
   (`subscriptionsNotifyWhenAppOpens`, body `{email, turnstile_token}`, 202 with the same reply for every address).
@@ -697,8 +697,8 @@ their own host-only cookie. All routes are public and rate-limited:
 | `POST /api/v1/auth/account/apps` | List single sign-on apps with `joined` and `can_leave`; body is the auth.barrels.gd account `session_token` (an app session gets 401) |
 | `POST /api/v1/auth/account/apps/{app}/join` · `/leave` | Join (default role) or leave (remove it and end that app's sessions only) a self sign-up app; `leave` returns `still_has_access` when another role keeps access; staff apps return 403 |
 | `POST /api/v1/auth/apps/{app}/phone/link/start` · `/verify` | Signed-in member links a phone number |
-| `POST /api/v1/auth/apps/{app}/handoff` | Single sign-on (ADR-0017): auth's server swaps the account session plus a `state` for a one-use, 60-second code and the app's `callback_url`. A self-service app gets its code with no join step (the default role is granted at redeem, #3081); a staff app answers 409 "Request access" until `join: true`; 403 = no access |
-| `POST /api/v1/auth/apps/{app}/handoff/redeem` | The app's server swaps `code`, `state` and its `client_secret` for a new session in that app only |
+| `POST /api/v1/auth/apps/{app}/handoff` | Single sign-on (ADR-0017): auth's server swaps the account session plus a `state` for a one-use, 60-second code and the app's `callback_url`. A public client (phone app, ADR-0086) also sends `code_challenge` (S256, 43 characters), `code_challenge_method: "S256"` and a registered `redirect_uri`: 400 when any is missing, `plain`, or the URI is not an exact registry match (the schema refuses `plain` with 422); `callback_url` is then that URI. A self-service app gets its code with no join step (the default role is granted at redeem, #3081); a staff app answers 409 "Request access" until `join: true`; 403 = no access |
+| `POST /api/v1/auth/apps/{app}/handoff/redeem` | The app's server swaps `code`, `state` and its `client_secret` for a new session in that app only (401 for a wrong or missing secret). A public client (ADR-0086) sends `code_verifier` and the same `redirect_uri` instead of a secret and gets the same `SessionLoginResponse` as email-code verify; a missing verifier or redirect URI is 400 and leaves the code usable, while a wrong verifier, state, redirect URI or app is 400 and spends it |
 
 Responses are `SessionLoginResponse`. Access tokens from these sessions carry an
 `app` claim: staff routes return 401 for them, and app routes accept only their own
@@ -1013,8 +1013,11 @@ that the worker turns into notifications; no endpoint is involved.
 Admin moderation (zone `admin`, staff session): `GET /admin/moderation/organisers`
 (`?status=pending|approved|rejected`, paginated; `page` is 1 to 1000000 like the shared pagination, otherwise 422) and `GET /admin/moderation/organisers/{organisation_id}`
 (case with owners, listing counts and verification history) are open to superusers and
-`events.moderate` holders; `POST .../approve` and `POST .../reject` (reason required)
-need an MFA superuser and go through `organisations.service.admin_set_verified`
+`events.moderate` holders; `POST .../reject` (reason required) needs an MFA superuser.
+`POST .../approve` needs the global key `events.organisers.approve` (superusers hold it) and
+a fresh step-up (a non-superuser holder also needs an MFA session); it is refused with 403
+for a member of the organisation and 409 for a rejected organiser unless the caller is a
+superuser. Both go through `organisations.service.admin_set_verified`
 (409 on a repeat decision, audit entry with the actor, `organiser.approved` /
 `organiser.rejected` outbox row). A rejected organiser's owners or admins send
 `POST /events/manage/organiser/resubmit` to return to `pending` (409 otherwise).
@@ -1611,7 +1614,7 @@ does not persist customers/subscriptions or provision paid access yet.
 
 | Endpoint | Authentication | Contract |
 | --- | --- | --- |
-| `POST /api/v1/billing/checkout-sessions` | Bearer token required | Creates a Stripe Checkout Session in `subscription` mode and returns `{"id":"cs_...","url":"https://checkout.stripe.com/..."}`. Test-only: 503 while `BILLING_STRIPE_LIVE_ENABLED` is on (ADR-0065) |
+| `POST /api/v1/billing/checkout-sessions` | Bearer token required | Creates a Stripe Checkout Session in `subscription` mode and returns `{"id":"cs_...","url":"https://checkout.stripe.com/..."}`. Test-only legacy route: 503 while `BILLING_STRIPE_LIVE_ENABLED` is on (ADR-0065); plan billing uses `POST /billing/org/subscriptions/checkout` |
 
 The Checkout Session associates the authenticated user with Stripe using
 `client_reference_id` plus `user_id` metadata on both the Session and resulting
@@ -1677,8 +1680,9 @@ price. Premium features and keys may be added (additive).
 ### Barrels app subscriptions (ADR-0065)
 
 Barrels sells its own app plans (first plan: `bookings-monthly`, flat XCD 30.00 a month until the new price list is wired to Stripe, #2898)
-through Stripe Billing. Test mode only: a live Stripe key is refused with 503
-before any request is sent. Access is gated by the organisation role alone: an
+through Stripe Billing. Live money is intended for Bookings (ADR-0065, 11 Dec 2026
+amendment): `BILLING_STRIPE_LIVE_ENABLED=false` (default, and staging) accepts only test keys
+and refuses a live key with 503 before any request is sent; `true` accepts only live keys. Access is gated by the organisation role alone: an
 organisation admin or owner passes whether or not they are a superuser, and no
 global permission key applies. A member gets 403, and an organisation the caller
 does not belong to gets 404 (a superuser outside the organisation gets 404 too).
@@ -3620,8 +3624,8 @@ an account deletes its photo row (`ON DELETE CASCADE`) and its stored files.
 `/webhooks-out/org/*` (owner or admin of an organisation entitled to `webhooks`):
 `POST`/`GET /endpoints`, `PATCH`/`DELETE /endpoints/{endpoint_id}`,
 `POST .../rotate-secret`, `POST .../test`, `GET .../deliveries` and
-`GET /event-types`; superusers also get `GET /webhooks-out/admin/endpoints` and
-`POST .../{endpoint_id}/disable`. The signing secret (`whsec_...`) appears only in
+`GET /event-types`; holders of `webhooks.admin.read` and `webhooks.admin.disable` (every superuser) also get
+`GET /webhooks-out/admin/endpoints` and `POST .../{endpoint_id}/disable`. The signing secret (`whsec_...`) appears only in
 the create and rotate responses. Receivers get `POST` JSON
 `{id, type, created_at, organisation_id, data}` with `Barrels-Signature:
 t=<unix>,v1=<hex HMAC-SHA256 of "t.body">`, `Barrels-Event-Id` and

@@ -2,7 +2,7 @@
 
 Organisation routes (`/webhooks-out/org/*`) need an owner or admin of an
 organisation entitled to the `webhooks` product. Admin routes
-(`/webhooks-out/admin/*`) are superuser-only. Routers commit; services flush.
+(`/webhooks-out/admin/*`) need a global key (superusers hold every one). Routers commit; services flush.
 """
 
 import logging
@@ -10,7 +10,8 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Response, status
 
-from src.dependencies import AdminUser, SessionDep
+from src.auth.models import User
+from src.dependencies import SessionDep, require_global_permission
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.organisations.dependencies import OrgContext, require_org_app
 from src.organisations.models import MembershipRole
@@ -38,6 +39,14 @@ router = APIRouter(prefix="/webhooks-out", tags=["webhooks-out"])
 
 WebhooksOrgAdmin = Annotated[
     OrgContext, Depends(require_org_app(service.PRODUCT, MembershipRole.ADMIN))
+]
+
+# Platform-wide routes: one global key each; a superuser holds every global key (#3424).
+WebhooksAdminReader = Annotated[
+    User, Depends(require_global_permission("webhooks.admin.read"))
+]
+WebhooksAdminDisabler = Annotated[
+    User, Depends(require_global_permission("webhooks.admin.disable"))
 ]
 
 READ_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
@@ -272,14 +281,17 @@ async def list_deliveries(
     "/admin/endpoints",
     response_model=WebhookEndpointList,
     summary="List webhook endpoints across organisations",
-    description="Superusers only. Optionally filter by organisation.",
+    description=(
+        "Needs `webhooks.admin.read` (superusers hold it). Optionally filter by "
+        "organisation."
+    ),
     operation_id="webhooksOutAdminListEndpoints",
     responses=READ_ERRORS,
 )
 async def admin_list_endpoints(
     *,
     session: SessionDep,
-    _admin: AdminUser,
+    _admin: WebhooksAdminReader,
     pagination: PaginationDep,
     organisation_id: Annotated[str | None, Query(max_length=100)] = None,
 ) -> Any:
@@ -296,14 +308,17 @@ async def admin_list_endpoints(
     "/admin/endpoints/{endpoint_id}/disable",
     response_model=WebhookEndpointPublic,
     summary="Disable a webhook endpoint",
-    description="Superusers only. Stops deliveries and emails the organisation's admins.",
+    description=(
+        "Needs `webhooks.admin.disable` (superusers hold it). Stops deliveries and "
+        "emails the organisation's admins."
+    ),
     operation_id="webhooksOutAdminDisableEndpoint",
     responses=WRITE_ERRORS,
 )
 async def admin_disable_endpoint(
     *,
     session: SessionDep,
-    admin: AdminUser,
+    admin: WebhooksAdminDisabler,
     endpoint_id: str,
     payload: WebhookAdminDisable,
 ) -> Any:
