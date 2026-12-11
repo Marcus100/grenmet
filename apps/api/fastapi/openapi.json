@@ -1070,7 +1070,7 @@
             }
           },
           "409": {
-            "description": "Email already exists",
+            "description": "Email already exists, or the account has been deleted",
             "content": {
               "application/json": {
                 "schema": {
@@ -1223,6 +1223,16 @@
           },
           "403": {
             "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The account has been deleted",
             "content": {
               "application/json": {
                 "schema": {
@@ -2192,7 +2202,7 @@
             }
           },
           "409": {
-            "description": "Email already exists, or removing superuser status or deactivating the account would leave no active superuser",
+            "description": "Email already exists, the account has been deleted, or removing superuser status or deactivating the account would leave no active superuser",
             "content": {
               "application/json": {
                 "schema": {
@@ -24143,6 +24153,16 @@
           },
           "404": {
             "description": "HR profile not found for this user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The account has been deleted",
             "content": {
               "application/json": {
                 "schema": {

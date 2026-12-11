@@ -16,6 +16,7 @@ import type {
   AuthUpdateMyProfileStatus200,
   AuthUpdateMyProfileStatus401,
   AuthUpdateMyProfileStatus403,
+  AuthUpdateMyProfileStatus409,
   AuthUpdateMyProfileStatus422,
   AuthUpdateMyProfileStatus429,
 } from "../models/AuthUpdateMyProfile.js";
@@ -34,6 +35,7 @@ export function authUpdateMyProfileMutationOptions<TContext = unknown>(
     ResponseErrorConfig<
       | AuthUpdateMyProfileStatus401
       | AuthUpdateMyProfileStatus403
+      | AuthUpdateMyProfileStatus409
       | AuthUpdateMyProfileStatus422
       | AuthUpdateMyProfileStatus429
     >,
@@ -63,6 +65,7 @@ export function useAuthUpdateMyProfile<TContext>(
       ResponseErrorConfig<
         | AuthUpdateMyProfileStatus401
         | AuthUpdateMyProfileStatus403
+        | AuthUpdateMyProfileStatus409
         | AuthUpdateMyProfileStatus422
         | AuthUpdateMyProfileStatus429
       >,
@@ -86,6 +89,7 @@ export function useAuthUpdateMyProfile<TContext>(
     ResponseErrorConfig<
       | AuthUpdateMyProfileStatus401
       | AuthUpdateMyProfileStatus403
+      | AuthUpdateMyProfileStatus409
       | AuthUpdateMyProfileStatus422
       | AuthUpdateMyProfileStatus429
     >,
@@ -98,6 +102,7 @@ export function useAuthUpdateMyProfile<TContext>(
     ResponseErrorConfig<
       | AuthUpdateMyProfileStatus401
       | AuthUpdateMyProfileStatus403
+      | AuthUpdateMyProfileStatus409
       | AuthUpdateMyProfileStatus422
       | AuthUpdateMyProfileStatus429
     >,
@@ -115,6 +120,7 @@ export function useAuthUpdateMyProfile<TContext>(
     ResponseErrorConfig<
       | AuthUpdateMyProfileStatus401
       | AuthUpdateMyProfileStatus403
+      | AuthUpdateMyProfileStatus409
       | AuthUpdateMyProfileStatus422
       | AuthUpdateMyProfileStatus429
     >,

@@ -334,3 +334,18 @@ async def test_hr_profile_save_without_a_name_takes_the_account_lock(
         payload={"profile": {"phone": "+14735550123"}},
     )
     assert locked == [user.id]
+
+
+def test_edit_routes_declare_the_deleted_account_409():
+    from src.main import app
+
+    spec = app.openapi()
+    for path, method in (
+        ("/api/v1/auth/users/me", "patch"),
+        ("/api/v1/auth/users/me/profile", "patch"),
+        ("/api/v1/auth/users/{user_id}", "patch"),
+        ("/api/v1/hr/profile/me", "patch"),
+    ):
+        responses = spec["paths"][path][method]["responses"]
+        assert "409" in responses, path
+        assert "deleted" in responses["409"]["description"], path
