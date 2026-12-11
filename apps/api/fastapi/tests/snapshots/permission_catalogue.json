@@ -1998,6 +1998,7 @@
       "keys": [
         "absentee.report.create",
         "absentee.report.read.department",
+        "auth.roles.read",
         "calendar.event.create",
         "calendar.manage",
         "calendar.view",
@@ -2032,6 +2033,7 @@
       "keys": [
         "absentee.report.create",
         "absentee.report.read.department",
+        "auth.roles.read",
         "calendar.event.create",
         "calendar.manage",
         "calendar.view",
@@ -2490,6 +2492,7 @@
     "hr.training.read.department",
     "calendar.manage",
     "user.manage",
+    "auth.roles.read",
     "hr.employment.manage",
     "roster.manage",
     "roster.import",
