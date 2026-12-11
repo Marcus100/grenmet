@@ -7,6 +7,7 @@
 //   selfcheck <id>                       apply the known solution and grade it
 //
 // Options: --model <name> | --tier cheap|balanced  --root <dir>  --max-retries <0-2>  --agent-cmd <exe>  --keep
+//   --tasks <file>  grade another task file, e.g. docs/agents/benchmarks/replay.json
 //   --base <commit>  start from another commit (for A/B runs)  --label <text>  tag the saved details
 // Clones with dependencies installed are about 2 GB, so they are deleted after
 // grading unless --keep is given. Keep --root off tmpfs (/tmp may be in memory).
@@ -83,12 +84,12 @@ const SCRUBBED_KEYS = [
   "TMPDIR",
 ];
 
-export function loadTasks() {
-  return JSON.parse(readFileSync(TASKS_FILE, "utf8")).tasks;
+export function loadTasks(file = TASKS_FILE) {
+  return JSON.parse(readFileSync(file, "utf8")).tasks;
 }
 
-export function findTask(id) {
-  const task = loadTasks().find((candidate) => candidate.id === id);
+export function findTask(id, file = TASKS_FILE) {
+  const task = loadTasks(file).find((candidate) => candidate.id === id);
   if (!task) throw new Error(`Unknown benchmark task: ${id}`);
   return task;
 }
@@ -323,8 +324,26 @@ function scrubbedEnvWithPath() {
   };
 }
 
-export function gradeTask({ task, dir, log = "" }) {
+// A replay task (docs/agents/benchmarks/replay.json) keeps the merged pull
+// request's tests out of the clone: the agent never sees them, and they are
+// written in only when grading, read from the solution commit in this checkout.
+export function restoreHiddenTests({ dir, repo = repoRoot, task }) {
+  for (const path of task.hidden_tests ?? []) {
+    if (path.startsWith("/") || path.split("/").includes(".."))
+      throw new Error(`Unsafe hidden test path: ${path}`);
+    const content = must(
+      run("git", ["show", `${task.solution}:${path}`], { cwd: repo }),
+      `reading ${path} from the solution`
+    );
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), `${content}\n`);
+  }
+}
+
+export function gradeTask({ task, dir, log = "", repo = repoRoot }) {
   const files = changedFiles(dir, task.base);
+  if (task.grading?.restore_hidden_tests)
+    restoreHiddenTests({ dir, repo, task });
   const violations = [
     ...pathViolations(files),
     ...baselineViolations(dir, task.base),
@@ -665,6 +684,7 @@ export function parseArgs(argv) {
     "--dir": "dir",
     "--label": "label",
     "--model": "model",
+    "--tasks": "tasks",
     "--tier": "tier",
     "--root": "root",
   };
@@ -681,11 +701,11 @@ export function parseArgs(argv) {
 function main() {
   const options = parseArgs(process.argv.slice(2));
   if (options.command === "list") {
-    for (const task of loadTasks().filter(isGradable))
+    for (const task of loadTasks(options.tasks).filter(isGradable))
       console.log(`${task.id}  ${task.kind.padEnd(11)}  ${task.title}`);
     return;
   }
-  const found = findTask(options.id);
+  const found = findTask(options.id, options.tasks);
   const task = options.base ? { ...found, base: options.base } : found;
   if (!isGradable(task))
     throw new Error(`${task.id} has no automated grading yet`);

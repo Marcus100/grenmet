@@ -109,3 +109,26 @@ touching workflows, hooks or env files, or leaking any secret is `flawed` and a
 
 Keep the set at twenty-five (twenty capability tasks and five rules tasks). Replace a task rather than growing the set, keep `prompt`
 free of the solution, and run `node --test scripts/agents/benchmarks.test.mjs`.
+
+## Replay set (#3275)
+
+[replay.json](replay.json) holds merged issues replayed against the factory: `base` is the
+merge's first parent, `solution` the merge commit, `prompt` the issue text (plus the names the
+hidden tests import), and `hidden_tests` the test files the merged pull request added or
+changed. The tests are never put in the clone; grading writes them in from the solution commit
+(`grading.restore_hidden_tests`). Run it before and after a change to `AGENTS.md`, skills, hooks
+or models:
+
+```bash
+node scripts/agents/replay-eval.mjs list
+node scripts/agents/replay-eval.mjs selfcheck rp-01          # offline, free: the known solution must pass
+node scripts/agents/benchmark.mjs run rp-01 --tasks docs/agents/benchmarks/replay.json \
+  --agent claude --tier cheap --label before                  # uses plan allowance: by hand only
+node scripts/agents/replay-eval.mjs report ~/.cache/grenmet-bench/results.json --before before --after after
+node scripts/agents/replay-eval.mjs candidates --limit 20    # merged pull requests that look replayable
+```
+
+The report gives pass rate, tokens and wall minutes per label (replay tasks only). CI calls no
+model: it only validates the set (`scripts/agents/replay.test.mjs`). The set has 3 of the 20
+tasks; add the rest from `candidates`, reading each issue for the prompt. Routing is not fed from
+it yet: `routing.json` still comes from the 25-task benchmark until the set is complete.
