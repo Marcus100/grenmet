@@ -13,12 +13,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 const ROOT = new URL("../../", import.meta.url);
-const JOBS_LINE = /^(?:"jobs"|'jobs'|jobs):[ \t]*(?:#.*)?$/mu;
+const JOBS_LINE = /^jobs:[ \t]*(?:#.*)?$/u;
 const TOP_LEVEL_KEY = /^\S/u;
-const JOB_KEY = /^ {2}([A-Za-z0-9_-]+):\s*(?:#.*)?$/u;
-const JOB_NAME = /^ {4}name:\s*(.+?)\s*$/u;
 const TRAILING_COMMENT = /\s+#.*$/u;
-const QUOTED = /^(["'])(.*)\1$/u;
 const ON_BLOCK = /^(?:"on"|'on'|on):[ \t]*(.*)$/mu;
 const ON_BLOCKS = /^(?:"on"|'on'|on):/gmu;
 // What a plain trigger list may contain; anything else (an anchor `&`, an
@@ -26,31 +23,141 @@ const ON_BLOCKS = /^(?:"on"|'on'|on):/gmu;
 const PLAIN_TRIGGERS = /^[a-z_,\s[\]{}'"]*$/u;
 const WORD = /[a-z_]+/gu;
 
-/** Check names defined by each workflow's jobs: [{ file, job, name }]. */
-export function jobChecks(file, text) {
-  const start = JOBS_LINE.exec(text);
-  if (!start) {
-    return [];
+const INDENTED = /^[ \t]/u;
+const JOBS_KEY_ANY = /^["']?jobs["']?[ \t]*:/u;
+const DOCUMENT_MARK = /^(?:---|\.\.\.)/u;
+const JOB_ID_LINE = /^( +)([A-Za-z0-9_-]+):[ \t]*(?:#.*)?$/u;
+const PROPERTY_KEY = /^( +)(.*)$/u;
+const NAME_KEY_ANY = /^["']?name["']?[ \t]*:/u;
+const NAME_LINE = /^name:[ \t]+(.*?)[ \t]*$/u;
+const DOUBLE_QUOTED = /^"([^"\\]*)"[ \t]*(?:#.*)?$/u;
+const SINGLE_QUOTED = /^'([^']*)'[ \t]*(?:#.*)?$/u;
+const PLAIN_START_FORBIDDEN = /^[&*!|>[\]{}%@`#,?:'"-]/u;
+const PLAIN_FORBIDDEN_INSIDE = /:(?:[ \t]|$)/u;
+
+/** A job name written as a plain or simply quoted scalar; null for anything else. */
+function simpleScalar(raw) {
+  const double = DOUBLE_QUOTED.exec(raw);
+  if (double) {
+    return double[1];
   }
+  const single = SINGLE_QUOTED.exec(raw);
+  if (single) {
+    return single[1];
+  }
+  if (PLAIN_START_FORBIDDEN.test(raw)) {
+    return null;
+  }
+  const plain = raw.replace(TRAILING_COMMENT, "");
+  return plain === "" || PLAIN_FORBIDDEN_INSIDE.test(plain) ? null : plain;
+}
+
+const isBlank = (line) => line.trim() === "" || line.trim().startsWith("#");
+
+/**
+ * Check names defined by a workflow's jobs, read under a strict, simple
+ * grammar: { jobs: [{ file, job, name }], problems: ["file:line: why"] }. A
+ * line the reader cannot classify is a problem, never guessed at: a spurious
+ * failure is the safe direction (simplify the workflow). No YAML library at the
+ * repo root.
+ */
+export function readJobs(file, text) {
+  const lines = text.split("\n");
   const jobs = [];
-  for (const line of text.slice(start.index).split("\n").slice(1)) {
+  const problems = [];
+  const fail = (index, why) => problems.push(`${file}:${index + 1}: ${why}`);
+  const keys = lines.flatMap((line, i) => (JOBS_KEY_ANY.test(line) ? [i] : []));
+  const marks = lines.flatMap((line, i) =>
+    DOCUMENT_MARK.test(line) ? [i] : []
+  );
+  const firstContent = lines.findIndex((line) => !isBlank(line));
+  for (const i of marks) {
+    if (i !== firstContent && !(i < firstContent)) {
+      fail(i, "a second YAML document (or document end) in a workflow");
+    }
+  }
+  if (keys.length !== 1) {
+    fail(
+      keys[1] ?? 0,
+      `expected exactly one top-level jobs key, found ${keys.length}`
+    );
+    return { jobs, problems };
+  }
+  if (!JOBS_LINE.test(lines[keys[0]])) {
+    fail(
+      keys[0],
+      "the jobs key must be a plain `jobs:` (no quotes, flow form or value)"
+    );
+    return { jobs, problems };
+  }
+  let jobIndent;
+  let propIndent;
+  let afterName = false;
+  let seenName = false;
+  for (let i = keys[0] + 1; i < lines.length; i++) {
+    const line = lines[i];
+    if (isBlank(line)) {
+      continue;
+    }
     if (TOP_LEVEL_KEY.test(line)) {
       break;
     }
-    const key = JOB_KEY.exec(line);
-    if (key) {
-      jobs.push({ file, job: key[1], name: key[1] });
+    if (line.includes("\t")) {
+      fail(i, "a tab in the jobs section");
       continue;
     }
-    const name = JOB_NAME.exec(line);
-    if (name && jobs.length > 0) {
-      const raw = name[1];
-      jobs.at(-1).name = QUOTED.test(raw)
-        ? raw.replace(QUOTED, "$2")
-        : raw.replace(TRAILING_COMMENT, "");
+    const lead = line.length - line.trimStart().length;
+    jobIndent ??= lead;
+    if (afterName && lead > propIndent) {
+      fail(i, "a job name that continues on the next line");
+    }
+    afterName = false;
+    if (lead < jobIndent) {
+      fail(i, "a line indented less than the job ids");
+    } else if (lead === jobIndent) {
+      const id = JOB_ID_LINE.exec(line);
+      if (id) {
+        jobs.push({ file, job: id[2], name: id[2] });
+        propIndent = undefined;
+        seenName = false;
+      } else {
+        fail(
+          i,
+          "a job id that is not a plain `id:` (quoted, anchored, flow, dotted or merge key)"
+        );
+      }
+    } else if (jobs.length === 0) {
+      fail(i, "a line under jobs that belongs to no job");
+    } else {
+      propIndent ??= lead;
+      if (lead !== propIndent) {
+        continue;
+      }
+      const body = PROPERTY_KEY.exec(line)[2];
+      if (body.startsWith("<<") || body.startsWith("?")) {
+        fail(i, "a merge key or complex key on a job");
+      } else if (NAME_KEY_ANY.test(body)) {
+        const name = NAME_LINE.exec(body);
+        const value = name ? simpleScalar(name[1]) : null;
+        if (value === null || seenName) {
+          fail(
+            i,
+            "a job `name:` that is not a single plain or simply quoted scalar"
+          );
+        } else {
+          jobs.at(-1).name = value;
+          seenName = true;
+          afterName = true;
+        }
+      }
     }
   }
-  return jobs;
+  return { jobs, problems };
+}
+
+/** Check names defined by each workflow's jobs: [{ file, job, name }]. */
+export function jobChecks(file, text) {
+  return readJobs(file, text).jobs;
 }
 
 const UNRECOGNISED = "?";
@@ -79,6 +186,15 @@ export function workflowTriggers(text) {
   rest = rest.replace(TRAILING_COMMENT, "");
   if (rest !== "") {
     if (!PLAIN_TRIGGERS.test(rest)) {
+      return [UNRECOGNISED];
+    }
+    // An indented line after `on: x` continues a plain scalar: not read.
+    const following = text
+      .slice(start.index + start[0].length)
+      .split("\n")
+      .slice(1)
+      .find((line) => !isBlank(line));
+    if (following !== undefined && INDENTED.test(following)) {
       return [UNRECOGNISED];
     }
     const opens = (rest.match(FLOW_OPEN) ?? []).length;
@@ -113,16 +229,19 @@ export function triggerFamily(text) {
     : "events";
 }
 
-function allJobChecks() {
+function workflowFiles() {
   const dir = new URL(".github/workflows/", ROOT);
   return readdirSync(dir)
     .filter((name) => name.endsWith(".yml") || name.endsWith(".yaml"))
     .sort()
-    .flatMap((name) => {
-      const text = readFileSync(new URL(name, dir), "utf8");
-      const family = triggerFamily(text);
-      return jobChecks(name, text).map((job) => ({ ...job, family }));
-    });
+    .map((name) => ({ name, text: readFileSync(new URL(name, dir), "utf8") }));
+}
+
+function allJobChecks() {
+  return workflowFiles().flatMap(({ name, text }) => {
+    const family = triggerFamily(text);
+    return jobChecks(name, text).map((job) => ({ ...job, family }));
+  });
 }
 
 function requiredContexts() {
@@ -246,7 +365,7 @@ test("trigger families: every misreadable form counts as the ordinary family", (
   }
   const jobsText = (jobs) =>
     `on:\n  pull_request:\n${jobs}\n  a:\n    name: CI Success\n`;
-  for (const jobs of ["jobs:", "jobs: # note", '"jobs":', "'jobs':  # x"]) {
+  for (const jobs of ["jobs:", "jobs: # note"]) {
     assert.deepEqual(
       jobChecks("f.yml", jobsText(jobs)).map((j) => j.name),
       ["CI Success"],
@@ -301,4 +420,79 @@ test("one job per family passes; a duplicate in a family or a missing job fails"
     definitionProblems(contexts, [job("b.yml", "merge_group")]).length,
     1
   );
+});
+
+test("every workflow's jobs section is read under the strict grammar", () => {
+  const problems = workflowFiles().flatMap(
+    ({ name, text }) => readJobs(name, text).problems
+  );
+  assert.deepEqual(problems, []);
+  assert.ok(workflowFiles().length > 40);
+});
+
+test("the strict job reader fails closed on every form it cannot classify", () => {
+  const wf = (jobs) => `on:\n  pull_request:\njobs:\n${jobs}`;
+  const ok = "  a:\n    name: CI Success\n    runs-on: x\n";
+  assert.deepEqual(readJobs("f.yml", wf(ok)).problems, []);
+  assert.deepEqual(
+    readJobs("f.yml", wf(`${ok}  b:\n    name: "X" # note\n`)).jobs.map(
+      (j) => j.name
+    ),
+    ["CI Success", "X"]
+  );
+  const bad = {
+    "quoted job id": `${ok}  "evil":\n    name: CI Success\n`,
+    "jobs indented 4 spaces":
+      "    a:\n      name: CI Success\n  b:\n    name: Y\n",
+    "flow job": `${ok}  b: {name: CI Success}\n`,
+    "anchor on a job": `${ok}  b: &t\n    name: Y\n`,
+    "merge key": `${ok}  b:\n    <<: *t\n`,
+    "quoted name key": `${ok}  b:\n    "name": CI Success\n`,
+    "space before colon": `${ok}  b:\n    name : CI Success\n`,
+    "block scalar name": `${ok}  b:\n    name: |\n      CI Success\n`,
+    "anchored name": `${ok}  b:\n    name: &n CI Success\n`,
+    "tagged name": `${ok}  b:\n    name: !!str CI Success\n`,
+    "alias name": `${ok}  b:\n    name: *n\n`,
+    "multi-line name": `${ok}  b:\n    name: CI\n      Success\n`,
+    "duplicate name": `${ok}  b:\n    name: X\n    name: Y\n`,
+    "dotted job id": `${ok}  b.c:\n    name: Y\n`,
+    "escaped name": `${ok}  b:\n    name: "a\\"b"\n`,
+    tab: `${ok}  b:\n\tname: Y\n`,
+  };
+  for (const [label, jobs] of Object.entries(bad)) {
+    assert.ok(readJobs("f.yml", wf(jobs)).problems.length > 0, label);
+  }
+  // Structure around the jobs key.
+  const second = `${wf(ok)}jobs:\n  c:\n    name: Z\n`;
+  assert.ok(readJobs("f.yml", second).problems.length > 0, "second jobs key");
+  assert.ok(
+    readJobs("f.yml", `${wf(ok)}---\njobs:\n  c:\n`).problems.length > 0,
+    "second document"
+  );
+  assert.ok(
+    readJobs("f.yml", "on: push\njobs: {a: {name: X}}\n").problems.length > 0,
+    "flow jobs"
+  );
+  assert.ok(
+    readJobs("f.yml", `on: push\n"jobs":\n  a:\n    name: X\n`).problems
+      .length > 0,
+    "quoted jobs"
+  );
+  assert.ok(readJobs("f.yml", "on: push\n").problems.length > 0, "no jobs");
+  // A comment in column 0 inside jobs does not end the scan early.
+  const comment =
+    "  a:\n    name: CI Success\n# note\n  b:\n    name: CI Success\n";
+  assert.deepEqual(
+    readJobs("f.yml", wf(comment)).jobs.map((j) => j.name),
+    ["CI Success", "CI Success"]
+  );
+  assert.deepEqual(readJobs("f.yml", `---\n${wf(ok)}`).problems, []);
+});
+
+test("an on: scalar followed by an indented line is not read", () => {
+  assert.equal(
+    triggerFamily("on: merge_group\n  pull_request\njobs:\n"),
+    "events"
+  );
+  assert.equal(triggerFamily("on: merge_group\njobs:\n"), "merge_group");
 });
