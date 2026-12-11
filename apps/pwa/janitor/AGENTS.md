@@ -37,7 +37,7 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
   outbox (`src/lib/work-queue.ts`, `use-work-queue.ts`, `waiting-work.tsx`; localStorage): "N waiting
   to send", "Done, waiting to send", sent in order once on `online`. A queued report
   and a queued scan keep the `idempotencyKey` of their first try (the API files each once); a replayed scan that meets another open visit is a refusal; a refusal after reconnect (label, shift, report)
-  stays on screen with "Dismiss". Expiry 12 h pending, 24 h refused. A refresh that fails
+  stays on screen with "Dismiss". Expiry 12 h pending, 24 h refused; expired jobs of anyone are purged at app start (`purgeExpiredWork`), a finished visit the server no longer knows (404) is refused at once, and the Me tab warns before sign-out when work is waiting (sign-out deletes it). Keep one tab per person (no cross-tab claim). A refresh that fails
   keeps the list already on screen. Cold start with no signal still shows "Try again"
   (Today is not cached). **Clock in** (per shift, shown while the API's window is open: 15 minutes
   before the start to 30 after the end): `POST /janitorial/me/shift-assignments/{id}/clock-in`
