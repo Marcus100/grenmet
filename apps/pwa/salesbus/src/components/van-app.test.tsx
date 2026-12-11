@@ -34,6 +34,9 @@ const AUTH_VERIFY = "POST /api/v1/auth/apps/salesbus/email-code/verify";
 const RE_HARBOUR_DISTRIBUTORS = /Harbour Distributors/u;
 const RE_CORNER_SHOP = /Corner Shop/u;
 const RE_BAY_MART = /Bay Mart/u;
+const RE_AUTHENTICATOR = /Authenticator code/u;
+const RE_AUTHENTICATOR_PROMPT =
+  /code from your authenticator app \(or a recovery code\)/u;
 const RE_HILL_SHOP = /Hill Shop/u;
 const RE_ALREADY_SAVED_BY_SOMEONE_ELSE = /already saved by someone else/u;
 const RE_NO_ROUTES_YET = /No routes yet/u;
@@ -179,6 +182,81 @@ describe("Salesbus sign-in", () => {
     expect(await screen.findByText("North run")).toBeInTheDocument();
     expect(window.localStorage.length).toBe(0);
     expect("indexedDB" in window).toBe(false);
+  });
+});
+
+describe("Salesbus two-step sign-in", () => {
+  it("asks for the authenticator code, and focuses it, when the server says it is missing", async () => {
+    routeFetch({
+      [AUTH_START]: () => json(200, { ok: true }),
+      [AUTH_VERIFY]: () =>
+        json(400, {
+          detail: "Two-factor authentication code required or invalid",
+        }),
+    });
+    render(<VanApp />);
+    fireEvent.change(await screen.findByLabelText("Email"), {
+      target: { value: "driver@example.test" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
+    fireEvent.change(await screen.findByLabelText("Code from the email"), {
+      target: { value: "123456" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      RE_AUTHENTICATOR_PROMPT
+    );
+    expect(screen.getByLabelText(RE_AUTHENTICATOR)).toHaveFocus();
+  });
+
+  it("sends the authenticator code with the emailed code when one is typed", async () => {
+    const spy = routeFetch({
+      [AUTH_START]: () => json(200, { ok: true }),
+      [AUTH_VERIFY]: () => json(200, loginBody({ sessionToken: "s-9" })),
+      [ORGS]: () => json(200, [SHOP]),
+    });
+    render(<VanApp />);
+    fireEvent.change(await screen.findByLabelText("Email"), {
+      target: { value: "driver@example.test" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
+    fireEvent.change(await screen.findByLabelText("Code from the email"), {
+      target: { value: "123456" },
+    });
+    fireEvent.change(screen.getByLabelText(RE_AUTHENTICATOR), {
+      target: { value: "654321" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await screen.findByRole("button", { name: RE_HARBOUR_DISTRIBUTORS });
+    const verify = spy.mock.calls.find(([request]) =>
+      request.url.endsWith("/apps/salesbus/email-code/verify")
+    )?.[0];
+    expect(await verify?.clone().json()).toEqual({
+      email: "driver@example.test",
+      code: "123456",
+      totp_code: "654321",
+    });
+  });
+});
+
+describe("Salesbus no-access sign-in", () => {
+  it("says the account has no access yet when the server refuses the sign-in", async () => {
+    routeFetch({
+      [AUTH_START]: () => json(200, { ok: true }),
+      [AUTH_VERIFY]: () => json(403, { detail: "No access to this app" }),
+    });
+    render(<VanApp />);
+    fireEvent.change(await screen.findByLabelText("Email"), {
+      target: { value: "driver@example.test" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
+    fireEvent.change(await screen.findByLabelText("Code from the email"), {
+      target: { value: "123456" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "doesn't have access to Salesbus yet"
+    );
   });
 });
 
