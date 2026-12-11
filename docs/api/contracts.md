@@ -3616,7 +3616,8 @@ an account deletes its photo row (`ON DELETE CASCADE`) and its stored files.
 
 ## Outbound webhooks (PF6, ADR-0029)
 
-`/webhooks-out/org/*` (owner or admin of an organisation entitled to `webhooks`):
+`/webhooks-out/org/*` (one organisation key per action, held implicitly by owners and
+admins, in an organisation entitled to `webhooks`):
 `POST`/`GET /endpoints`, `PATCH`/`DELETE /endpoints/{endpoint_id}`,
 `POST .../rotate-secret`, `POST .../test`, `GET .../deliveries` and
 `GET /event-types`; superusers also get `GET /webhooks-out/admin/endpoints` and

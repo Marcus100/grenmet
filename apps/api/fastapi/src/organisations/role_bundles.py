@@ -42,6 +42,13 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
         "webhooks-endpoints-test": frozenset({"webhooks.endpoints.test"}),
         "webhooks-deliveries-read": frozenset({"webhooks.deliveries.read"}),
         "webhooks-team": frozenset({"webhooks.team.manage"}),
+        # Contacts (#3424): one bundle per write key; owners and admins hold them all.
+        "contacts-team": frozenset({"contacts.team.manage"}),
+        "contacts-contacts-create": frozenset({"contacts.contacts.create"}),
+        "contacts-contacts-update": frozenset({"contacts.contacts.update"}),
+        "contacts-consents-write": frozenset({"contacts.consents.write"}),
+        "contacts-contacts-merge": frozenset({"contacts.contacts.merge"}),
+        "contacts-contacts-erase": frozenset({"contacts.contacts.erase"}),
         # Printix (ADR-0060 organiser amendment). The organiser sets up events; the
         # gate lead only makes and cancels gate codes on event night.
         "ticketing-organiser": frozenset(
@@ -160,6 +167,30 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         "webhooks-team": (
             "Webhooks team manager",
             "Give and remove Webhooks roles for others.",
+        ),
+        "contacts-team": (
+            "Contacts team manager",
+            "Give and remove Contacts roles for others.",
+        ),
+        "contacts-contacts-create": (
+            "Add contacts",
+            "Add contacts to the contact book.",
+        ),
+        "contacts-contacts-update": (
+            "Edit contacts",
+            "Edit a contact's name and phone.",
+        ),
+        "contacts-consents-write": (
+            "Record consents",
+            "Record a contact's consent decisions.",
+        ),
+        "contacts-contacts-merge": (
+            "Merge contacts",
+            "Merge two contact records into one.",
+        ),
+        "contacts-contacts-erase": (
+            "Erase contacts",
+            "Erase a contact's personal data (irreversible).",
         ),
         "ticketing-organiser": (
             "Organiser",
