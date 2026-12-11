@@ -1,6 +1,6 @@
 # GMS Dashboard on Cloudflare Workers: runbook
 
-**Status:** Built, additive and off; nothing deployed, Docker `web-gmsdash` still serves traffic  
+**Status:** Built. `deploy-gmsdash-workers.yml` deploys the staging Worker when `staging` moves (first successful run 10 Dec 2026); the production Worker and the custom domains are owner steps, so check Cloudflare for which origin serves gmsdash.barrels.gd (Docker `web-gmsdash` until the cutover)  
 **Owner:** Barrels Grenada engineering (the owner runs the Cloudflare steps)  
 **Last updated:** 2026-12-09  
 **Issue:** #2653 (ADR-0073 phase 3, first app)
@@ -17,7 +17,7 @@ only what differs for gmsdash.
 - Vars in `wrangler.jsonc`: `AUTH_API_URL`, `AUTH_API_V1_STR`, `AUTH_APP_URL`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT`. The deploy passes `NEXT_PUBLIC_RELEASE` and, when set, `NEXT_PUBLIC_SENTRY_DSN` (variable `SENTRY_DSN_GMSDASH`).
 - Security headers: the Report-Only CSP is sent by the app (`next.config.ts` `headers()`), so it does not depend on Traefik. Traefik's other headers do not apply to a Worker; Cloudflare adds HSTS only if enabled on the zone, so check `curl -sI` on staging against the Docker response before cutover.
 - The staging Access gate (Traefik basic-auth today) does not apply: create a Cloudflare Access application for `gmsdash.staging.barrels.gd` before attaching the domain.
-- Workflow: `.github/workflows/deploy-gmsdash-workers.yml` (staging when the `staging` branch moves, production on a published `v*` release behind the `production` reviewer; manual run from `staging` or a tag). Its triggers are inert until the Cloudflare environment secrets exist: the deploy step fails without a token and changes nothing.
+- Workflow: `.github/workflows/deploy-gmsdash-workers.yml` (staging when the `staging` branch moves, production on a published `v*` release behind the `production` reviewer; manual run from `staging` or a tag). The staging environment has its Cloudflare token (the staging deploy succeeded on 10 Dec 2026); without a token the deploy step fails and changes nothing.
 
 ## Owner steps
 
@@ -44,4 +44,4 @@ Remove the Custom Domain from the Worker and re-create the DNS record for the ho
 
 ## Not verified
 
-Real deploy, R2 cache population, the origin gate for Worker calls to the API (see the Events runbook), signed-in meteogram rendering on workerd (needs a member session), and HSTS on the Worker host.
+A production deploy, the staging Worker behind its domain, R2 cache population, the origin gate for Worker calls to the API (see the Events runbook), signed-in meteogram rendering on workerd (needs a member session), and HSTS on the Worker host.
