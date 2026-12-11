@@ -1349,7 +1349,7 @@ Shared APIs for every Barrels app. Zones follow ADR-0025.
   reminders) run through the transactional outbox (`platform.outbox`, drained by the
   worker every 30 seconds), which gives at-least-once delivery.
 - **Organisation contacts** (PF3, ADR-0028): `/contacts/org/contacts` (upsert, list,
-  get, patch, consents, merge, erase) and superuser `/contacts/admin/contacts`. There
+  get, patch, consents, merge, erase) and `/contacts/admin/contacts` (needs `contacts.admin.read`, held by every superuser). There
   are no public contact routes.
 
 ## Pagination

@@ -648,6 +648,14 @@
       "audit_reads": false,
       "description": "Salesbus office: set up van routes and read every run, visit and end-of-day summary of the organisation (organisation-bound, ADR-0063)"
     },
+    "contacts.admin.read": {
+      "binding": "global",
+      "entitlement": "contacts",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List contacts across all organisations"
+    },
     "contacts.consents.write": {
       "binding": "organisation",
       "entitlement": "contacts",

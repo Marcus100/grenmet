@@ -32,6 +32,7 @@ TWO_STEP_KEYS = {
     "user.date_of_birth.override",
     "webhooks.admin.read",  # elevated for #3424 (was superuser-only)
     "webhooks.admin.disable",
+    "contacts.admin.read",  # elevated for #3424 (was superuser-only)
 }
 
 
@@ -60,6 +61,7 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
         "user.date_of_birth.override": "privileged",
         "webhooks.admin.read": "elevated",
         "webhooks.admin.disable": "elevated",
+        "contacts.admin.read": "elevated",
     }
 
 
