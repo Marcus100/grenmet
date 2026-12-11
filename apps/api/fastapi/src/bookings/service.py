@@ -181,6 +181,64 @@ def _require_unreserved_slug(
         raise BookingValidationError("That booking address is reserved")
 
 
+#: Profile fields that steer money or customer links (#3424 B7): changing one needs
+#: ``bookings.payment_settings.update`` on top of ``bookings.profile.update``.
+PAYMENT_SETTINGS_FIELDS: tuple[str, ...] = (
+    "deposit_payment_link",
+    "deposit_instructions",
+    "deposit_collection",
+    "manage_url_template",
+    "notify_email",
+    "enabled",
+    "currency",
+    "payment_at_booking",
+    "deposit_mode",
+    "deposit_percent",
+    "deposit_fixed_minor",
+    "deposit_min_price_minor",
+    "deposit_non_refundable",
+    "deposit_hold_minutes",
+    "late_fee_minor",
+    "late_grace_min",
+    "cancel_cutoff_hours",
+    "requires_confirmation",
+    "booking_policy",
+    "pending_expiry_hours",
+)
+
+
+def _plain(value: Any) -> Any:
+    return getattr(value, "value", value)
+
+
+async def changes_payment_settings(
+    session: AsyncSession, *, organisation_id: str, payload: BookingProfileUpdate
+) -> bool:
+    """Whether this PUT would change a payment field (or move an existing booking
+    address), compared with the stored profile (the model defaults when there is none). A field the request leaves out and the
+    update keeps (``KEPT_UNLESS_NAMED`` on an existing profile) is not a change."""
+    profile = await session.scalar(
+        select(BookingProfile).where(BookingProfile.organisation_id == organisation_id)
+    )
+    for name in PAYMENT_SETTINGS_FIELDS:
+        if (
+            profile is not None
+            and name in KEPT_UNLESS_NAMED
+            and name not in payload.model_fields_set
+        ):
+            continue
+        stored = (
+            getattr(profile, name)
+            if profile is not None
+            else BookingProfileUpdate.model_fields[name].default
+        )
+        if _plain(getattr(payload, name)) != _plain(stored):
+            return True
+    # Moving an existing booking address redirects every link and manage page that
+    # carries it. The first address is part of creating the public page.
+    return profile is not None and payload.public_slug != profile.public_slug
+
+
 async def upsert_profile(
     session: AsyncSession, *, organisation_id: str, payload: BookingProfileUpdate
 ) -> BookingProfile:
