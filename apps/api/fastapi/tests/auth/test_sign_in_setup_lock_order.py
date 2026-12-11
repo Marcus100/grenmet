@@ -18,19 +18,19 @@ from tests.factories import make_user
 pytestmark = pytest.mark.asyncio
 
 
-async def _target_ordered_before(db: AsyncSession, issuer: User) -> User:
-    """A plain account whose id sorts before the issuer's, so a plain id-order lock
-    takes the target first while the global order takes the issuer first."""
-    for _ in range(200):
-        target = await make_user(db)
-        if target.id < issuer.id:
-            return target
-    raise AssertionError("no lower id after 200 tries")
+async def _issuer_and_lower_target(db: AsyncSession) -> tuple[User, User]:
+    """A superuser issuer and a plain target whose id sorts before the issuer's, so a
+    plain id-order lock takes the target first while the global order takes the issuer
+    first. Ids are random, so make two accounts and promote the higher one."""
+    first, second = await make_user(db), await make_user(db)
+    target, issuer = sorted((first, second), key=lambda user: user.id)
+    issuer.is_superuser = True
+    await db.commit()
+    return issuer, target
 
 
 async def test_issue_and_deactivate_do_not_deadlock(db_async: AsyncSession) -> None:
-    issuer = await make_user(db_async, superuser=True)
-    target = await _target_ordered_before(db_async, issuer)
+    issuer, target = await _issuer_and_lower_target(db_async)
     issuer_id, target_id = issuer.id, target.id
 
     deactivator_ready = asyncio.Event()
