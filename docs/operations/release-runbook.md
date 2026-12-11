@@ -118,7 +118,7 @@ skip.
 - Every merge into `dev` restarts dev CI and changes an open promotion PR. Land the
   last PRs back to back, open the promotion PR, and hold further merges into `dev`
   until the owner has merged staging.
-- Run the `/pre-merge` check (types, lint, Docker names, env drift, API-client
+- Run the `land` skill's pre-merge checklist (types, lint, Docker names, env drift, API-client
   sync, Actions pinning). Fix findings before promoting.
 - `git status` clean, `dev` pushed.
 - A commit that touches a FastAPI route or schema file must also stage the

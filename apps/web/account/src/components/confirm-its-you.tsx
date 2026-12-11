@@ -2,14 +2,18 @@
 
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useState } from "react";
+import {
+  confirmItsYouAction,
+  sendConfirmCodeAction,
+} from "@/app/delete-account/actions";
 import { CodeField } from "@/components/code-field";
 import { errorBoxClass, noticeBoxClass } from "@/components/form-styles";
 import { PasswordField } from "@/components/password-field";
 import type { ConfirmResult } from "@/lib/delete-account";
-import { confirmItsYouAction, sendConfirmCodeAction } from "./actions";
 
 /**
- * "Confirm it's you" (#3083), on the page, with no sign-out. A password account
+ * "Confirm it's you" (#3083), on the page, with no sign-out. Shared by deleting the
+ * account, changing the email or password, and the two-step changes. A password account
  * types its password; an account with no password asks for a 6-digit code
  * emailed to it; two-step adds the code from the app. Once the API accepts it
  * the session counts as confirmed for ten minutes and `onConfirmed` goes on

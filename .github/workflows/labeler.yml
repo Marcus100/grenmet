@@ -86,15 +86,24 @@ jobs:
             tier=high
           fi
           want="risk:$tier"
-          current=$(gh api "repos/$GH_REPO/issues/$PR_NUMBER/labels?per_page=100" --jq '.[].name')
-          for label in risk:low risk:standard risk:high; do
-            if [ "$label" != "$want" ] && printf '%s\n' "$current" | grep -qxF "$label"; then
-              gh api -X DELETE "repos/$GH_REPO/issues/$PR_NUMBER/labels/${label/:/%3A}" > /dev/null
-              echo "Removed $label"
+          # Fail closed (#3449): if the label read or write fails, the old label
+          # may be stale, so try once to mark the PR risk:high and fail the step.
+          apply_label() {
+            current=$(gh api "repos/$GH_REPO/issues/$PR_NUMBER/labels?per_page=100" --jq '.[].name') || return 1
+            for label in risk:low risk:standard risk:high; do
+              if [ "$label" != "$want" ] && printf '%s\n' "$current" | grep -qxF "$label"; then
+                gh api -X DELETE "repos/$GH_REPO/issues/$PR_NUMBER/labels/${label/:/%3A}" > /dev/null || return 1
+                echo "Removed $label"
+              fi
+            done
+            if ! printf '%s\n' "$current" | grep -qxF "$want"; then
+              gh api -X POST "repos/$GH_REPO/issues/$PR_NUMBER/labels" -f "labels[]=$want" > /dev/null || return 1
+              echo "Added $want"
             fi
-          done
-          if ! printf '%s\n' "$current" | grep -qxF "$want"; then
-            gh api -X POST "repos/$GH_REPO/issues/$PR_NUMBER/labels" -f "labels[]=$want" > /dev/null
-            echo "Added $want"
+          }
+          if ! apply_label; then
+            echo "::error::risk label could not be read or written; marking risk:high"
+            gh api -X POST "repos/$GH_REPO/issues/$PR_NUMBER/labels" -f "labels[]=risk:high" > /dev/null || true
+            exit 1
           fi
           echo "Risk tier: \`$want\`" >> "$GITHUB_STEP_SUMMARY"

@@ -314,11 +314,16 @@ test("routeFor refuses a route whose agent is not the builder", () => {
   assert.equal(routeFor(["area:web", "risk:low"], routing).human, true);
 });
 
-test("an unmeasured area falls back to the builder even when the preference names another agent", () => {
+test("an area whose preference names another agent gets no route, not the builder with that model", () => {
   const routes = chooseRoute([], {
-    preferences: { web: { agent: "codex", model: LUNA } },
+    preferences: {
+      web: { agent: "codex", model: LUNA },
+      api: { agent: "claude", model: "claude-sonnet-5-5" },
+    },
   });
-  assert.equal(routes.web.agent, BUILDER_AGENT);
+  assert.equal(routes.web, undefined);
+  assert.equal(routes.api.agent, BUILDER_AGENT);
+  assert.equal(routes.api.model, "claude-sonnet-5-5");
 });
 
 test("routing.json names only the builder agent", () => {

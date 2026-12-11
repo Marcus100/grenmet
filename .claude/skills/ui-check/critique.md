@@ -1,12 +1,15 @@
----
-name: design-critique
-description: "Critiques a UI surface against the Refactoring UI ladder and returns a ranked, token-legal fix list. Needs no design reference."
-disable-model-invocation: true
----
+# Design critique (no reference)
 
-# Design Critique
+## Contents
 
-`/ui-check` compares an implementation against a reference. This does the opposite job: it judges a surface **on its own terms** when there is no canvas to compare against — "this looks off and I don't know why."
+- Step 1 get the subject
+- Step 2 read the surface
+- Step 3 walk the ladder
+- Step 4 make every fix token-legal
+- Step 5 report, ranked
+- Step 6 apply, if asked
+
+The main [`ui-check`](SKILL.md) flow compares an implementation against a reference. This mode does the opposite job: it judges a surface **on its own terms** when there is no canvas to compare against — "this looks off and I don't know why."
 
 Load [`refactoring-ui`](../refactoring-ui/SKILL.md) and the lane spec (`docs/design/<lane>.md`) before starting. Every finding must trace to a named principle in it; a critique you cannot attribute is taste, not review.
 

@@ -125,10 +125,34 @@ arguments shown in the [manual procedure](deployment.md#manual-deploy-fallback--
 Implemented backup behavior:
 
 - Dumps `app_prod`, `wxwatch`, `wxproducts`, `janitorial`, `transport` and `eregister`, plus `gms_cms` when `CMS_BACKUP_ENABLED=true`, with `pg_dump --format=custom --compress=9`.
-- Does not encrypt the dumps itself: they rely on the Spaces bucket's access control. Off-provider encrypted backups are an open owner item (`docs/exec-plans/product-and-hardening-handoff.md`).
-- Restores each dump into a temporary database to verify integrity.
-- Uploads each dump to DigitalOcean Spaces under `production/YYYY/MM/DD/`.
-- Keeps local dump files for `BACKUP_RETENTION_DAYS=30`.
+- Encrypts every dump with [age](https://age-encryption.org) before it leaves the host (#2356). The public recipient is committed in `infra/backups/age-recipients.txt`; the private key is held offline by the owner and is in no repository, runner or GitHub setting, so no job can decrypt. Only `<database>_<timestamp>.dump.age` objects are uploaded (daily layout), `<database>.dump.age` in the `backup-core.py` batches and `surface.dump.age` in the weather backup. The plaintext dump is deleted right after upload and by an always-run cleanup step.
+- Needs `age` on the production runner. The job stops at its first step with a clear error when it is missing and never falls back to a plaintext upload. One-time owner step on the runner host: `sudo apt-get install -y age` (Ubuntu package, no unpinned download).
+- Restores each dump into a temporary database to verify integrity (before encryption).
+- Uploads each encrypted dump to DigitalOcean Spaces under `production/YYYY/MM/DD/`.
+- Keeps the local `.dump.age` files for `BACKUP_RETENTION_DAYS=30`.
+- Restore: download the `.age` object, decrypt it with the owner-held key (`age -d -i <key file> -o <name>.dump <name>.dump.age`) and restore as described in [the restore runbook](operations/restore-drill.md#encrypted-backups). Objects written before 2026-12-10 are plain `.dump` files until the 30-day lifecycle rule expires them.
+
+### Hosts that need `age` (#2356)
+
+Every host that runs a backup needs the `age` binary, because each backup stops before any dump when it is missing and never uploads plaintext:
+
+| Host | Backup that runs there |
+| --- | --- |
+| Production core runner (`self-hosted, production`) | `backup-database.yml` (daily), pre-deploy `backup-core.py` |
+| Staging core runner | `backup-core.py` before a staging deploy and the staging monitoring backups |
+| Both weather droplets (staging and production) | `weather-backup.py`, run by `scripts/production/weather.py` before every weather deploy |
+
+On each host, once, as a sudo user (Ubuntu package, no unpinned download), then check it:
+
+```bash
+sudo apt-get install -y age
+command -v age && age --version   # must print a path and a version
+python3 scripts/production/age_backup.py check && echo "age and recipient OK"
+```
+
+Run the last line from a checkout of the repository on that host. A weather deploy on a droplet without `age` fails at the backup step, before any service is stopped.
+
+The weekly isolated restore in `monitoring-maintenance.yml` has no private key: for `.age` objects it checks the age header only and starts no restore container. The report status is then `encrypted-not-restored` (or `partially-restored` with older plain objects), with restored and header-checked counts apart, and the run raises a warning annotation instead of a pass (`.dump` objects from before encryption are still restored until they expire).
 
 ### Retention table
 

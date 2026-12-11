@@ -407,8 +407,11 @@ def sign_in(spec, origin, creds, transport, app=""):
         spec, operation, reply, signed_in=False, expect=[200]
     )
     if not session.problems:
-        session.token = payload["access_token"]
-        session.secret = payload["session_token"]
+        token = payload.get("access_token") if isinstance(payload, dict) else None
+        if not isinstance(token, str) or not token:
+            session.problems = ["sign-in reply has no access_token"]
+            return session
+        session.token = token
     return session
 
 
