@@ -517,6 +517,47 @@ BookingsOrgWrite = Annotated[
     ),
 ]
 
+def _studio_action(action: str) -> Any:
+    """``BookingsOrgWrite``'s dependency with the member path gated by its own
+    organisation key (``bookings.bookings.<action>``, #3424 B7); the
+    ``bookings.write`` API key is unchanged."""
+    return Depends(
+        with_tenant(
+            org_or_key(
+                "bookings",
+                "bookings.write",
+                session_app="bookings",
+                member_permission=f"bookings.bookings.{action}",
+            )
+        )
+    )
+
+
+BookingsOrgCreate = Annotated[OrgAccess, _studio_action("create")]
+BookingsOrgConfirm = Annotated[OrgAccess, _studio_action("confirm")]
+BookingsOrgReschedule = Annotated[OrgAccess, _studio_action("reschedule")]
+BookingsOrgDecline = Annotated[OrgAccess, _studio_action("decline")]
+BookingsOrgCancel = Annotated[OrgAccess, _studio_action("cancel")]
+BookingsOrgNoShow = Annotated[OrgAccess, _studio_action("no_show")]
+BookingsOrgComplete = Annotated[OrgAccess, _studio_action("complete")]
+
+NotesRead = Annotated[
+    OrgContext,
+    Depends(
+        with_tenant(
+            require_org_permission("bookings.notes.read", session_app="bookings")
+        )
+    ),
+]
+NotesWrite = Annotated[
+    OrgContext,
+    Depends(
+        with_tenant(
+            require_org_permission("bookings.notes.write", session_app="bookings")
+        )
+    ),
+]
+
 # Money routes also need the organisation's `payments` entitlement.
 PaymentsEntitled = Annotated[
     OrgContext,
@@ -1395,7 +1436,7 @@ async def get_customer_notes(
     request: Request,
     session: SessionDep,
     # A signed-in member only: notes can hold health detail, so no API key.
-    org: BookingsOrgMember,
+    org: NotesRead,
     customer_id: CustomerId,
 ) -> Any:
     _ = request  # the rate limiter reads it
@@ -1424,7 +1465,7 @@ async def get_customer_note_history(
     *,
     request: Request,
     session: SessionDep,
-    org: BookingsOrgMember,
+    org: NotesRead,
     customer_id: CustomerId,
 ) -> Any:
     _ = request  # the rate limiter reads it
@@ -1453,7 +1494,7 @@ async def set_customer_notes(
     *,
     request: Request,
     session: SessionDep,
-    org: BookingsOrgMember,
+    org: NotesWrite,
     customer_id: CustomerId,
     payload: BookingCustomerNotesUpdate,
 ) -> Any:
@@ -1531,7 +1572,7 @@ async def create_studio_booking(
     *,
     response: Response,
     session: SessionDep,
-    org: BookingsOrgWrite,
+    org: BookingsOrgCreate,
     payload: BookingStudioCreate,
     idempotency_key: idempotency.RequiredIdempotencyKey,
 ) -> Any:
@@ -1570,7 +1611,7 @@ async def create_studio_booking(
     responses=WRITE_ERRORS,
 )
 async def confirm_studio_booking(
-    *, session: SessionDep, org: BookingsOrgWrite, booking_id: BookingId
+    *, session: SessionDep, org: BookingsOrgConfirm, booking_id: BookingId
 ) -> Any:
     result = await studio.confirm(
         session, org.organisation_id, booking_id, actor_user_id=org.actor_id
@@ -1597,7 +1638,7 @@ async def confirm_studio_booking(
 async def reschedule_studio_booking(
     *,
     session: SessionDep,
-    org: BookingsOrgWrite,
+    org: BookingsOrgReschedule,
     booking_id: BookingId,
     payload: BookingStudioReschedule,
 ) -> Any:
@@ -1732,7 +1773,7 @@ async def undo_deposit_received(
 async def decline_studio_booking(
     *,
     session: SessionDep,
-    org: BookingsOrgWrite,
+    org: BookingsOrgDecline,
     booking_id: BookingId,
     payload: BookingStudioDecline,
 ) -> Any:
@@ -1764,7 +1805,7 @@ async def decline_studio_booking(
 async def cancel_studio_booking(
     *,
     session: SessionDep,
-    org: BookingsOrgWrite,
+    org: BookingsOrgCancel,
     booking_id: BookingId,
     payload: BookingStudioCancel,
 ) -> Any:
@@ -1790,7 +1831,7 @@ async def cancel_studio_booking(
     responses=WRITE_ERRORS,
 )
 async def no_show_studio_booking(
-    *, session: SessionDep, org: BookingsOrgWrite, booking_id: BookingId
+    *, session: SessionDep, org: BookingsOrgNoShow, booking_id: BookingId
 ) -> Any:
     result = await studio.no_show(
         session, org.organisation_id, booking_id, actor_user_id=org.actor_id
@@ -1811,7 +1852,7 @@ async def no_show_studio_booking(
     responses=WRITE_ERRORS,
 )
 async def complete_studio_booking(
-    *, session: SessionDep, org: BookingsOrgWrite, booking_id: BookingId
+    *, session: SessionDep, org: BookingsOrgComplete, booking_id: BookingId
 ) -> Any:
     result = await studio.complete(
         session, org.organisation_id, booking_id, actor_user_id=org.actor_id
