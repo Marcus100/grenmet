@@ -54,6 +54,7 @@ _KEY_CALLS = frozenset(
         "require_org_permission",
         "require_org_any_permission",
         "require_org_permission_or_staff",
+        "require_global_permission",
     }
 )
 # Keyword arguments that hold a permission key or a tuple of them.
