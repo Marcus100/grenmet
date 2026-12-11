@@ -212,12 +212,14 @@ async def holds_console_role(session: AsyncSession, user_id: uuid.UUID) -> bool:
 async def require_step_up_to_reactivate(
     session: AsyncSession, actor: User, token: str, target: User
 ) -> None:
-    """Reactivating an inactive account that holds a console role revives that access, so
-    it needs the same real step-up as granting the role (no GMS portal exception, #3453).
-    Call before any write; a no-op for an active target or a non-superuser actor."""
+    """Reactivating an inactive account that holds a console role, or is a superuser,
+    revives console access, so it needs the same real step-up as granting the role (no
+    GMS portal exception, #3453). Call before any write; a no-op for an active target
+    or a non-superuser actor."""
     if target.is_active or not actor.is_superuser:
         return
-    if await holds_console_role(session, target.id):
+    # An inactive superuser keeps the flag, and the flag admits to the console too.
+    if target.is_superuser or await holds_console_role(session, target.id):
         await require_step_up_on_console(session, actor, token, allow_gms_portal=False)
 
 

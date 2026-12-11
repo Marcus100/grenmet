@@ -1572,3 +1572,100 @@ async def test_portal_session_may_still_deactivate_a_console_role_holder(
     )
     assert response.status_code == 200, response.text
     assert await _is_active(db_async, target) is False
+
+
+async def test_portal_session_cannot_reactivate_an_inactive_superuser(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async, app_name="gaa-admin")
+    target = await make_user(db_async, superuser=True)
+    target.is_active = False
+    db_async.add(target)
+    await db_async.commit()
+    response = await async_client.patch(
+        f"/api/v1/auth/users/{target.id}",
+        json={"is_active": True},
+        headers=admin.headers,
+    )
+    assert _needs_step_up(response), response.text
+    assert await _is_active(db_async, target) is False
+
+
+async def test_a_stepped_up_console_session_may_reactivate_an_inactive_superuser(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async, stepped_up=True)
+    target = await make_user(db_async, superuser=True)
+    target.is_active = False
+    db_async.add(target)
+    await db_async.commit()
+    response = await async_client.patch(
+        f"/api/v1/auth/users/{target.id}",
+        json={"is_active": True},
+        headers=admin.headers,
+    )
+    assert response.status_code == 200, response.text
+    assert await _is_active(db_async, target) is True
+
+
+async def test_reactivation_sent_with_other_portal_fields_is_still_refused(
+    async_client, db_async: AsyncSession
+) -> None:
+    console = await _console_role(db_async)
+    admin = await make_admin(db_async, app_name="gaa-admin")
+    target = await _deactivated_holder(db_async, role=console)
+    before = target.first_name
+    response = await async_client.patch(
+        f"/api/v1/auth/users/{target.id}",
+        json={"is_active": True, "first_name": "Renamed", "cms_access": "writer"},
+        headers=admin.headers,
+    )
+    assert _needs_step_up(response), response.text
+    await db_async.refresh(target)
+    assert target.is_active is False
+    assert target.first_name == before
+    assert target.cms_access != "writer"
+
+
+async def test_a_sid_less_token_cannot_reactivate_a_console_role_holder(
+    async_client, db_async: AsyncSession
+) -> None:
+    from datetime import timedelta
+
+    console = await _console_role(db_async)
+    admin = await make_user(db_async, superuser=True)
+    token = create_access_token(admin.id, expires_delta=timedelta(minutes=5))
+    target = await _deactivated_holder(db_async, role=console)
+    response = await async_client.patch(
+        f"/api/v1/auth/users/{target.id}",
+        json={"is_active": True},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert _needs_step_up(response), response.text
+    assert await _is_active(db_async, target) is False
+
+
+async def test_an_ended_console_assignment_does_not_need_step_up_to_reactivate(
+    async_client, db_async: AsyncSession
+) -> None:
+    from datetime import timedelta
+
+    from src.auth.models import UserRoleAssignment
+
+    console = await _console_role(db_async)
+    admin = await make_admin(db_async, app_name="gaa-admin")
+    target = await _deactivated_holder(db_async, role=console)
+    assignment = await db_async.scalar(
+        select(UserRoleAssignment).where(UserRoleAssignment.user_id == target.id)
+    )
+    assert assignment is not None
+    assignment.effective_to = utc_now() - timedelta(days=1)
+    db_async.add(assignment)
+    await db_async.commit()
+    response = await async_client.patch(
+        f"/api/v1/auth/users/{target.id}",
+        json={"is_active": True},
+        headers=admin.headers,
+    )
+    assert response.status_code == 200, response.text
+    assert await _is_active(db_async, target) is True
