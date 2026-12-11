@@ -1,11 +1,15 @@
-# How we work: Scrum framework v2
+# How we work: Scrumban (Scrum cadence, Kanban flow), framework v2
 
 **Status:** Active  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-11 (framework v2: two-week sprints from Sprint 3)  
+**Last updated:** 2026-12-11 (framework v2: Scrumban, two-week sprints from Sprint 3)  
 **Started:** Monday 30 November 2026
 
 This page is the one home of how the team plans, builds, reviews and releases.
+We use **Scrumban**: the owner sees a Scrum cadence (two-week sprints, one
+goal, planning, review, retrospective), and inside the sprint the agents work
+as a Kanban flow (pull the next item when a slot frees, limit work in
+progress, measure flow).
 Other documents link here instead of repeating it. The merge procedure is in
 [agents/workflow.md](agents/workflow.md), the release steps in
 [operations/release-runbook.md](operations/release-runbook.md) and the label
@@ -42,8 +46,8 @@ pipeline) comes first.
   at the review and goes back to the backlog in order.
 - The **sprint goal** is one sentence about one product outcome. About 70% of
   capacity serves it; about 30% goes to safety, bugs and factory work.
-- **Capacity cap:** the issues planned are at most the number finished last
-  sprint, minus 10%. Count issues, not points. Every issue has a size S, M or
+- **Capacity cap:** the issues planned are at most last sprint's throughput
+  (issues done) minus 10%. Count issues, not points. Every issue has a size S, M or
   L, and an L is split before it enters a sprint. Points are dropped.
 - The goal is protected. A new request goes to the backlog unless production
   is broken, data is at risk, or the owner says so.
@@ -57,6 +61,39 @@ pipeline) comes first.
 | Thursday, and every day | Refinement | Thursday: split, size and clarify the next items. Daily intake sweep: every new issue gets a type, one area, a size S, M or L, and a sprint or a horizon within 24 hours. |
 | Last Sunday, 15:00 | Review | Always held. Shows what is done against the goal. The owner accepts or rejects each item. The output is one comment on the sprint tracking issue. If the owner misses it, they reply on the board by Monday 09:00 and the sprint still closes. |
 | Right after the review | Retrospective | At most 2 changes to how we work, each filed as an issue and done next sprint. |
+
+## Flow inside the sprint (Kanban)
+
+Agents do not wait for sprint boundaries. When a slot frees, the next builder
+pulls the item at the top of the ordered sprint backlog. When the sprint
+backlog is empty, anything inside the sprint goal can be pulled mid-sprint;
+anything outside the goal waits for planning.
+
+**Board states**, mapped to what already exists (no new automation):
+
+| State | Where it shows |
+| --- | --- |
+| Ready | Issue in the sprint milestone with `ready-for-agent` |
+| Building | `agent-claimed` on the issue, or a draft or open task pull request |
+| In review | Pull request open, CI running or review in progress |
+| Landing | CI green and review clean; the agent runs the merge procedure in [agents/workflow.md](agents/workflow.md) |
+| Done | Merged into `dev` and the issue closed with evidence |
+| Blocked on owner | `ready-for-human`, or a pull request left unmerged with the blocker named |
+
+**Work-in-progress limits** (policy, applied by the Scrum Master):
+
+- At most 6 builders at once, one issue each.
+- At most 3 heavy jobs at once on the machine.
+- At most 2 open pull requests per issue.
+- When open agent pull requests exceed 15, builders stop starting new items
+  and land or review first: stop starting, start finishing.
+
+**Measures** replace velocity: **throughput** (issues done per sprint) and
+**cycle time** (from ready to merged). Throughput sets the capacity cap.
+
+**Product bets.** Each Bookings or Events bet gets a fixed time budget, called
+its appetite (borrowed from Shape Up), set at planning. If a bet overruns,
+cut scope; do not extend the time.
 
 ## The board and the backlog
 
