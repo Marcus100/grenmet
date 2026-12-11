@@ -250,7 +250,7 @@ def _portal_client(
 
     class Sessions:
         def create(
-            self, params: dict[str, Any], options: dict[str, Any] | None = None
+            self, params: dict[str, Any], _options: dict[str, Any] | None = None
         ) -> SimpleNamespace:
             state.calls.append(params)
             if queued:

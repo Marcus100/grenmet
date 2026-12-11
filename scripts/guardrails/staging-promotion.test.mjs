@@ -7,14 +7,18 @@ import {
   ciProblem,
   ciWaitMs,
   deps,
+  devTipTier,
   effectiveRisk,
   gate,
   main,
   migrationsFromDiff,
+  mismatchedMerges,
   missingSecurityReview,
   onlyPending,
+  parseFirstParent,
   pullNumbers,
   safeTitle,
+  unrecognisedCommits,
 } from "../ops/promote-staging.mjs";
 import {
   authHeaders,
@@ -23,7 +27,25 @@ import {
   runCheck,
   waitForHealthy,
 } from "../ops/staging-smoke.mjs";
+import { prRiskTier } from "./risk-tier.mjs";
 
+const MERGE_SHA = "a".repeat(40);
+const logLine = (sha, parents, subject) =>
+  [sha, parents.join(" "), subject].join("\t");
+const P1 = "b".repeat(40);
+const P2 = "c".repeat(40);
+const REAL_MERGE = logLine(
+  MERGE_SHA,
+  [P1, P2],
+  "Merge pull request #5 from x/y"
+);
+const SQUASH_SHA = "d".repeat(40);
+const CRAFTED_SQUASH = logLine(
+  SQUASH_SHA,
+  [P1],
+  "Merge pull request #5 from a/b"
+);
+const PR_CREATE_OR_EDIT = /^pr (create|edit)/u;
 const PR_MUTATION = /^pr (list|create|edit|merge)/u;
 
 const REVIEWED_SHA = "0123456789abcdef0123456789abcdef01234567";
@@ -510,10 +532,13 @@ function fakeGh({
   runningPolls = 0,
   labels = [{ name: "risk:high" }],
   files = [{ filename: "docs/readme.md" }],
+  logLines = [REAL_MERGE],
+  mergeOid = MERGE_SHA,
 } = {}) {
   const calls = [];
   let clock = 0;
   deps.now = () => clock;
+  deps.tier = (pages, expected) => prRiskTier(pages, expected).tier;
   deps.sleep = (ms) => {
     calls.push(`sleep ${ms}`);
     clock += ms;
@@ -525,7 +550,7 @@ function fakeGh({
     if (args[0] === "rev-list") return ahead;
     if (args[0] === "rev-parse")
       return `sha${++revParse > 1 && redAfterArm ? 2 : 1}`;
-    if (args[0] === "log") return "Merge pull request #5 from x/y";
+    if (args[0] === "log") return logLines.join("\n");
     return "";
   };
   let ciCalls = 0;
@@ -563,6 +588,8 @@ function fakeGh({
         labels,
         body: securityMissing ? "" : REVIEWED_BODY,
         headRefOid: REVIEWED_SHA,
+        state: "MERGED",
+        mergeCommit: { oid: mergeOid },
       });
     }
     if (line.includes("autoMergeRequest"))
@@ -763,5 +790,180 @@ test("a red dev CI never waits", () => {
   assert.equal(
     calls.some((c) => c.includes("--auto")),
     false
+  );
+});
+
+const commitOf = (line) => parseFirstParent([line])[0];
+
+test("unrecognisedCommits refuses squash, rebase, custom and crafted-subject commits (#3449)", () => {
+  const queue = logLine(
+    MERGE_SHA,
+    [P1, P2],
+    `Merge pull request #7 from o/gh-readonly-queue/dev/pr-7-${"e".repeat(40)}`
+  );
+  const squash = logLine(SQUASH_SHA, [P1], "feat: squashed change (#6)");
+  const custom = logLine(
+    SQUASH_SHA,
+    [P1, P2],
+    "Merge branch 'staging' into dev"
+  );
+  assert.deepEqual(
+    unrecognisedCommits(parseFirstParent([REAL_MERGE, queue])),
+    []
+  );
+  assert.equal(
+    unrecognisedCommits(
+      parseFirstParent([REAL_MERGE, squash, custom, CRAFTED_SQUASH])
+    ).length,
+    3
+  );
+});
+
+test("mismatchedMerges needs a MERGED PR whose merge commit is this commit (#3449)", () => {
+  const commit = commitOf(REAL_MERGE);
+  const ok = new Map([
+    [5, { state: "MERGED", mergeCommit: { oid: MERGE_SHA } }],
+  ]);
+  assert.deepEqual(mismatchedMerges([commit], ok), []);
+  for (const bad of [
+    { state: "OPEN", mergeCommit: null },
+    { state: "MERGED", mergeCommit: { oid: SQUASH_SHA } },
+  ]) {
+    assert.equal(mismatchedMerges([commit], new Map([[5, bad]])).length, 1);
+  }
+  assert.equal(mismatchedMerges([commit], new Map()).length, 1);
+});
+
+test("a crafted squash subject, a mismatched PR or an odd commit refuses to arm (#3449)", () => {
+  const cases = [
+    { logLines: [REAL_MERGE, CRAFTED_SQUASH] },
+    { logLines: [REAL_MERGE, logLine(SQUASH_SHA, [P1], "feat: squash (#6)")] },
+    { mergeOid: SQUASH_SHA },
+  ];
+  for (const options of cases) {
+    const calls = fakeGh(options);
+    withEnv(() => main());
+    assert.equal(
+      NOT_ARMED_WITH_AUTO(calls.filter((c) => !c.includes("--disable-auto"))),
+      false
+    );
+    assert.equal(
+      calls.some((c) => PR_CREATE_OR_EDIT.test(c)),
+      false
+    );
+    // An existing promotion PR is disarmed, never left armed.
+    assert.ok(calls.some((c) => c.includes("--disable-auto")));
+  }
+});
+
+test("a real merge is accepted and arms (#3449)", () => {
+  const calls = fakeGh();
+  withEnv(() => main());
+  assert.ok(
+    calls.some((c) => c.includes("--auto") && !c.includes("--disable"))
+  );
+});
+
+test("a red dev CI also disarms an existing promotion PR (#3449)", () => {
+  const calls = fakeGh({ runningPolls: 0 });
+  const inner = deps.gh;
+  deps.gh = (args) =>
+    args.join(" ").startsWith("run list")
+      ? JSON.stringify([
+          { databaseId: 1, status: "completed", conclusion: "failure" },
+        ])
+      : inner(args);
+  withEnv(() => main());
+  assert.ok(calls.some((c) => c.includes("--disable-auto")));
+});
+
+const GH_FAILED = /gh api failed/u;
+
+test("a failed lookup in plan disarms an existing promotion PR, then fails the run (#3449)", () => {
+  const calls = fakeGh({ runningPolls: 0 });
+  const inner = deps.gh;
+  let failed = false;
+  deps.gh = (args) => {
+    if (!failed && args.join(" ").startsWith("run list")) {
+      failed = true;
+      throw new Error("gh api failed");
+    }
+    return inner(args);
+  };
+  assert.throws(() => withEnv(() => main()), GH_FAILED);
+  assert.ok(calls.some((c) => c.includes("--disable-auto")));
+});
+
+test("the tier comes from the rules at the dev tip, not from main (#3449)", () => {
+  const pages = [[{ filename: "docs/readme.md" }]];
+  const real = (file) =>
+    readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
+  const fakeDev = (script) => {
+    deps.git = (args) => {
+      const file = args[1].split(":")[1];
+      return file.endsWith(".mjs") ? script : real(file);
+    };
+  };
+  const saved = deps.git;
+  try {
+    fakeDev(real("scripts/guardrails/risk-tier.mjs"));
+    assert.equal(devTipTier(pages, 1), "low");
+    // A dev tip whose classifier says high wins over main's own rules.
+    fakeDev('console.log("risk-tier: high");');
+    assert.equal(devTipTier(pages, 1), "high");
+    // Unreadable or unparseable dev rules fail closed.
+    fakeDev("");
+    assert.equal(devTipTier(pages, 1), "high");
+    fakeDev('console.log("nonsense");');
+    assert.equal(devTipTier(pages, 1), "high");
+    deps.git = () => {
+      throw new Error("git show failed");
+    };
+    assert.equal(devTipTier(pages, 1), "high");
+  } finally {
+    deps.git = saved;
+  }
+});
+
+test("the dev-tip classifier runs without the token (#3449)", () => {
+  const saved = deps.git;
+  const savedToken = process.env.GH_TOKEN;
+  process.env.GH_TOKEN = "secret-token";
+  try {
+    deps.git = (args) =>
+      args[1].endsWith(".mjs")
+        ? "console.log('risk-tier: ' + (process.env.GH_TOKEN ? 'high' : 'low'));"
+        : "{}";
+    assert.equal(devTipTier([[{ filename: "docs/a.md" }]], 1), "low");
+  } finally {
+    deps.git = saved;
+    if (savedToken === undefined) delete process.env.GH_TOKEN;
+    else process.env.GH_TOKEN = savedToken;
+  }
+});
+
+test("a disarm that also fails is reported, and the original error is rethrown (#3449)", () => {
+  fakeGh({ runningPolls: 0 });
+  const inner = deps.gh;
+  let failed = false;
+  deps.gh = (args) => {
+    const line = args.join(" ");
+    if (!failed && line.startsWith("run list")) {
+      failed = true;
+      throw new Error("gh api failed");
+    }
+    if (line.startsWith("pr list")) throw new Error("list failed");
+    return inner(args);
+  };
+  const logged = [];
+  const log = console.log;
+  console.log = (text) => logged.push(String(text));
+  try {
+    assert.throws(() => withEnv(() => main()), GH_FAILED);
+  } finally {
+    console.log = log;
+  }
+  assert.ok(
+    logged.some((l) => l.startsWith("::error::") && l.includes("list failed"))
   );
 });

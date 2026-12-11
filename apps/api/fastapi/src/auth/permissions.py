@@ -175,8 +175,12 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         "HR administrator: full HR + workflow management",
         (
             "user.manage",
+            "auth.roles.read",
             "hr.employment.manage",
             "hr.setup.manage",
+            "hr.staff.offboard",
+            "hr.staff.approve_registration",
+            "hr.catalogue.apply",
             "hr.document.create",
             "hr.document.read.department",
             "hr.training.read.department",
@@ -219,6 +223,8 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         "CAP author: draft and submit alerts",
         (
             "cap.alert.create",
+            "cap.alert.import",
+            "cap.alert.escalate",
             "cap.alert.edit",
             "cap.alert.submit",
             "cap.alert.read",
@@ -226,7 +232,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
     ),
     "cap-approver": (
         "CAP approver: approve submitted alerts",
-        ("cap.alert.approve", "cap.alert.read"),
+        ("cap.alert.approve", "cap.alert.review", "cap.alert.read"),
     ),
     "cap-publisher": (
         "CAP publisher: publish approved alerts",
@@ -241,6 +247,8 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         "CAP duty supervisor: may emergency-publish without approval (reason required, always audited)",
         (
             "cap.alert.create",
+            "cap.alert.import",
+            "cap.alert.escalate",
             "cap.alert.edit",
             "cap.alert.submit",
             "cap.alert.publish",
@@ -254,17 +262,24 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         "CAP administrator: full alert lifecycle + settings",
         (
             "cap.alert.create",
+            "cap.alert.import",
+            "cap.alert.escalate",
             "cap.alert.edit",
             "cap.alert.submit",
             "cap.alert.approve",
+            "cap.alert.review",
             "cap.alert.publish",
             "cap.alert.cancel",
             "cap.alert.expire",
             "cap.alert.read",
             "cap.integrations.manage",
+            "cap.integrations.read",
+            "cap.webhooks.manage",
             "cap.settings.manage",
+            "cap.areas.manage",
             "cap.library.manage",
             "cap.feed.manage",
+            "cap.feed.delete",
         ),
     ),
     "gms-lead": (
@@ -272,7 +287,14 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         (
             "cap.alert.read",
             "cap.alert.approve",
+            "cap.alert.review",
             "cap.library.manage",
+            # Split from wxproducts.systems.manage (#3424). In the default role, not
+            # LATE_BUNDLE_KEYS: the seeder would hand a late key to an existing
+            # gms-lead that an organisation had already narrowed. Existing roles got
+            # them from migration wxsystemsplits20261214, only where manage was held.
+            "wxproducts.systems.merge",
+            "wxproducts.systems.close",
         ),
     ),
     "events-member": (
@@ -471,6 +493,7 @@ DEPARTMENT_AUTHORITY_KEYS = tuple(
             *DEFAULT_ROLES["staff"][1],
             *DEFAULT_ROLES["hr-supervisor"][1],
             "user.manage",
+            "auth.roles.read",
             "hr.employment.manage",
             "roster.manage",
             "roster.import",

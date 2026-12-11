@@ -754,7 +754,10 @@ test("a label edit never cancels the API breaking-changes run for a push (#3146)
 
 // Runs the labeler's risk step with fake gh and node on PATH and returns the
 // labels it applied.
-function runRiskStep(nodeScript) {
+function runRiskStep(
+  nodeScript,
+  { filesFail = false, labelsFail = false } = {}
+) {
   const risk = readWorkflow("labeler.yml").split("\n  risk:\n")[1] ?? "";
   const run = risk
     .split("        run: |\n")[1]
@@ -770,8 +773,8 @@ function runRiskStep(nodeScript) {
     "gh",
     `echo "gh $*" >> "${dir}/calls"
 case "$*" in
-  *"/labels?per_page"*) echo risk:low ;;
-  *"--slurp"*) echo "[[]]" ;;
+  *"/labels?per_page"*) ${labelsFail ? "exit 1" : "echo risk:low"} ;;
+  *"--slurp"*) ${filesFail ? "exit 1" : 'echo "[[]]"'} ;;
 esac`
   );
   fake("node", nodeScript);
@@ -810,4 +813,21 @@ test("the risk label job still applies the tier the classifier prints", () => {
   assert.equal(result.status, 0, result.stderr);
   assert.ok(calls.includes("labels[]=risk:standard"), calls);
   assert.equal(calls.includes("risk:high"), false);
+});
+
+test("a failed file fetch labels risk:high without running the classifier (#3449)", () => {
+  const { calls, result } = runRiskStep("echo risk-tier: low", {
+    filesFail: true,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(calls.includes("labels[]=risk:high"), calls);
+  assert.equal(calls.includes("risk:low"), false);
+});
+
+test("a failed label read marks risk:high and fails the step (#3449)", () => {
+  const { calls, result } = runRiskStep("echo risk-tier: low", {
+    labelsFail: true,
+  });
+  assert.notEqual(result.status, 0);
+  assert.ok(calls.includes("labels[]=risk:high"), calls);
 });

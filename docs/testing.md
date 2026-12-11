@@ -6,7 +6,7 @@ End-to-end journeys (browser to API, database, worker and email), the release ga
 
 **Owner:** Barrels Grenada engineering
 
-**Last updated:** 2026-10-13
+**Last updated:** 2026-12-11
 
 ## Purpose
 
@@ -62,9 +62,9 @@ infrastructure, credentials, side effects or purpose differ. Required checks mus
 fail when required services/configuration are missing. An optional local skip
 must not be reported as integration acceptance.
 
-Staging and production currently build environment-specific artifacts. Delivery
-checks image revision/environment labels and resolves digests before startup;
-this is not a claim that the same binary image is promoted between environments.
+Images are built once on `dev` and the same digests are promoted to staging and
+production ([deployment](deployment.md#pipeline-overview)). Delivery checks image
+revision/environment labels and resolves digests before startup.
 Source-controlled workflows and GitHub's externally configured required checks
 both matter. Review them together after changing job names or aggregate gates.
 
@@ -103,6 +103,7 @@ which `pnpm test:guardrails` runs.
 - **Locators.** `getByRole` and `getByLabel` first, then `getByText`. Use `getByTestId` only for a `data-testid` the app states as a contract. No CSS or XPath (`page.locator("...")`, `page.$`, `waitForSelector`): they break when markup changes and say nothing about what a person sees.
 - **Waiting.** Wait for a state with an `expect` assertion or `expect.poll`. No `waitForTimeout`: a fixed sleep is either too short (flaky) or too long (slow).
 - **No `.only`.** A committed `.only` skips every other test in the run.
+- **`@smoke` runs on pull requests (#3067).** `.github/workflows/e2e.yml` runs only the apps a diff can affect (`scripts/ci/select-journeys.mjs`, the image-selection mapping plus the phone apps) and, on a pull request, only tests tagged `@smoke` (`--grep @smoke`); every other event runs every app's whole set. Tag a journey `tag: ["@journey-<name>", "@smoke"]`; the salesbus driver's day (`apps/pwa/salesbus/e2e`) is wired in here.
 - **One journey per file.** Name it with a tag on the file's tests, for example `test.describe("Sign-in page", { tag: "@journey-sign-in" }, ...)`. A `*.spec.ts` without an `@journey-<name>` tag fails the guard (setup and helper files are not specs).
 - **Fixtures over page objects.** Share set-up, accounts and data as Playwright fixtures (`tests/kit`: `docs/web/development.md`, "The shared Playwright kit"). Keep helpers shallow; do not wrap a whole page in a class.
 - **Sign in once, through the API.** Use the kit's storage state, not a page sign-in, except in the dedicated sign-in and two-step specs.
@@ -246,7 +247,7 @@ suite was not needed.
   push only runs `biome check` on the files its commits add or change
   (`scripts/verification/pre-push-scope.mjs --files`; an unreadable range lints
   nothing). This keeps pushes cheap on small machines (the full gates repeatedly
-  exhausted memory on the 8 GB development host). `PRE_PUSH_FULL=1` restores the
+  exhausted memory on small development machines). `PRE_PUSH_FULL=1` restores the
   previous local gates: `check:ci` and `type-check` for the whole workspace (Turbo
   caches them) and tests only for the packages whose files changed in the pushed
   commits, with no dependants. A change to `pnpm-lock.yaml`, `pnpm-workspace.yaml`,
@@ -279,16 +280,12 @@ not re-measured on 2026-10-18 because a full coverage run there took about 41
 minutes locally and hit a 30 s test timeout under instrumentation, so its floor
 stays at the committed value.
 
-`cms`, `elections`, `events` and `docs` have no coverage provider yet; adding one is
-a separate change.
+`cms`, `elections`, `docs`, `account` and `hr` have no coverage provider yet (`docs` has
+Vitest and `node --test` suites but no coverage report); adding one is a separate change.
 
 ## Current gaps and follow-up
 
-The September 2026 review found existing suites outside the default workspace
-command, optional CMS integration, and an OpenAPI guard that missed included
-routers. Repairs to these checks must be verified before claiming acceptance.
-
-Further work remains:
+Work that remains:
 
 - Map every FastAPI operation, including hidden routes, to behavior and permission
   evidence; review documented unfinished workflows with domain owners.
@@ -306,17 +303,20 @@ No statement in this document certifies every feature or production environment.
 
 ## Error monitoring and analytics
 
-Sentry SDK configuration exists in all eight web apps, FastAPI and the ARQ worker.
+Sentry SDK configuration exists in every Next.js app in `apps/web` except the static
+`babydoll` and `commit` sites, and in FastAPI and the ARQ worker.
 FastAPI/worker initialization is conditional on a DSN and a non-local environment.
 Browser/server/edge web configuration and build-time source-map upload are separate
 checks. Verify actual event receipt and usable stack traces per environment; SDK
 files, credentials and a successful upload do not establish delivery from every
 runtime. Operational tools need their own coverage review.
 
-PostHog providers currently wrap auth, gaa-admin, docs and gms. The shared provider
-allows restricted page-section counts; auth also sends anonymous outcome events.
-Person profiles, autocapture and session recording are deliberately disabled.
-CMS, events, mbia and signal do not currently mount that provider. Extending
+The shared `PostHogProvider` is mounted in auth, docs, elections, events, gaa-admin,
+gms, mbia and signal, but collects nothing until a PostHog mapping is set in
+`packages/ui/src/lib/service-catalogue.json` (all are empty;
+[security](security.md#implemented-controls)). The shared provider allows
+restricted page-section counts; auth also sends anonymous outcome events.
+Person profiles, autocapture and session recording are deliberately disabled. Extending
 analytics requires an explicit measurement purpose and review of the event data.
 
 The integration diagnostic in `scripts/integrations/check.mjs` distinguishes

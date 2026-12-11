@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-09 (Shop Keeper and Salesbus live on Cloudflare Pages)
+**Last updated:** 2026-12-11
 
 Canonical port map for the monorepo. **This file is the single source of truth** —
 when a port changes, update it here first, then propagate to the locations listed
@@ -189,7 +189,7 @@ record pointing at Pages, overriding the DigitalOcean wildcard.
 | babydoll (`apps/web/babydoll`, dev port 3014; Babydoll Beauty Bar client site) | `babydollbeautybar.com` (client domain, its own Cloudflare zone) and `babydoll.barrels.gd` (explicit DNS record; overrides the DigitalOcean wildcard); one Pages project |
 | commit (`apps/web/commit`, dev port 3019; Barrels engineering blog) | `commit.barrels.gd` |
 
-The Printix scanner (`apps/pwa/printix`, dev port 3064) is also on Cloudflare Pages, as the `printix-scanner` project, at the address given in `apps/pwa/printix/AGENTS.md` (`scan.staging.barrels.gd` also answered 200 on 30 Nov 2026). Shop Keeper (`apps/pwa/shopkeeper`, dev port 3043) and Salesbus (`apps/pwa/salesbus`, dev port 3030) are set up for Pages the same way, one project per environment (`barrels-shopkeeper`, `barrels-shopkeeper-staging`, `barrels-salesbus`, `barrels-salesbus-staging`), and so is Janitor (`apps/pwa/janitor`, dev port 3061; `barrels-janitor`, `barrels-janitor-staging`), but the projects are not created yet: settings and launch steps are in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)".
+The Printix scanner (`apps/pwa/printix`, dev port 3064) is also on Cloudflare Pages, as the `printix-scanner` project, at the address given in `apps/pwa/printix/AGENTS.md` (`scan.staging.barrels.gd` also answered 200 on 30 Nov 2026). Shop Keeper (`apps/pwa/shopkeeper`, dev port 3043) and Salesbus (`apps/pwa/salesbus`, dev port 3030) are on Pages the same way, one project per environment (`barrels-shopkeeper`, `barrels-shopkeeper-staging`, `barrels-salesbus`, `barrels-salesbus-staging`; live on 9 Dec 2026). Janitor (`apps/pwa/janitor`, dev port 3061; `barrels-janitor`, `barrels-janitor-staging`) is set up the same way, but its projects are not created yet. Settings and launch steps are in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)".
 
 ### Planned host changes and new hosts
 
@@ -228,8 +228,7 @@ the Status says so.
 - **Salesbus:** the `salesbus` host was retired by ADR-0043. ADR-0063 (21 Nov
   2026) brings it back for the Salesbus app (`apps/pwa/salesbus`, port 3030) by
   owner exception; `sales` stays retired. The host is out of the retired
-  table now that the app is built. Until the Pages projects, custom domains and
-  allowlist entries exist (#2697), `salesbus.barrels.gd` and its staging host redirect to the homepage at the Cloudflare edge (302; #1657).
+  table now that the app is built and live on Cloudflare Pages (#2697).
 
 - **Audience/control:** `auth` (Barrels ID); `admin` (Barrels staff and
   superuser console, port 3012); `gms` (Met office staff portal, port 3001).
@@ -251,9 +250,9 @@ the Status says so.
 - **Sign-in return hosts:** exact registry origins only; the app is passed
   explicitly, not guessed from the hostname label. Built (P1): the auth app
   (`apps/web/auth/src/lib/return-to.ts`) ignores `.`-prefixed and wildcard
-  entries. Until the owner updates Compose, which still passes
-  `.${BASE_DOMAIN}`, only the configured `*_APP_URL` origins are accepted
-  (see `docs/env.md`).
+  entries. Compose gives `web-auth` exact `https://` origins; `web-docs` and
+  `web-gms` still pass the ignored `.${BASE_DOMAIN}`, so for them only the
+  configured `*_APP_URL` origins count (see `docs/env.md`).
 - **Second registrable domain:** required before any of uploads served from a
   Barrels hostname, tenants authoring HTML/themes/scripts, a client gaining DNS
   or deploy control of `<client>.barrels.gd`, or a site-builder product. It
@@ -300,7 +299,7 @@ folder of `apps/web/bookings` (or `apps/web/hr`) is missing from the list.
 - **Files and static:** cdn, static, assets, media, files, uploads, images, storage, s3.
 - **Help and legal:** help, support, legal, privacy, terms, security, abuse, postmaster, hostmaster, webmaster.
 - **Money:** billing, pay, payments, checkout, invoices.
-- **Machine endpoints:** webhooks, hooks, callback, ws, mcp, ai, api, developers.
+- **Machine endpoints:** webhooks, hooks, callback, ws, mcp, ai, api, csp-report, developers.
 - **Product and client hosts:** bookings, events, hr, shop, shopkeeper, salesbus, signal, elections, gmsdash, cap, weather, docs, cms, mbia, babydoll, commit, gms, janitor.
 - **Reserved sector products (not built):** education, automotive, delivery, bus, park, taxi, homegrown, shopkeeping.
 - **Retired hosts:** gmsadmin, gaa-admin, wxwatch, wxproducts, sales, hurricane, spice, proxy, grenmet.
@@ -393,5 +392,6 @@ These live in `.env.local` / `.env.local.example` and reference `localhost:<port
 - `apps/api/fastapi/.env.local` — `BACKEND_CORS_ORIGINS` includes the web-app origins
 
 In staging/production these use real `*.barrels.gd` hosts, not localhost ports.
-Compose currently passes `.${BASE_DOMAIN}` (a suffix rule); the target is exact
-origins only (ADR-0043).
+Compose gives `web-auth` exact origins (ADR-0043); the `.${BASE_DOMAIN}` suffix
+that `web-docs` and `web-gms` still pass is ignored by the code. The full list is
+in [env.md](env.md) (section "`AUTH_ALLOWED_RETURN_HOSTS` — how it works").

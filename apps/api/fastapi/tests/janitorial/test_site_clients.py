@@ -1,5 +1,6 @@
 """Sites belong to a client organisation; contractors serve sites (#2926 slice 2)."""
 
+import logging
 from collections.abc import Callable
 
 import httpx
@@ -77,6 +78,34 @@ async def test_a_site_client_must_be_an_active_organisation(
     assert [r.status_code for r in responses] == [422, 422]
     assert responses[0].json() == responses[1].json()
     assert missing.status_code == 404
+
+
+@pytest.mark.usefixtures("orgs")
+async def test_a_site_client_needs_no_janitor_app(
+    api: Callable[..., httpx.AsyncClient], orgs: dict[str, str]
+) -> None:
+    """Engineering decision (#2926, from the #3459 review): a client reads through
+    its site link and needs no entitlement of its own (7 Dec model), so an active
+    organisation without the Janitor app can be a site's client. A contractor
+    link still needs the app (its cleaners work in it)."""
+    async with api(*MANAGER) as client:
+        site = await _site(client)
+        client_link = await client.put(
+            f"{BASE}/sites/{site['siteId']}/client",
+            json={
+                "organisationSlug": "plain-bakery",
+                "expectedRevision": site["revision"],
+            },
+        )
+        contractor = await _contractor(client)
+        contractor_link = await client.put(
+            f"{BASE}/contractors/{contractor}/organisation",
+            json={"organisationSlug": "plain-bakery", "expectedRevision": 1},
+        )
+    assert client_link.status_code == 200, client_link.text
+    assert client_link.json()["clientOrganisationSlug"] == "plain-bakery"
+    assert contractor_link.status_code == 422
+    assert orgs["cleanco"]
 
 
 @pytest.mark.usefixtures("orgs")
@@ -246,3 +275,20 @@ async def test_an_inactive_contractor_link_can_still_be_ended(
     assert ended.status_code == 200
     assert ended.json()["contractors"][0]["endsOn"] == "2026-12-15"
     assert new.status_code == 404  # a new link needs an active contractor
+
+
+@pytest.mark.usefixtures("orgs")
+async def test_a_denied_site_link_is_logged(
+    api: Callable[..., httpx.AsyncClient], caplog: pytest.LogCaptureFixture
+) -> None:
+    async with api(*MANAGER) as client:
+        site = await _site(client)
+    body = {"organisationSlug": "cleanco", "expectedRevision": site["revision"]}
+    caplog.set_level(logging.WARNING)
+    async with api(*STAFF_ONLY) as client:
+        denied = await client.put(f"{BASE}/sites/{site['siteId']}/client", json=body)
+    assert denied.status_code == 403
+    records = [r for r in caplog.records if r.message == "Permission denied"]
+    assert [getattr(r, "permission_key", None) for r in records] == [
+        "janitorial.scope.manage"
+    ]

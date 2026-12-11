@@ -28,7 +28,7 @@ cross-layer change or editing agent instructions. Nothing here relaxes a root
 - A new worktree has no `node_modules` (`pnpm new:worktree --install` installs it through heavy). When the diff touches `.ts` or `.tsx`, install
   before pushing with `heavy pnpm install --offline --frozen-lockfile` (warm shared
   store; measured 9 Dec 2026 on the new laptop: 14 s, 8 cores) and run that package's
-  tests (`heavy turbo run test --filter=@barrelsgd/<package>`). A diff of only `.mjs` scripts needs no install: run its `node --test` files through `heavy`. CI finding a failure a round
+  tests (`heavy turbo run test --filter=@barrelsgd/<package>`). A diff of only `.mjs` scripts needs no install to run its `node --test` files (through `heavy`), but the push hook runs `pnpm exec biome check` on every pushed file, so install before pushing or the push is refused ("Command biome not found"). CI finding a failure a round
   later is the cost of skipping it (#3128, #3134). Drop `--offline` if the store is cold.
 - API work also needs
   `uv sync --frozen --package fast-back --package gms-ingest`, web type-checks
@@ -60,6 +60,13 @@ cross-layer change or editing agent instructions. Nothing here relaxes a root
 - Run `pnpm guardrails:fast` (about 3 s; `--all`, `--dry-run`): it runs only the
   checks the diff touches, the same ones CI runs (env reference, ADR index,
   API routes, portfolio map, AGENTS.md chain and Codex byte budget, blast radius).
+- Optional scope check before opening the PR: `node scripts/agents/scope-judge.mjs
+  <issue> [--branch <name>] [--allow <prefix>]` lists the changed paths that fall
+  outside the areas the issue names (another domain, app or package, or an
+  owner-merge path the issue does not cite) and exits 1 for those. It is advisory:
+  an issue that names no area gets `unknown` (exit 0), generated and shared files
+  never count, and `--allow` waives a prefix that is intended (#3274). Paste the
+  verdict line in the PR body. It does not judge missing acceptance.
 - The pre-push hook (`.husky/pre-push`) runs Biome on the files you push;
   `PRE_PUSH_FULL=1` adds `check:ci`, type-check and the tests of changed
   packages. CI is the gate that counts: on PRs into `dev` its type-check and
@@ -106,6 +113,14 @@ Open the PR with `node scripts/agents/pr-open.mjs --title <t> --body-file <recap
 and the footer, and refuses an empty test plan; `--update <num>` re-labels after
 dev moves). The body is the `/commit` recap.
 
+The labeler (`.github/workflows/labeler.yml`, the `risk:*` and area labels) runs
+on `pull_request_target`, and GitHub runs that trigger from the repository's
+default branch, `main`, not from the PR's base `dev`. A change to the labeler
+workflow therefore takes effect only after a production release; `pr-open.mjs`
+sets the risk label itself in the meantime (#3522). Checks are judged by their
+newest run per check name: a rerun or a run cancelled by a later edit does not
+count against the head.
+
 Every PR, in this order:
 
 0. The PR is not a draft: run `gh pr ready <num>` after creating it (it exits 0
@@ -114,16 +129,18 @@ Every PR, in this order:
    `true`, stop and report it under step 5.
 1. CI is green on the PR head.
 2. A fresh-context review of that head has no open blocking finding, posted as
-   a PR comment in the record format below. A `risk:high` PR also has a clean
-   `security-reviewer` pass named in the PR body. A cross-family review is
-   advisory and never gates a merge.
+   a PR comment in the record format below. Every PR also has a clean
+   `security-reviewer` pass (owner, 11 Dec 2026; `docs/scrum.md` → Definition of
+   Done). The review gate checks it only for `risk:high` and agent-rules PRs
+   (named in the PR body); for other PRs it is a team rule the gate cannot
+   check, recorded as a review comment. A cross-family review is advisory and
+   never gates a merge.
 3. Run `node scripts/agents/review-gate.mjs <num>` (`pnpm agents:review-gate`)
    and continue only on exit 0 (an agent-rules PR passes with a Security review
    line for the head; enforcement files give exit 3, owner-merge). For a covered
    web app the gate does not read the UI smoke comment: check it for that head
    (`land-flow.mjs` does) before merging. The script is the only rule: it reads the
-   cross-family review as advisory and CodeRabbit as set in `review-gate.json`
-   (`off`, retired), and no prose overrides it (#3269, #3282). Merge pinned to the reviewed head, alone in its command:
+   cross-family review as advisory, and no prose overrides it (#3269, #3282). Merge pinned to the reviewed head, alone in its command:
    `gh pr merge <num> --repo barrels-grenada/grenmet --merge --match-head-commit <full head sha>`
    (cloud: `gh api -X PUT repos/barrels-grenada/grenmet/pulls/<num>/merge -f sha=<full head sha> -f merge_method=merge`;
    other REST forms: [tool-usage.md](tool-usage.md) → Cloud sessions).
@@ -153,11 +170,11 @@ app also needs the CI bot's UI smoke comment to say `passed` for that head
 Unattended routines do the same from their own `agent/<n>-<slug>` branch
 ([routines.md](routines.md)).
 
-**Merge queue on dev (#3268).** Once the owner applies the `merge_queue` rule from `infra/github/rulesets.json`, the pinned `gh pr merge <num> --merge --match-head-commit <sha>` of step 3 enqueues the PR instead of merging it (`gh` needs no `--auto` or `--admin`, and the hook already allows exactly that shape). GitHub then tests the queued PRs together on a `gh-readonly-queue/dev/...` branch: `ci-web`, `ci-api` and `ci-api-client` run on the `merge_group` event (image and suite selection in the same `affected` mode as a dev push, from the group's `base_sha..head_sha`, with whole-repo type check and tests rather than `--affected`; the PR-only guardrail steps are replaced by one range check; merge groups read the Turbo cache but never write it), and the PR merges only when that group is green. `land.mjs --merge` waits up to 9 minutes for `MERGED`; if the PR is still queued it prints `QUEUED ...` and exits 4 (`land-flow.mjs` stops there: no run record or dev wait). Run `land.mjs <num>` without `--merge` later: it prints `MERGED <time>` or `QUEUED`, and `--merge` on a queued PR never issues the merge command again, and a PR that was armed for auto-merge but is not in the queue is refused (exit 1) with auto-merge disabled, because a later push would merge unreviewed. If the queued checks failed and the PR left the queue, the `--merge` run that watched prints `NOT MERGED ...` (exit 5); a later plain run prints `READY` again: read the queue run, fix, and enqueue again. When a queue merges several PRs as one push, only the newest merge commit has a dev run: `land-flow` uses the first later dev commit with runs for the earlier ones. The cloud REST form (`PUT .../merge`) may be refused by a required queue; use `gh pr merge` there until the hook and tool-usage.md say otherwise.
+**Merge queue on dev (#3268).** Once the owner applies the `merge_queue` rule from `infra/github/rulesets.json`, the pinned `gh pr merge <num> --merge --match-head-commit <sha>` of step 3 enqueues the PR instead of merging it (`gh` needs no `--auto` or `--admin`, and the hook already allows exactly that shape). GitHub then tests the queued PRs together on a `gh-readonly-queue/dev/...` branch: `ci-web`, `ci-api` and `ci-api-client` run on the `merge_group` event (image and suite selection in the same `affected` mode as a dev push, from the group's `base_sha..head_sha`, with whole-repo type check and tests rather than `--affected`; the PR-only guardrail steps are replaced by one range check; merge groups read the Turbo cache but never write it), and the PR merges only when that group is green. `land.mjs --merge` waits up to 9 minutes for `MERGED`; if the PR is still queued it prints `QUEUED ...` and exits 4 (`land-flow.mjs` stops there: no run record or dev wait). Run `land.mjs <num>` without `--merge` later: it prints `MERGED <time>` or `QUEUED`, and `--merge` on a queued PR never issues the merge command again, and a PR that was armed for auto-merge but is not in the queue is refused (exit 1) by `--merge`, which disables the auto-merge (a plain run changes nothing and prints `ARMED`), because a later push would merge unreviewed. If the queued checks failed and the PR left the queue, the `--merge` run that watched prints `NOT MERGED ...` (exit 5); a later plain run prints `READY` again: read the queue run, fix, and enqueue again. When a queue merges several PRs as one push, only the newest merge commit has a dev run: `land-flow` uses the first later dev commit with runs for the earlier ones. The cloud REST form (`PUT .../merge`) may be refused by a required queue; use `gh pr merge` there until the hook and tool-usage.md say otherwise.
 
 ### Staging and production
 
-`promote-staging.yml` cuts `dev → staging` at 09:00 and 17:00 Grenada
+`promote-staging.yml` cuts `dev → staging` at 09:17 and 17:17 Grenada
 (`PROMOTE_STAGING_HOLD` pauses it; `docs/operations/staging-promotion-automation.md`).
 While it is on, agents never open, update or merge that PR by hand and never arm
 auto-merge; only when the owner has turned it off or held it and asks for a
@@ -210,12 +227,9 @@ pinned to the PR head.
 
 - **CI:** required checks, `CI Success` and `Build Web Apps` green.
 - **`code-reviewer`:** intent, scope, tests. **`security-reviewer`:** abuse;
-  required for `risk:high` and agent-rules PRs.
-- **CodeRabbit was retired on 10 Dec 2026 for cost** (owner decision; its
-  trial ends 23 Dec). `review-gate.json` sets `coderabbit` to `off`, so a PR
-  with no CodeRabbit review passes that line; every other gate check is
-  unchanged. On standard-risk PRs the fresh-context `code-reviewer` now also
-  covers what CodeRabbit used to catch, by path:
+  required on every PR (owner, 11 Dec 2026).
+- **CodeRabbit was retired on 10 Dec 2026 for cost.** The fresh-context
+  `code-reviewer` covers what it used to catch, by path:
   - **Migrations** (`apps/api/fastapi/**/alembic/versions/**`): production
     safety. `lock_timeout` set, CHECK constraints added `NOT VALID` then
     validated, indexes built `CONCURRENTLY`, backfills batched in short
@@ -280,7 +294,7 @@ prints as a PR comment ([roles.md](roles.md)). `SESSION_LOG.md` (main checkout
 root, gitignored, shared by every worktree) is large: read the newest entries,
 which the `SessionStart` hook shows, never the whole file. After meaningful work
 append one entry (timestamp, tool, summary, files, friction issues, next step,
-newest at the bottom). A read-only reviewer appends nothing; the author records
+newest at the top, as the `session-log` skill says). A read-only reviewer appends nothing; the author records
 the review outcome. If you worked around anything, run the `file-friction`
 skill. Tool switches: [tool-usage.md](tool-usage.md).
 

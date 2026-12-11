@@ -310,15 +310,25 @@ async def update_user(
 
 
 PROFILE_AUDIT_FIELDS = ("first_name", "middle_name", "last_name", "title")
+#: The person's own postal address columns (#3427). Audited with the profile edit.
+ADDRESS_FIELDS = ("address_line_1", "address_line_2", "address_town", "address_parish")
 
 
 async def _lock_for_edit(session: AsyncSession, user: User) -> None:
-    """Take the account row lock deletion takes, re-read the edited fields, and refuse
+    """Take the account row lock deletion takes, re-read the edited fields (the date of birth too, so a staff
+    correction made while this edit waited is not overwritten), and refuse
     an account anonymised while this edit waited (#2906), so no edit commits clear
     values after the redaction."""
     await session.refresh(
         user,
-        attribute_names=["username", "email", *PROFILE_AUDIT_FIELDS],
+        attribute_names=[
+            "username",
+            "email",
+            "date_of_birth",
+            "date_of_birth_ever_set",
+            *PROFILE_AUDIT_FIELDS,
+            *ADDRESS_FIELDS,
+        ],
         with_for_update=True,
     )
     if placeholders.is_placeholder_username(user.username):
@@ -428,30 +438,85 @@ async def redact_account_edit_audit(
     return count
 
 
+#: The account phone history the HR audit keeps under the employee entity (#3532):
+#: ``account_contact`` rows hold ``User.contact_phone``. The profile phone, emergency
+#: contact, date of birth and address history are redacted by HR's own deletion step
+#: (``src/hr/account_deletion.py``), which knows which of them the deletion cleared.
+PHONE_AUDIT_FIELDS = {
+    "account_contact": frozenset({"contact_phone"}),
+}
+
+
+async def redact_phone_audit(session: AsyncSession, *, user_id: uuid.UUID) -> int:
+    """Replace the old and new values of a deleted account's phone audit changes (#3532).
+
+    Same rule as the name rows: the rows, fields, actions, actors and times stay, only
+    the numbers become ``[redacted]``. Other changes inside the same row (a
+    row with other changes) are left as they are, and
+    other people's rows are never selected. Idempotent, and run in the deletion's
+    transaction."""
+    from src.audit.models import AuditEntry
+
+    rows = await session.execute(
+        select(AuditEntry.id, AuditEntry.record_type, AuditEntry.changes).where(
+            AuditEntry.entity_type == "employee",
+            AuditEntry.entity_id == str(user_id),
+            AuditEntry.record_type.in_(PHONE_AUDIT_FIELDS),
+        )
+    )
+    count = 0
+    for entry_id, record_type, changes in rows.all():
+        fields = PHONE_AUDIT_FIELDS[record_type]
+        redacted = [
+            {**c, "old": usernames.REDACTED, "new": usernames.REDACTED}
+            if c.get("field") in fields
+            else c
+            for c in changes
+        ]
+        if redacted != list(changes):
+            await session.execute(
+                update(AuditEntry)
+                .where(AuditEntry.id == entry_id)
+                .values(changes=redacted)
+            )
+            count += 1
+    return count
+
+
 async def update_user_me(
-    *, session: AsyncSession, current_user: User, user_in: UserUpdateMe
+    *,
+    session: AsyncSession,
+    current_user: User,
+    user_in: UserUpdateMe,
+    keep_session_id: uuid.UUID | None = None,
 ) -> User:
+    """Update the person's own fields.
+
+    A changed email needs ``email_code``, the code sent to the NEW address by
+    ``email_change.start_code`` (#3083); the caller has already required a fresh
+    "Confirm it's you". The proven address is marked verified, the old address is told
+    and every session except ``keep_session_id`` ends (this device stays signed in)."""
     placeholders.require_usable_identity(email=user_in.email, username=user_in.username)
     await _lock_for_edit(session, current_user)
     changes_email = bool(user_in.email) and user_in.email != current_user.email
-    if changes_email:
-        # Proof comes first, so another address is not revealed without it (#1535).
-        # Lazy import: email_change imports app_service, which imports this module.
-        from src.auth import email_change
+    # Lazy import: email_change imports app_service, which imports this module.
+    from src.auth import email_change
 
-        await email_change.require_proof(
+    if changes_email:
+        await ensure_email_change_allowed(session=session, user=current_user)
+        # The new address must be proven before it is used (#3083); the attempt limit
+        # counts here, before the 409 below can tell a taken address.
+        await email_change.require_new_address_code(
             session=session,
             user=current_user,
-            current_password=user_in.current_password,
+            new_email=str(user_in.email),
             email_code=user_in.email_code,
         )
     if user_in.email:
         existing = await get_user_by_email(session=session, email=user_in.email)
         if existing and existing.id != current_user.id:
             raise AppException("User with this email already exists", 409)
-    user_data = user_in.model_dump(
-        exclude_unset=True, exclude={"current_password", "email_code"}
-    )
+    user_data = user_in.model_dump(exclude_unset=True, exclude={"email_code"})
     # A username is never changed here (#2680): PUT /auth/users/me/username decides
     # the choice, the 14-day fix and the lock. A save that echoes the current name is
     # ignored, so it never spends the free choice or trips the lock.
@@ -464,13 +529,15 @@ async def update_user_me(
         )
     old_email = current_user.email
     if changes_email:
-        await ensure_email_change_allowed(session=session, user=current_user)
-        current_user.email_verified_at = None
+        # The code sent to the new address proved the mailbox.
+        current_user.email_verified_at = utc_now()
         current_user.email_verification_required = True
         await _unlink_business_contacts(session, current_user.id)
-        await session.execute(
-            delete(AuthSession).where(AuthSession.user_id == current_user.id)
-        )
+        ended = delete(AuthSession).where(AuthSession.user_id == current_user.id)
+        if keep_session_id is not None:
+            ended = ended.where(AuthSession.id != keep_session_id)
+        await session.execute(ended)
+        await email_change.forget_pending_codes(session, current_user)
         email_change.notify_old_address(session, old_email=old_email)
     before = {key: getattr(current_user, key) for key in user_data}
     for key, value in user_data.items():
@@ -511,6 +578,36 @@ def name_is_placeholder(user: User) -> bool:
     return not (user.last_name or "").strip()
 
 
+def _address_of(user: User) -> tuple[object, ...] | None:
+    values = tuple(getattr(user, key) for key in ADDRESS_FIELDS)
+    return values if any(values) else None
+
+
+async def _audit_address_change(
+    session: AsyncSession, user: User, *, before: tuple[object, ...] | None
+) -> None:
+    """Record that the address was added, changed or removed, never what it said
+    (like the date of birth): the row holds one ``address`` field whose new value is
+    the action. Writes nothing when the address is unchanged."""
+    after = _address_of(user)
+    if before == after:
+        return
+    action = "removed" if after is None else "added" if before is None else "changed"
+    from src.audit import service as audit
+
+    audit.set_actor(session, user.id)
+    await audit.record_change(
+        session,
+        entity_type="account",
+        entity_id=str(user.id),
+        record_type="account_profile",
+        record_id=str(user.id),
+        action="updated",
+        changes={"address": (None, action)},
+        sensitive=frozenset({"address"}),
+    )
+
+
 async def update_account_profile(
     *, session: AsyncSession, user: User, profile_in: AccountProfileUpdate
 ) -> User:
@@ -523,6 +620,7 @@ async def update_account_profile(
     await _lock_for_edit(session, user)
     fields = profile_in.model_fields_set
     before = {key: getattr(user, key) for key in PROFILE_AUDIT_FIELDS}
+    address_before = _address_of(user)
     if "date_of_birth" in fields:
         # Checked first: a refusal saves nothing else from this request.
         await dob.apply_own(session=session, user=user, new=profile_in.date_of_birth)
@@ -536,6 +634,12 @@ async def update_account_profile(
         user.middle_name = profile_in.middle_name
     if "phone" in fields:
         user.contact_phone = profile_in.phone
+    if "address" in fields:
+        address = profile_in.address
+        user.address_line_1 = address.line_1 if address else None
+        user.address_line_2 = address.line_2 if address else None
+        user.address_town = address.town if address else None
+        user.address_parish = address.parish.value if address else None
     await _audit_own_edit(
         session,
         user,
@@ -543,6 +647,7 @@ async def update_account_profile(
         before=before,
         after={key: getattr(user, key) for key in PROFILE_AUDIT_FIELDS},
     )
+    await _audit_address_change(session, user, before=address_before)
     session.add(user)
     await session.commit()
     await session.refresh(user)
@@ -555,8 +660,12 @@ async def set_password(
     user: User,
     new_password: str,
     audit_action: str = PASSWORD_CHANGED,
+    keep_session_id: uuid.UUID | None = None,
 ) -> None:
     """Set the password, end every session and challenge, and audit it (#2916).
+
+    ``keep_session_id`` spares the session that made the change (#3083): the person
+    stays signed in on this device and every other one ends. Left out, all end.
 
     ``audit_action`` is ``password_changed`` (the signed-in change) or
     ``password_reset`` (the emailed link). The row holds no password or hash."""
@@ -566,7 +675,10 @@ async def set_password(
     from src.auth.modern_models import AuthChallenge
 
     await session.execute(delete(AuthChallenge).where(AuthChallenge.user_id == user.id))
-    await session.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
+    ended = delete(AuthSession).where(AuthSession.user_id == user.id)
+    if keep_session_id is not None:
+        ended = ended.where(AuthSession.id != keep_session_id)
+    await session.execute(ended)
     await record_auth_event(session, user, audit_action, method="password")
     account_notices.notify(
         session, email=user.email, change=account_notices.Change.PASSWORD_CHANGED
@@ -576,29 +688,56 @@ async def set_password(
 
 
 async def update_password(
-    *, session: AsyncSession, user: User, current_password: str, new_password: str
+    *,
+    session: AsyncSession,
+    user: User,
+    current_password: str | None,
+    new_password: str,
+    keep_session_id: uuid.UUID | None = None,
 ) -> None:
     """Change the password once the current one is checked (#1533).
 
     A wrong current password counts on the ``lockout.SIGNED_IN`` key for the account
     email and on the account-wide key password sign-in uses (as
-    ``email_change.require_proof`` does, #2342). A
+    the email-change code does, #2342). A
     locked account is refused before the hash is checked, so it learns nothing.
 
     A correct password here never clears the count, so a session holder who knows
     the password cannot reset it between guesses. A completed sign-in clears the
     account-wide count and that address's count, but not the ``SIGNED_IN`` lock: it
     expires after ``LOGIN_LOCKOUT_SECONDS``.
+
+    ``current_password=None`` means the caller already required a fresh "Confirm it's
+    you" (``account_security.require_recent_sign_in``, #3083), which proved the
+    password; a value sent is still checked. ``keep_session_id`` keeps that session.
+
+    An account with no usable password (it signs in with emailed codes) is refused:
+    it adds a first one with ``POST /auth/users/me/password`` and nothing here may
+    leave an unusable password, end sessions or send a notice for it.
     """
+    if not has_usable_password(user):
+        raise AppException(
+            "This account has no password yet. Add one instead of changing it.", 400
+        )
     if await sign_in_locked(user.email, SIGNED_IN):
         raise AccountLockedError()
-    if not await verify_password_async(current_password, user.hashed_password):
-        await record_sign_in_failure(user.email, SIGNED_IN)
-        raise AppException("Incorrect password", 400)
-    if current_password == new_password:
+    if current_password is not None:
+        if not await verify_password_async(current_password, user.hashed_password):
+            await record_sign_in_failure(user.email, SIGNED_IN)
+            raise AppException("Incorrect password", 400)
+        if current_password == new_password:
+            raise AppException(
+                "New password must be different from current password", 400
+            )
+    elif await verify_password_async(new_password, user.hashed_password):
         raise AppException("New password must be different from current password", 400)
     await breached_passwords.refuse_if_breached(new_password)
-    await set_password(session=session, user=user, new_password=new_password)
+    await set_password(
+        session=session,
+        user=user,
+        new_password=new_password,
+        keep_session_id=keep_session_id,
+    )
 
 
 async def verify_disable_proof(
@@ -779,6 +918,8 @@ def _anonymise_fields(user: User, token: str, now: datetime) -> None:
     user.last_name = "user"
     user.middle_name = None
     user.title = None
+    for column in ADDRESS_FIELDS:
+        setattr(user, column, None)
     user.date_of_birth = None  # the marker stays: it holds no date (#3425)
     user.phone_e164 = None
     user.phone_verified_at = None
@@ -794,6 +935,8 @@ def _anonymise_fields(user: User, token: str, now: datetime) -> None:
     user.hashed_password = ANONYMISED_PASSWORD_MARKER
     user.totp_secret = None
     user.totp_enabled = False
+    user.totp_last_step = None
+    user.known_device_keys = []
     user.mfa_recovery_hashes = []
     user.is_active = False
     user.is_superuser = False
@@ -874,6 +1017,8 @@ async def delete_user(
     # The audit rows of its username changes keep the names too: redact them (#2692).
     await usernames.redact_audit_names(session, user_id=user_id)
     await redact_account_edit_audit(session, user_id=user_id)
+    # Earlier phone numbers in the HR audit trail go the same way (#3532).
+    await redact_phone_audit(session, user_id=user_id)
     # A migration's log of this account's earlier name (#2680, #2693) names it too.
     await session.execute(
         delete(UsernameRename).where(UsernameRename.user_id == user_id)
@@ -959,9 +1104,28 @@ async def delete_user(
         delete(NotificationPreference).where(NotificationPreference.user_id == user_id)
     )
     # Core statement, not an ORM change: the HR audit tracks the User row's contact
-    # number, and an ORM change would store the old number in the audit trail.
+    # number, and an ORM change would store the old number in the audit trail. It also
+    # clears the columns an edit may have committed after this deletion read the row
+    # (the read takes no row lock, and a stale None to None change emits no UPDATE).
     await session.execute(
-        update(User).where(User.id == user_id).values(contact_phone=None)
+        update(User)
+        .where(User.id == user_id)
+        .values(
+            contact_phone=None,
+            middle_name=None,
+            title=None,
+            date_of_birth=None,
+            # Sign-in factors and remembered devices, also written by other
+            # sessions after the unlocked read (#3509).
+            phone_e164=None,
+            phone_verified_at=None,
+            totp_secret=None,
+            totp_enabled=False,
+            totp_last_step=None,
+            mfa_recovery_hashes=[],
+            known_device_keys=[],
+            **dict.fromkeys(ADDRESS_FIELDS),
+        )
     )
     _anonymise_fields(user, token, now)
     # An anonymised superuser's open invitations must not outlive them (ADR-0059).

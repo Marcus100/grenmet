@@ -52,6 +52,8 @@ function setState(state: Partial<SignInState> | Record<string, unknown>) {
 }
 
 const CODE_HREF = "/?returnTo=%2Fdashboard" as Route;
+const BY_SELECTING = /By selecting/u;
+const BY_SELECTING_AGREE = /By selecting Agree and create account/u;
 const RESEND_BUTTON = /Send a new code/u;
 
 describe("SignInForm (password)", () => {
@@ -69,7 +71,9 @@ describe("SignInForm (password)", () => {
 
   it("offers Google before the email form", () => {
     render(<SignInForm appName={null} codeHref={CODE_HREF} returnTo={null} />);
-    const google = screen.getByRole("link", { name: "Continue with Google" });
+    const google = screen.getByRole("link", {
+      name: "Agree and continue with Google",
+    });
     const email = screen.getByLabelText("Email address");
     const controls = Array.from(document.querySelectorAll("a, input"));
     expect(controls.indexOf(google)).toBeLessThan(controls.indexOf(email));
@@ -96,7 +100,7 @@ describe("SignInForm (password)", () => {
     expect(screen.getByLabelText("Authenticator code")).toBeInTheDocument();
     expect(screen.getByText("jane@example.com")).toBeInTheDocument();
     expect(
-      screen.queryByRole("link", { name: "Continue with Google" })
+      screen.queryByRole("link", { name: "Agree and continue with Google" })
     ).toBeNull();
     expect(
       screen.getByRole("button", { name: "Verify and sign in" })
@@ -184,14 +188,34 @@ describe("EmailCodeForm (code first)", () => {
     vi.useRealTimers();
   });
 
-  it("asks one question first: the email, with a Continue button", () => {
+  it("asks one question first: the email, with the Agree and create account button", () => {
     render(<EmailCodeForm returnTo={null} />);
     expect(screen.getByLabelText("Email address")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Continue" })
+      screen.getByRole("button", { name: "Agree and create account" })
     ).toBeInTheDocument();
-    // The password route lives on the page, behind "More ways to sign in".
-    expect(screen.queryByRole("link")).toBeNull();
+    // The password route lives on the page, behind "More ways to sign in": the
+    // only links here are the Terms and the Privacy Notice above the button.
+    expect(
+      screen.getAllByRole("link").map((link) => link.getAttribute("href"))
+    ).toEqual(["https://barrels.gd/terms", "https://barrels.gd/privacy"]);
+  });
+
+  it("puts the agreement line right above the button, with no tick box", () => {
+    const { container } = render(<EmailCodeForm returnTo={null} />);
+    const button = screen.getByRole("button", {
+      name: "Agree and create account",
+    });
+    expect(button.previousElementSibling).toBe(
+      screen.getByText(BY_SELECTING_AGREE)
+    );
+    expect(container.querySelector('input[type="checkbox"]')).toBeNull();
+  });
+
+  it("asks nothing about terms on the code step", () => {
+    setState({ email: "jane@example.com", step: "code" });
+    render(<EmailCodeForm returnTo={null} />);
+    expect(screen.queryByText(BY_SELECTING)).toBeNull();
   });
 
   it("shows the same code step whether or not the address has an account", () => {
@@ -295,7 +319,7 @@ describe("EmailCodeForm (code first)", () => {
     expect(screen.queryByText("Email code")).toBeNull();
     expect(screen.getByLabelText("Email address")).toHaveValue("");
     expect(
-      screen.getByRole("button", { name: "Continue" })
+      screen.getByRole("button", { name: "Agree and create account" })
     ).toBeInTheDocument();
   });
 

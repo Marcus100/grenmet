@@ -4,8 +4,10 @@
 
 Accepted 8 Dec 2026 (owner decision, issue #3089). The owner approved passkeys
 and the two dependencies, `webauthn` (py_webauthn) for the API and
-`@simplewebauthn/browser` for the web through the pnpm catalog. Nothing here is
-built yet; the slices are listed at the end.
+`@simplewebauthn/browser` for the web through the pnpm catalog. Slices 2 to 6
+are built (PRs #3103, #3138, #3229, #3310, #3323; `src/auth/passkeys`); slice 7,
+the end-to-end journey (#3096), is not (checked 11 Dec 2026). Everything sits
+behind the `passkeys` flag.
 
 Builds on:
 - [ADR-0016](0016-app-scoped-accounts-and-sessions.md), which named passkeys as
@@ -41,7 +43,7 @@ only signs for the real website address.
 - Sign-in is already central: every app signs in on `auth.barrels.gd` and
   receives a handoff (ADR-0017). Authenticated surfaces stay on `*.barrels.gd`
   because session cookies cannot cross registrable domains
-  (`docs/weather-gd-golive.md`); `weather.gd` and `gaa.gd` are public faces
+  (`docs/archive/weather-gd-golive.md`); `weather.gd` and `gaa.gd` are public faces
   with no sign-in (ADR-0079 treats `gaa.gd` as a later paid add-on).
 - Production is `*.barrels.gd`, staging is `*.staging.barrels.gd`
   (`docs/infrastructure.md`).

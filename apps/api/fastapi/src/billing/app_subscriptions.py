@@ -129,6 +129,7 @@ def _view(subscription: AppSubscription, amount_minor: int) -> AppSubscriptionPu
         current_period_end=subscription.current_period_end,
         cancel_at_period_end=subscription.cancel_at_period_end,
         trial_end=subscription.trial_end,
+        premium=subscription.premium,
         created_at=subscription.created_at,
     )
 
@@ -641,8 +642,10 @@ def _past_retry_window(event: WebhookEventResult) -> bool:
     return datetime.now(UTC).replace(tzinfo=None) - created > _RETRY_WINDOW
 
 
-def _move(subscription: AppSubscription, target: AppSubscriptionStatus) -> None:
-    """Apply a status report; a refused move is logged, never raised to Stripe."""
+def _move(subscription: AppSubscription, target: AppSubscriptionStatus) -> bool:
+    """Apply a status report; a refused move is logged, never raised to Stripe.
+
+    Returns whether the move applied."""
     try:
         move_app_subscription(subscription, target)
     except AppSubscriptionStateError:
@@ -653,6 +656,8 @@ def _move(subscription: AppSubscription, target: AppSubscriptionStatus) -> None:
                 "target_id": str(subscription.id),
             },
         )
+        return False
+    return True
 
 
 async def _tell_app(session: AsyncSession, subscription: AppSubscription) -> None:
@@ -714,6 +719,49 @@ async def _checkout_expired(
     return "applied"
 
 
+def _premium_after(
+    subscription: AppSubscription, obj: Mapping[str, Any], event_time: datetime
+) -> bool:
+    """The Premium flag after a ``customer.subscription.*`` event (#2898).
+
+    Only the subscription's own items decide: true when one is the configured Premium
+    price, false when items are listed without it, so removing the item always clears
+    the flag. Checkout metadata is never read (it would outlive the item). An event
+    without items keeps the stored flag. Premium needs a paid status (owner decision:
+    it includes paid messages): the flag turns on only for ``active``; ``past_due``
+    keeps it only if it was already on (#3536); trialing, unpaid and the rest clear it. Stripe's times are whole seconds,
+    so on a same-second tie with the last applied event the order is unknowable and
+    the stored flag is kept; the next subscription event corrects it. Invoice and
+    checkout events never reach this function."""
+    items = obj.get("items")
+    data = items.get("data") if isinstance(items, Mapping) else None
+    if not isinstance(data, list) or not data:
+        return subscription.premium
+    if (
+        subscription.last_event_at is not None
+        and subscription.last_event_at == event_time
+    ):
+        return subscription.premium
+    premium_id = billing_settings.STRIPE_PRICES.get(
+        price_key(bookings_pricing.PREMIUM_PRICE_PLAN_KEY, bookings_pricing.CURRENCY)
+    )
+    has_item = any(
+        isinstance(item, Mapping)
+        and isinstance(item.get("price"), Mapping)
+        and item["price"].get("id") == premium_id
+        for item in data
+    )
+    if not premium_id or not has_item:
+        return False
+    status = obj.get("status")
+    if status == "active":
+        return True
+    # A subscription that has not paid (a trial whose first charge failed) must not
+    # gain Premium during dunning (#3536); one that already had it keeps it until
+    # Stripe says otherwise.
+    return status == "past_due" and subscription.premium
+
+
 async def _subscription_event(
     session: AsyncSession,
     obj: Mapping[str, Any],
@@ -736,8 +784,9 @@ async def _subscription_event(
     if subscription.stripe_subscription_id is None and stripe_subscription_id:
         subscription.stripe_subscription_id = stripe_subscription_id
 
+    moved = True
     if deleted:
-        _move(subscription, _CANCELED)
+        moved = _move(subscription, _CANCELED)
     else:
         target = STRIPE_STATUS.get(_text(obj.get("status")) or "")
         if target is None:
@@ -746,12 +795,16 @@ async def _subscription_event(
                 extra={"target_id": str(subscription.id)},
             )
         else:
-            _move(subscription, target)
+            moved = _move(subscription, target)
     period_end = _optional_time(_period_end(obj))
     if period_end is not None:
         subscription.current_period_end = period_end
     subscription.cancel_at_period_end = bool(obj.get("cancel_at_period_end"))
     subscription.trial_end = _optional_time(obj.get("trial_end"))
+    premium = _premium_after(subscription, obj, event_time)
+    # A refused status move (a late active event on a canceled row) can still clear
+    # Premium but never grants it: only an applied status can turn the flag on.
+    subscription.premium = premium if moved else premium and subscription.premium
     subscription.last_event_at = event_time
     await _tell_app(session, subscription)
     return "applied"

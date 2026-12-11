@@ -17,13 +17,13 @@ tooling. Start with `docs/technical-overview.md`.
 | Path | Covers |
 | --- | --- |
 | `apps/api/fastapi/AGENTS.md` | FastAPI conventions, testing, OpenAPI contract |
-| `apps/api/fastapi/src/<domain>/AGENTS.md` | Owners, invariants (auth, hr, cap, wxproducts, wxwatch, nhc, audit, notifications, operations, subscriptions, contact_forms, feedback, organisations, flights, models_guidance, storage, billing, worker, eregister, janitorial, transport, events, stores, baseline, environmental, almanac, push, rewards, rewards_social, rewards_gamification, bookings, webhooks_out, contacts, payments, feature_flags, content_distribution, ticketing, commerce, staff, app_waitlists, aviationmet) |
-| `apps/api/fastapi/src/ticketing/AGENTS.md` | Ticketing: the Barrels Events Scanner (formerly printix; ADR-0076, #2851) |
+| `apps/api/fastapi/src/<domain>/AGENTS.md` | Owners, invariants (auth, hr, cap, wxproducts, wxwatch, nhc, audit, notifications, operations, subscriptions, contact_forms, feedback, organisations, flights, models_guidance, storage, billing, worker, eregister, janitorial, transport, events, stores, baseline, environmental, almanac, push, rewards, rewards_social, rewards_gamification, bookings, webhooks_out, contacts, payments, feature_flags, content_distribution, ticketing, commerce, staff, app_waitlists, aviationmet, opspicture) |
+| `apps/api/fastapi/src/ticketing/AGENTS.md` | Ticketing: the Barrels Events Scanner (ADR-0076, #2851) |
 | `apps/web/<app>/AGENTS.md` | account, admin, auth, bookings, cap, cms, docs, elections, events, gaa-admin, gms, gmsdash, hr, mbia, signal |
 | `apps/web/barrels/AGENTS.md` | barrels.gd, becoming Grenada's app store (#2475) |
 | `apps/web/babydoll/AGENTS.md` | Babydoll Beauty Bar client website (Next.js, Cloudflare Pages) |
 | `apps/web/commit/AGENTS.md` | Commit, the Barrels engineering blog (one post per release; static, Cloudflare Pages) |
-| `apps/pwa/<app>/AGENTS.md` | Phone apps on `packages/pwa-kit` (`pnpm new:pwa`; script `dev:pwa:<app>`): printix (ticket scanner, becoming `events-scanner`, ADR-0076; 3064), shopkeeper, salesbus, janitor |
+| `apps/pwa/<app>/AGENTS.md` | Phone apps on `packages/pwa-kit` (`pnpm new:pwa`; script `dev:pwa:<app>`): Events Scanner (ticket scanner, directory `printix` until renamed to `events-scanner`, ADR-0076; 3064), shopkeeper, salesbus, janitor |
 | `packages/bookings-web/AGENTS.md` | Public booking flow (slot picker, booking form, manage-booking, Turnstile) used by the bookings app; host owns server calls |
 | `packages/<pkg>/AGENTS.md` | api-client, auth, bookings-web, email-templates, gms, pwa-kit, theme, ui |
 | `docs/playbooks/full-stack-feature.md` | End-to-end: model → migration → route → OpenAPI → client → UI → tests |
@@ -54,7 +54,7 @@ FastAPI commands (pytest, alembic, `./scripts/lint.sh`, devcontainer env prefix,
 - Failure budget: if the same check fails twice on the same error, stop editing, report the raw output and your proposed fix, then wait (routines: mark the run record `blocked`).
 - Before building, state the task contract: deliverable, constraints, non-goals, acceptance check (skip for one-line fixes). New features and significant logic changes ship with tests in the same task.
 - Follow existing patterns; before a new pattern, library or abstraction state the problem, why the existing approach falls short, and the tradeoffs.
-- GAA is the client, GMS its meteorological department. Barrels Grenada owns the software; GAA and GMS own their data and Barrels processes it (ADR-0033); GAA keeps its marks and `Owner: GAA/GMS` docs. The repo is public: private and personal data go in `/private/`.
+- GAA is the client, GMS its meteorological department. Barrels Grenada owns the software; GAA and GMS own their data and Barrels processes it (ADR-0033); GAA keeps its marks and `Owner: GAA/GMS` docs. The repo is public: private and personal data go in `/private/`; business strategy, pricing and the non-engineering roadmap are not kept here (move them out of the repo; never archive them here). Docs describe `dev` as it is: fix a stale doc in the PR that changes the behaviour, and move a finished or superseded doc to `docs/archive/` (see its README) instead of deleting it.
 - Confirm the environment with a cheap check (host vs devcontainer, which Docker daemon, port or config file) before acting on a setup theory. `pnpm start` and `pnpm dev:web:*` run on the host only.
 - Lead with the answer or next step in plain language, keep responses short, teach one concept at a time with a hands-on command, apply user corrections immediately and record lasting rules in the relevant doc or `AGENTS.md`.
 
@@ -80,7 +80,7 @@ FastAPI commands (pytest, alembic, `./scripts/lint.sh`, devcontainer env prefix,
 - Never hand-merge `openapi.json` or `packages/api-client/src/gen/`; regenerate both.
 - No `Co-Authored-By` trailer on commits (owner rule).
 - Read the newest `SESSION_LOG.md` entries (the SessionStart hook shows them) before assuming a task is untouched; append one entry after meaningful work. Read-only reviewers write nothing, including session logs (this overrides `docs/agents/workflow.md`); the author records the review outcome. Run the `file-friction` skill if you worked around anything. Tools, MCP servers, plugins: `docs/agents/tool-usage.md`.
-- Skills first: `api-change` for FastAPI contract changes, `gaa-admin-change` before `apps/web/gaa-admin`, and check `.claude/skills/` before improvising CI triage, pre-merge, release or diagnosis. Skill standard: `docs/agents/skill-standard.md`.
+- Skills first: `api-change` for FastAPI contract changes, `gaa-admin-change` before `apps/web/gaa-admin`, and check `.claude/skills/` before improvising CI triage, pre-merge (`land`), release or diagnosis. Skill standard: `docs/agents/skill-standard.md`.
 - Issues: `gh` on `barrels-grenada/grenmet`; put `Fixes #N` in a commit message (it closes the issue on reaching `dev`). Labels: `docs/agents/triage-labels.md`; domain language: `docs/agents/domain.md`.
 - Sub-agents: use the `team-roles` skill for role-spanning work or a fresh-context review (`docs/agents/roles.md`); otherwise delegate only when asked, passing the relevant nested `AGENTS.md` paths.
 

@@ -51,6 +51,8 @@ class AppSubscriptionPublic(BaseModel):
     current_period_end: UtcDateTime | None
     cancel_at_period_end: bool
     trial_end: UtcDateTime | None
+    #: The subscription includes the Premium add-on (#2898).
+    premium: bool = False
     created_at: UtcDateTime
 
 

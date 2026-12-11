@@ -67,14 +67,14 @@ class Accounts:
         self.by_email[email] = user
         return user
 
-    async def get_user_by_email(self, *, session: Any, email: str) -> User | None:
+    async def get_user_by_email(self, *, email: str, **_kwargs: Any) -> User | None:
         return self.by_email.get(email)
 
-    async def get_user_by_id(self, *, session: Any, user_id: UUID) -> User | None:
+    async def get_user_by_id(self, *, user_id: UUID, **_kwargs: Any) -> User | None:
         return next((u for u in self.by_email.values() if u.id == user_id), None)
 
     async def get_users_by_ids(
-        self, *, session: Any, user_ids: Collection[UUID]
+        self, *, user_ids: Collection[UUID], **_kwargs: Any
     ) -> dict[UUID, User]:
         return {u.id: u for u in self.by_email.values() if u.id in set(user_ids)}
 
@@ -450,8 +450,9 @@ async def test_shift_board_patterns_zones_and_assignments(
     assert too_long.status_code == 422
 
 
+@pytest.mark.usefixtures("accounts")
 async def test_oversized_zone_area_ids_are_a_validation_error(
-    api: Callable[..., httpx.AsyncClient], accounts: Accounts
+    api: Callable[..., httpx.AsyncClient],
 ) -> None:
     async with api(*MANAGER) as client:
         created = await client.post(
@@ -996,6 +997,7 @@ async def orgs(
 ) -> AsyncGenerator[dict[str, str]]:
     """Real platform organisations on the main test database (slug -> id), and the
     API's main-database dependency pointed at it. Take it after ``api``."""
+    _ = api
     made = {}
     for slug in ("cleanco", "other-cleaners", "third-cleaners"):
         organisation = await organisations_service.create_organisation(
@@ -1023,4 +1025,4 @@ async def orgs(
             yield value
 
     app.dependency_overrides[get_db] = main
-    yield made
+    return made

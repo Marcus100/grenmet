@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-11
 
 This guide documents the current FastAPI contract conventions. It complements the generated OpenAPI schema at `apps/api/fastapi/openapi.json` and the generated TypeScript client in `packages/api-client`.
 
@@ -30,11 +30,13 @@ This document must stay in sync with the code. Do not mark a gap as resolved unt
 
 `GET /api/v1/auth/roles` permits scoped managers to list only canonical ordinary roles eligible for delegation. Role definition reads by ID and all definition mutations remain superuser-only. `POST /api/v1/auth/permissions` also needs an admin console (`barrels-admin`) session that stepped up recently (ADR-0070 section 3, #2368); otherwise 403, with `code="step_up_required"` on an admin console session. Role assignment create/update/revoke permits managers to grant `staff` with `SELF` scope to another employee in scope, bounded by canonical permissions and the issuer's active authority. Explicit managerial and special-duty appointments require a superuser.
 
-**Confirm it's you (#3083).** `POST /api/v1/auth/users/me/confirm` takes `{password?, email_code?, code?}` and stamps the request's own session (`step_up_verified_at`, the ADR-0070 stamp, `AUTH_STEP_UP_MAX_AGE_MINUTES`) without signing anyone out. A password account sends its password; an account with none sends `email_code` from `POST /auth/users/me/confirm/code` (single use, sign-in mailbox cooldown and hourly cap); an account with two-step on also sends an authenticator `code` (recovery codes are refused). Wrong proofs count on the sign-in and factor lockouts (429 when locked, 5 a minute per account). `DELETE /auth/users/me` accepts a fresh stamp in place of a sign-in under ten minutes old; the 403 `recent_sign_in_required` body is unchanged.
+**Confirm it's you (#3083).** `POST /api/v1/auth/users/me/confirm` takes `{password?, email_code?, code?}` and stamps the request's own session (`step_up_verified_at`, the ADR-0070 stamp, `AUTH_STEP_UP_MAX_AGE_MINUTES`) without signing anyone out. A password account sends its password; an account with none sends `email_code` from `POST /auth/users/me/confirm/code` (single use, sign-in mailbox cooldown and hourly cap); an account with two-step on also sends an authenticator `code` (recovery codes are refused). Wrong proofs count on the sign-in and factor lockouts (429 when locked, 5 a minute per account). `DELETE /auth/users/me` accepts a fresh stamp in place of a sign-in under ten minutes old; the 403 `recent_sign_in_required` body is unchanged. A fresh sign-in or stamp (same 403) is also required by `PATCH /auth/users/me` when it changes the email, `PATCH /auth/users/me/password`, `POST /auth/users/me/security/2fa/setup` and `POST /auth/users/me/email-change/code`. `POST .../2fa/disable` and `POST /auth/users/me/security/recovery-codes` need the confirm stamp itself (a recent sign-in alone gets the same 403; a passkey stamp does not count) or, instead of it, the full proof in the body: the password and an authenticator or recovery code (`code` sent; an account with no password also sends `email_code`, the code from `POST /auth/users/me/security/2fa/code`, on both routes), so someone who signed in with a recovery code after losing the app can still turn two-step off or replace the codes. Their old proofs are optional and still checked when sent: `password`, `code` and `email_code` (disable answers 422 for a password or emailed code with no authenticator code), `current_password` (password change). A password or email change keeps the requesting session signed in and ends every other one; `PATCH /auth/users/me/password` answers 400 for an account with no password. **New email:** `POST /auth/users/me/email-change/code` takes `{email}` and mails a 6-digit code to that NEW address (the reply is the same for an address another account uses; nothing is sent then). `PATCH /auth/users/me` with a different `email` needs that code as `email_code` (400 `email_change_proof_required` without it, 400 for a wrong, expired or used code, 409 if the address was taken meanwhile); the old address stays the sign-in and reset address until then, the proven address is marked verified and the old address is told. Sends and changes share 10 attempts an hour per account (429). The per-mailbox code cooldown and hourly cap answer the same 200 as a sent code and send nothing, so they say nothing about a mailbox. A completed change deletes the account's other pending email-change codes. `current_password` is no longer read for an email change.
+
+**Terms agreement (#3419).** `GET /api/v1/auth/terms/current` is public (60 a minute, `no-store`) and answers the two versions in force, `{terms_version, privacy_version}`; the API is the only source of versions. Sign-up and sign-in start (`POST /auth/email-code/start`, `POST /auth/google/start`) take them back as optional `terms_version` and `privacy_version`. A new account needs a version this API has published (current or past): anything else, or nothing, is a 400 and no account is made. A returning account signs in with or without them. A version is recorded only after the second factor passed. `GET` and `POST /auth/users/me/terms` report and record the signed-in account's agreement (409 when the versions posted are not the current ones); an account with no row or an older version is sent to the Agree screen.
 
 **Two-step setup in one step (#3084).** `POST /api/v1/auth/users/me/security/2fa/activate` answers `{enabled, recovery_codes}`: a correct code enables two-step and returns eight recovery codes, shown once and stored only as hashes (a wrong code returns none, and counts on the factor lockout as before). A session under ten minutes old on an ordinary account is also marked two-step verified. A privileged account keeps the emailed code unless its session was opened by an emailed code under ten minutes ago (ADR-0059 rules 2 and 4).
 
-**Step-up (ADR-0070 step 2).** `POST /api/v1/auth/sessions/me/step-up` takes `{"code": "<authenticator code>"}` on a `barrels-admin` session that already passed two-step sign-in and answers `{step_up_verified_at, expires_at}`. Recovery codes are refused (400 or 422); wrong codes count on the sign-in factor lockout (429 when locked). Each success and failure is audited (`step_up`, `step_up_failed`). For `AUTH_STEP_UP_MAX_AGE_MINUTES` (default 10) after that, these superuser actions are allowed; otherwise they answer 403 with body `{"detail": ..., "code": "step_up_required"}`: feature flag create, change and delete; superuser invitation create and revoke; `POST /organisations/admin/api-keys/{id}/revoke`; site create and update that set a Turnstile secret; `POST /payments/admin/payouts`; the platform fee route; WiPay live approval; the access rule (ADR-0070, 2 Dec 2026): `PUT /organisations/{id}/apps/{key}`, `PATCH /organisations/{id}` when it sends `status`, `POST /organisations/{id}/verify` and `/unverify`, the member writes under `/organisations/{id}/admin/members`, the two Printix member-access writes (`PUT /printix/admin/organisations/{id}/members/{membership}/access`, `POST /printix/admin/organisations/{id}/members`), and organiser approval (`POST /admin/moderation/organisers/{id}/approve`, `PATCH /events/moderation/organisers/{id}`); also `POST /printix/admin/events` when it sends an `organisation_id`, `POST /printix/admin/events/{id}/pairings` and `POST /printix/admin/events/{id}/organisation`, and, for a superuser, `PATCH /auth/users/{id}` beyond names and titles and `DELETE /auth/users/{id}` (delegated `user.manage` holders are never asked on the user routes; the GMS portal's own session is exempt only for a `PATCH` that sends nothing but `is_active`, `cms_access` and names, and `DELETE` always needs a real step-up). Plain organisation edits (name, slug, kind), organisation create and organiser rejection stay ungated. Role definition writes (`/auth/roles` POST, PATCH, DELETE; `PUT /hr/setup/roles/{id}`) and role assignment create, update and revoke ask only superusers. A delegated non-superuser manager (`user.manage`) is never asked. A superuser on the GMS portal's own session (`gaa-admin`) is exempt until ADR-0070 step 6 (#2274), but only for a `PATCH` with no fields beyond `is_active`, `cms_access` and names; `DELETE` always needs a real step-up on a console session; a superuser on any other app's session or a sid-less token gets 403 `step_up_required`. Clients show a code form, call the step-up route, then repeat the action themselves.
+**Step-up (ADR-0070 step 2).** `POST /api/v1/auth/sessions/me/step-up` takes `{"code": "<authenticator code>"}` on a `barrels-admin` session that already passed two-step sign-in and answers `{step_up_verified_at, expires_at}`. Recovery codes are refused (400 or 422); wrong codes count on the sign-in factor lockout (429 when locked). Each success and failure is audited (`step_up`, `step_up_failed`). For `AUTH_STEP_UP_MAX_AGE_MINUTES` (default 10) after that, these superuser actions are allowed; otherwise they answer 403 with body `{"detail": ..., "code": "step_up_required"}`: feature flag create, change and delete; superuser invitation create and revoke; `POST /organisations/admin/api-keys/{id}/revoke`; site create and update that set a Turnstile secret; `POST /payments/admin/payouts` (global key `payments.payouts.create`, held by superusers; another holder needs an MFA session and a step-up too; the admin reads under `/payments/admin` need `payments.admin.read`); the platform fee route; WiPay live approval; the access rule (ADR-0070, 2 Dec 2026): `PUT /organisations/{id}/apps/{key}`, `PATCH /organisations/{id}` when it sends `status`, `POST /organisations/{id}/verify` and `/unverify`, the member writes under `/organisations/{id}/admin/members`, the two Printix member-access writes (`PUT /printix/admin/organisations/{id}/members/{membership}/access`, `POST /printix/admin/organisations/{id}/members`), and organiser approval (`POST /admin/moderation/organisers/{id}/approve`, which a holder of the global key `events.organisers.approve` also reaches with an MFA session and a fresh step-up, as does a holder of `app_waitlists.app_open.send` for the app-open send; superusers hold both; `PATCH /events/moderation/organisers/{id}`); also `POST /printix/admin/events` when it sends an `organisation_id`, `POST /printix/admin/events/{id}/pairings` and `POST /printix/admin/events/{id}/organisation`, and, for a superuser, `PATCH /auth/users/{id}` beyond names and titles and `DELETE /auth/users/{id}` (delegated `user.manage` holders are never asked on the user routes; the GMS portal's own session is exempt only for a `PATCH` that sends nothing but `is_active`, `cms_access` and names, and `DELETE` always needs a real step-up). Plain organisation edits (name, slug, kind), organisation create and organiser rejection stay ungated. Role definition writes (`/auth/roles` POST, PATCH, DELETE; `PUT /hr/setup/roles/{id}`) and role assignment create, update and revoke ask only superusers. A delegated non-superuser manager (`user.manage`) is never asked. A superuser on the GMS portal's own session (`gaa-admin`) is exempt until ADR-0070 step 6 (#2274), but only for a `PATCH` with no fields beyond `is_active`, `cms_access` and names; `DELETE` always needs a real step-up on a console session, and so does a `PATCH` that sets `is_active: true` on an inactive account holding a console role or being a superuser (assignment or plain link; deactivation leaves them in place, #3453); a superuser on any other app's session or a sid-less token gets 403 `step_up_required`. Clients show a code form, call the step-up route, then repeat the action themselves.
 
 Role assignment responses include `authority_assignment_id` (null for explicit grants) and `is_effective`, which list/get calculate from live authority and expiry. Revoking authority disables its dependent grants immediately. See [department authority](../hr/department-authority.md) for scope and audit rules.
 
@@ -230,7 +232,7 @@ site key), never a secret. Superusers manage sites through
 
 - "Now open" mail for a launched app (additive, #2495): `POST /api/v1/subscriptions/admin/app-open/{app_id}`
   (`subscriptionsSendAppOpen`, body `{dry_run}` default true, 200 `{app_id, dry_run, to_send, already_sent, suppressed, queued}`).
-  Superuser with a step-up (ADR-0070). Mails each confirmed, unsuppressed address on the app's notify list once, through the
+  Needs `app_waitlists.app_open.send` (every superuser holds it) and a step-up (ADR-0070). Mails each confirmed, unsuppressed address on the app's notify list once, through the
   worker's outbox drain. 409 while the app is not in `LAUNCHED_APPS`, and 409 while a send for that app is still queued. Every call is audited.
 - Notify me when a coming-soon app opens (additive, #2475): `POST /api/v1/subscriptions/public/apps/{app_id}/notify`
   (`subscriptionsNotifyWhenAppOpens`, body `{email, turnstile_token}`, 202 with the same reply for every address).
@@ -697,8 +699,8 @@ their own host-only cookie. All routes are public and rate-limited:
 | `POST /api/v1/auth/account/apps` | List single sign-on apps with `joined` and `can_leave`; body is the auth.barrels.gd account `session_token` (an app session gets 401) |
 | `POST /api/v1/auth/account/apps/{app}/join` · `/leave` | Join (default role) or leave (remove it and end that app's sessions only) a self sign-up app; `leave` returns `still_has_access` when another role keeps access; staff apps return 403 |
 | `POST /api/v1/auth/apps/{app}/phone/link/start` · `/verify` | Signed-in member links a phone number |
-| `POST /api/v1/auth/apps/{app}/handoff` | Single sign-on (ADR-0017): auth's server swaps the account session plus a `state` for a one-use, 60-second code and the app's `callback_url`. A self-service app gets its code with no join step (the default role is granted at redeem, #3081); a staff app answers 409 "Request access" until `join: true`; 403 = no access |
-| `POST /api/v1/auth/apps/{app}/handoff/redeem` | The app's server swaps `code`, `state` and its `client_secret` for a new session in that app only |
+| `POST /api/v1/auth/apps/{app}/handoff` | Single sign-on (ADR-0017): auth's server swaps the account session plus a `state` for a one-use, 60-second code and the app's `callback_url`. A public client (phone app, ADR-0086) also sends `code_challenge` (S256, 43 characters), `code_challenge_method: "S256"` and a registered `redirect_uri`: 400 when any is missing, `plain`, or the URI is not an exact registry match (the schema refuses `plain` with 422); `callback_url` is then that URI. A self-service app gets its code with no join step (the default role is granted at redeem, #3081); a staff app answers 409 "Request access" until `join: true`; 403 = no access |
+| `POST /api/v1/auth/apps/{app}/handoff/redeem` | The app's server swaps `code`, `state` and its `client_secret` for a new session in that app only (401 for a wrong or missing secret). A public client (ADR-0086) sends `code_verifier` and the same `redirect_uri` instead of a secret and gets the same `SessionLoginResponse` as email-code verify; a missing verifier or redirect URI is 400 and leaves the code usable, while a wrong verifier, state, redirect URI or app is 400 and spends it |
 
 Responses are `SessionLoginResponse`. Access tokens from these sessions carry an
 `app` claim: staff routes return 401 for them, and app routes accept only their own
@@ -718,7 +720,7 @@ Session lifetimes (#2915): privileged sessions (superusers, holders of a privile
 permission, staff-scope apps, apps with `privileged_members`, CMS) last 12 hours from sign-in
 with a 30-minute idle timeout; other sessions last 30 days with a 14-day idle timeout. These
 are the configurable defaults (`SESSION_*` settings), and an app's `max_session_hours` can
-shorten the absolute limit (Shopkeeper and Salesbus: 12 hours), so clients must not assume
+shorten the absolute limit (Shop Keeper and Janitor: 12 hours; Salesbus since ADR-0086 keeps the everyday 30 days and 14 idle), so clients must not assume
 30 days for every app. Refresh never extends the
 absolute limit. Past either limit, `/auth/sessions/access-token`, `/auth/sessions/refresh`,
 the cookie routes and bearer tokens answer 401 with `code` `session_expired` or
@@ -753,7 +755,7 @@ route. Only these self-service routes accept unapproved accounts (`AccountUser`)
 (`GET /setup/staff`) lists approved staff plus accounts that asked.
 HR setup under `/hr/setup/*` (staff, grades, policies, balances, catalogue,
 registration approval) is open to holders of `hr.setup.manage` for the organisation
-they administer only: the request names that organisation (`organisation_id`, or the
+they administer only (offboarding needs `hr.staff.offboard`, registration approval `hr.staff.approve_registration` and the catalogue import `hr.catalogue.apply`, split from it in #3424; `hr-admin` holds all of them). `GET /api/v1/auth/org/roles?organisation_id=` (`auth.roles.read`) lists the ordinary roles the caller may assign there, capped by their own delegation ceiling: the request names that organisation (`organisation_id`, or the
 department or employee it acts on), and anything else gets 404, while a missing
 organisation gets 403 (the OpenAPI 403 and 404 descriptions on these operations say the same).
 Superusers keep every organisation. Role bundles
@@ -774,8 +776,8 @@ answers like `email-code/start` (the same generic reply for every address) and
 sends a sign-in code. Its success response changed from 201 UserPublic to 200
 Message (breaking change, #958).
 
-Public sites registered for single sign-on (`weather`, `mbia`, `signal`, `docs`,
-`elections`) have no sign-in routes of their own. Since #3081 they join like every
+Public sites registered for single sign-on (`weather`, `mbia`, `signal`, `docs`)
+have no sign-in routes of their own. Since #3081 they join like every
 self-service app: the handoff marks the code and grants their `<key>-member` role
 (`app.<key>.access`) at redeem, instead of returning 409 (see "Joining a
 self-service app"). The exception is `account` (`join_prompt=False`), whose role is
@@ -856,9 +858,9 @@ machine-readable reason that clients match on instead of the wording of `detail`
 | `UPLOAD_DAILY_LIMIT` | 429 | `POST /storage/uploads` (the account's daily upload bytes are used up, #2346) |
 | `UPLOADS_NOT_CONFIGURED` | 503 | `POST /storage/uploads` and `POST /storage/uploads/{upload_id}/complete` |
 
-The generated FastAPI `ValidationError` schema includes optional `input` and
-`ctx` fields alongside required `loc`, `msg` and `type`. Clients must tolerate
-those optional fields; they do not change application route definitions.
+A request-validation 422 is documented as `ValidationErrorResponse`: each error
+carries only `type`, `loc` and `msg`. FastAPI's `input` and `ctx` fields are never
+returned (`src/exceptions.py`), so submitted values do not echo back.
 
 Documented error bodies: every documented 4xx except 422 names a body schema in
 the OpenAPI document. `ApiError` (`detail: string`) covers 400, 401, 403, 404 and
@@ -1013,8 +1015,11 @@ that the worker turns into notifications; no endpoint is involved.
 Admin moderation (zone `admin`, staff session): `GET /admin/moderation/organisers`
 (`?status=pending|approved|rejected`, paginated; `page` is 1 to 1000000 like the shared pagination, otherwise 422) and `GET /admin/moderation/organisers/{organisation_id}`
 (case with owners, listing counts and verification history) are open to superusers and
-`events.moderate` holders; `POST .../approve` and `POST .../reject` (reason required)
-need an MFA superuser and go through `organisations.service.admin_set_verified`
+`events.moderate` holders; `POST .../reject` (reason required) needs an MFA superuser.
+`POST .../approve` needs the global key `events.organisers.approve` (superusers hold it) and
+a fresh step-up (a non-superuser holder also needs an MFA session); it is refused with 403
+for a member of the organisation and 409 for a rejected organiser unless the caller is a
+superuser. Both go through `organisations.service.admin_set_verified`
 (409 on a repeat decision, audit entry with the actor, `organiser.approved` /
 `organiser.rejected` outbox row). A rejected organiser's owners or admins send
 `POST /events/manage/organiser/resubmit` to return to `pending` (409 otherwise).
@@ -1083,7 +1088,7 @@ Issuing tickets writes a `ticket.issued` outbox row for the buyer's notification
 A paid tier makes the same call return an order with `status: "pending_payment"`,
 `payment_required: true`, `tickets: []`, `payment_expires_at` and `checkout_url`
 (Stripe test-mode Checkout; null when the organiser's staff record the payment by
-hand through `POST /payments/org/intents/{id}/manual-payments`). The stock is held
+hand through `POST /events/org/orders/{order_id}/manual-payments`). The stock is held
 until the hold (`EVENTS_ORDER_HOLD_MINUTES`, default 30) ends. All five fields are
 additive and default to the free-order values (`confirmed`, false, null).
 An optional `Idempotency-Key` header makes a retry return the same order (same key,
@@ -1092,7 +1097,7 @@ returns the order for polling after checkout: `confirmed` with its tickets once 
 payment is captured, `expired` when the hold ran out, `refunded` after a full refund.
 A payment that arrives after expiry is refunded in full and issues nothing. Paid
 tickets cannot be self-cancelled (409); a refund through the payments core
-(`POST /payments/org/intents/{id}/refunds`) cancels them. The settlement report gains
+(`POST /events/org/orders/{order_id}/refunds`) cancels them. The settlement report gains
 `online_payments` (orders paid, pending, collected and refunded, next to the payments
 ledger's own totals and a `reconciled` flag), an `online_ledger_mismatch` discrepancy
 and `online_collected_minor` on the overview rows.
@@ -1155,8 +1160,8 @@ admitted. The settlement report lists `refunds` and per-channel `refunded`/`refu
 `/events/org/*` acts for the organisation in `X-Barrels-Organisation` (account or Events app
 session, `events` entitlement). Each route needs an organisation-bound Events key (ADR-0044),
 held by owners and admins and by members through a grant: orders `events.settlement.view`,
-attendees `events.door.scan`, manual payment `events.tickets.sell`, refund and order cancel
-`events.refunds.issue`, event cancel `events.listings.manage`. Another organisation's event or
+attendees `events.door.scan`, manual payment `events.tickets.sell`, refund
+`events.refunds.issue`, order cancel `events.orders.cancel`, event cancel `events.listings.cancel` (plus `events.listings.cancel_refund` for members, or `events.ops.refunds` for staff, when the event has paid online sales, whatever `refund` says; #3505). Another organisation's event or
 order is 404. The order detail carries the buyer's account email (owner-approved); lists carry none and use `PaginatedResponse`.
 `GET /events/org/events/{id}/orders` (`status`, `page`, `size`), `GET .../attendees` (`status`,
 `tier_id`) and `GET /events/org/orders/{id}` (with `refund_status`) read the desk.
@@ -1295,8 +1300,9 @@ Shared APIs for every Barrels app. Zones follow ADR-0025.
   `POST /rewards/me/gifts/{id}/reverse` (passport souvenirs, never ledger entries).
 - **Payments core** (PF4, ADR-0027, Stripe test mode only): organisation routes under
   `/payments/org/...` (intents, manual payments, refunds, balance; `payments`
-  entitlement and organisation admin; `POST /payments/org/intents` refuses `source_type`
-  values owned by another domain, `bookings.deposit` and `events.order`, with 422;
+  entitlement and one organisation key per action, held by owners and admins; `POST /payments/org/intents` refuses `source_type`
+  values owned by another domain, `bookings.deposit` and `events.order`, with 422, and the manual-payment and refund routes refuse an intent of those
+  source types with 409 (use that product's own routes);
   `POST /payments/org/intents/{intent_id}/refunds` requires an `Idempotency-Key` (400
   without): the same key and body replays the first answer with
   `Idempotency-Replayed: true`, the same key with another body or another payment is
@@ -1349,7 +1355,7 @@ Shared APIs for every Barrels app. Zones follow ADR-0025.
   reminders) run through the transactional outbox (`platform.outbox`, drained by the
   worker every 30 seconds), which gives at-least-once delivery.
 - **Organisation contacts** (PF3, ADR-0028): `/contacts/org/contacts` (upsert, list,
-  get, patch, consents, merge, erase) and superuser `/contacts/admin/contacts`. There
+  get, patch, consents, merge, erase) and `/contacts/admin/contacts` (needs `contacts.admin.read`, held by every superuser). There
   are no public contact routes.
 
 ## Pagination
@@ -1480,7 +1486,7 @@ settings. Domain rules: `apps/api/fastapi/src/bookings/AGENTS.md`.
 | `GET /api/v1/bookings/org/providers/{id}/offers`, `PUT` or `DELETE /api/v1/bookings/org/providers/{id}/services/{service_id}/offer` | Read: member or API key `bookings.read`. Write: admin member | A provider's own price and/or length for a service they offer (#2054; a senior and a junior stylist). `BookingProviderOfferUpdate`: `price_minor` (>= 0) and `duration_min` (5 to 720), each null for the service's own value; both null clears, as `DELETE` does. A service the provider does not offer is 404; another organisation's ids 404. Each row is `BookingProviderOffer`: the override (or null) and `effective_price_minor` / `effective_duration_min`, the values bookings use. The GET lists only services with an override. Changes are audited (`booking_provider` entity, actions `offer_set` and `offer_clear`). Editing a provider's service list keeps the offers of the services that stay. Bookings already made keep their price and length; a reschedule keeps both. Buffers and add-on prices stay on the service; a service's own deposit is capped at the offer price |
 | `GET /api/v1/bookings/org/settings` | Member or API key `bookings.read` | Settings screen in one call: `waitlist_enabled` (the waitlist switch, #2054, off by default), profile (null before it exists, with the contact options), services, providers with `service_ids` and `working_hours`, `deposits_available` (false without the `payments` entitlement, where deposits are stored but not collected) and `card_payments_available` (Stripe test-mode card payments are on for the platform) |
 | `PUT /api/v1/bookings/org/services/order`, `PUT /providers/order` | Admin member or API key `bookings.write` | Body `{ids}`: each `sort_order` becomes its position; a foreign or unknown id 404, duplicates or an empty list 422 |
-| `GET/POST /api/v1/bookings/org/providers/{id}/exceptions`, `DELETE /studio/exceptions/{id}` | Same | Dated `time_off` and `extra_hours` |
+| `GET/POST /api/v1/bookings/org/providers/{id}/exceptions`, `DELETE /api/v1/bookings/org/exceptions/{exception_id}` | Same | Dated `time_off` and `extra_hours` |
 | `GET /api/v1/bookings/org/calendar-feed` | Admin member only (no API key) | Whether the business has its private calendar feed, with `created_at` and `rotated_at`. The address is never returned here (only the SHA-256 of its token is stored) |
 | `POST /api/v1/bookings/org/calendar-feed` | Admin member only (no API key) | Creates the feed, one per business (409 when it exists). 201 returns `url` (the https address to subscribe to; webcal:// on iPhone), `created_at` and `rotated_at`: the only time the address is shown |
 | `POST /api/v1/bookings/org/calendar-feed/rotate` | Admin member only (no API key) | Replaces the address and returns the new `url` once; the old address answers 404 at once (404 when no feed exists) |
@@ -1511,11 +1517,11 @@ settings. Domain rules: `apps/api/fastapi/src/bookings/AGENTS.md`.
 | `GET /api/v1/bookings/org/bookings/search?reference` | Same as the agenda | Finds a booking by its short reference (1 to 20 characters, matched case-insensitively, exact match only) within the caller's business; answers a list of agenda items (at most one). Another business's reference answers an empty list, never a 404, so the route does not confirm a reference exists elsewhere. The reference is not a credential: no public route accepts it, and the guest manage link still needs its own token |
 | `GET /api/v1/bookings/org/bookings/{id}` | Same | Studio view (with `reference`, as on the agenda; staff-created bookings from `POST /org/bookings` and Acuity imports get one too) with customer contact details, history and deposit state (`payment_kind`: `deposit` or `payment`, the latter when the booking asked for the full price; the agenda items carry it too; history notes follow it: "Payment paid", "Payment refunded"; each history row has a `reason` from a fixed list, or null; `deposit_route`, read-only: `wipay`, `stripe_test`, `payment_link` or `none`, the rail `deposit_payments.deposit_route` gives for the booking's currency and business right now, so Studio can offer "Mark deposit received" for a payment-link deposit); `deposit_provider` (the deposit's payment provider, `wipay`, `stripe`, `manual`, or null) lets Studio offer "Record a WiPay refund" only for a WiPay deposit (#1671); another organisation's id 404 |
 | `GET /api/v1/bookings/org/customers[?q&limit&offset]` | Signed-in member only (`BookingsOrgMember`), never an API key (decision 26 Nov 2026: a leaked `bookings.read` key must not pull every customer's email and phone); 30/minute (429) | `BookingCustomerList` (`total`, `limit`, `offset`, `customers`): one row per customer of the organisation with at least one booking that was not cancelled. Each row has `id`, `name`, `email`, `phone` (from the contact, ADR-0028; the phone as typed), `bookings_count` (cancelled bookings left out), `last_visit_at` (latest past `confirmed` or `completed` booking), `next_booking_at` (next `pending_payment`, `pending` or `confirmed` booking) and `returning` (more than one counted booking). `q` (at most 100 characters) matches name, email or phone in any case, and a phone on its digits alone. Whoever has a booking coming up is first (soonest first), then the most recent visit. `limit` 1 to 200 (default 50). A search of three or more digits (no letter or `@`) also matches phone numbers on their digits alone. An erased contact is left out. Every join repeats `organisation_id`. Read only; tests `tests/bookings/test_studio_customers.py` |
-| `GET/PUT /api/v1/bookings/org/customers/{customer_id}/notes` | Signed-in member only (`BookingsOrgMember`), any role, never an API key; GET 60/minute, PUT 30/minute (429) | The business's private notes about one customer (#2054): colour formula, allergies, preferences (`BookingCustomerNotes`: `customer_id`, `staff_notes` plain text or null, `updated_at`, `updated_by_name`: who last saved them, null for a merge or a deleted or unnamed account). PUT `{staff_notes}` replaces them: plain text up to 2000 characters after line endings become `\n` and control characters are dropped; blank clears them (and `updated_at`). Another business's customer, or an unknown id, is 404. Never on a public page, a booking read (`BookingStudioDetail` also answers API keys) or an email. Erasing the contact clears them, and an erased customer takes no new notes (PUT 409). Merging two contacts appends the dropped customer's notes to the kept one's, separated by a blank line; the merged text can run past 2000 characters and must be shortened before it can be saved again. The text is never logged. Tests `tests/bookings/test_customer_notes.py` |
-| `GET /api/v1/bookings/org/customers/{customer_id}/notes/history` | Same as the notes; 60/minute (429) | Every saved version of the notes, newest first, at most 50 (`BookingCustomerNoteHistory`: `customer_id`, `versions` of `BookingCustomerNoteVersion`: `staff_notes` as saved or null when cleared, `source` `edit` or `merge`, `changed_by_name`, `changed_at`). Each PUT adds a version (owner decision 28 Nov 2026: full history); a merge adds a `merge` version and moves the dropped customer's versions to the kept one. Erasing the contact deletes every version. Table `bookings.customer_note_version` (migration `bookingnoteversions20261129`) |
-| `POST /api/v1/bookings/org/bookings` | Admin member or API key `bookings.write`; `Idempotency-Key` required | Staff entry (phone, walk-in, re-entered appointment): `confirmed`, source `studio`, no deposit; ignores lead time, horizon and weekly hours, but an overlap is 409; provider must offer the service (422); optional customer email, emailed only with `send_confirmation` |
-| `POST /api/v1/bookings/org/bookings/{id}/confirm`, `/decline`, `/cancel`, `/no-show`, `/complete` | Admin member or API key `bookings.write` | Studio actions through the status machine; decline and cancel need a `reason`, take an optional `reason_code` (`customer_request`, `business_closed`, `staff_unavailable`, `weather`, `other`) kept on the history row, email the customer and emit `booking.cancelled`; an illegal move 409. Confirm accepts a `pending` request: a request paid by card after acceptance (`pay_after_acceptance`, deposit not yet paid) moves to `pending_payment`, its payment hold starts then (`accepted_at`; 24 hours unless the business set `deposit_hold_minutes`, never under 30 minutes) and paying confirms it. A card checkout ends when the hold does (Stripe `expires_at`). A checkout ends at least 31 minutes after acceptance (Stripe's minimum is 30), or at the hold when that is longer, and never after 24 hours. Accepting less than 30 minutes before the start is 409 "Too close to the start" (cancel the request, or the customer books a later time). If online payment is off by then (the `payments` entitlement or the deposit collection changed), the request is confirmed with no card payment: the deposit becomes one paid to the business (`deposit_to_business_minor`, `deposit_minor` 0, `pay_after_acceptance` false), the response sets `accepted_without_payment: true`, and the booking follows the direct-payment path (Mark deposit received). If the payment cannot start (a Stripe failure is never replaced by a manual payment at acceptance), the answer is 409 "The payment could not be started" and the request stays `pending` (nothing is kept, so Confirm can be retried); every other request becomes `confirmed` |
-| `POST /api/v1/bookings/org/bookings/{id}/reschedule` | Admin member or API key `bookings.write` | Staff move a `pending` or `confirmed` booking to a new `starts_at` (same provider and service): ignores hours, lead time and horizon like staff entry, but the time must be in the future and on a whole minute (422) and an overlap is 409; any other status 409; the same time is a no-op; the customer is emailed (no manage link) and `booking.rescheduled` is emitted |
+| `GET/PUT /api/v1/bookings/org/customers/{customer_id}/notes` | Signed-in member only, never an API key; GET needs `bookings.notes.read`, PUT `bookings.notes.write` (every member holds both through the default `bookings-member` grant, written on joining and by migration `bookingsmembergrants20261211`; an admin can revoke it per member, then 403); GET 60/minute, PUT 30/minute (429) | The business's private notes about one customer (#2054): colour formula, allergies, preferences (`BookingCustomerNotes`: `customer_id`, `staff_notes` plain text or null, `updated_at`, `updated_by_name`: who last saved them, null for a merge or a deleted or unnamed account). PUT `{staff_notes}` replaces them: plain text up to 2000 characters after line endings become `\n` and control characters are dropped; blank clears them (and `updated_at`). Another business's customer, or an unknown id, is 404. Never on a public page, a booking read (`BookingStudioDetail` also answers API keys) or an email. Erasing the contact clears them, and an erased customer takes no new notes (PUT 409). Merging two contacts appends the dropped customer's notes to the kept one's, separated by a blank line; the merged text can run past 2000 characters and must be shortened before it can be saved again. The text is never logged. Tests `tests/bookings/test_customer_notes.py` |
+| `GET /api/v1/bookings/org/customers/{customer_id}/notes/history` | Same as the notes read (`bookings.notes.read`); 60/minute (429) | Every saved version of the notes, newest first, at most 50 (`BookingCustomerNoteHistory`: `customer_id`, `versions` of `BookingCustomerNoteVersion`: `staff_notes` as saved or null when cleared, `source` `edit` or `merge`, `changed_by_name`, `changed_at`). Each PUT adds a version (owner decision 28 Nov 2026: full history); a merge adds a `merge` version and moves the dropped customer's versions to the kept one. Erasing the contact deletes every version. Table `bookings.customer_note_version` (migration `bookingnoteversions20261129`) |
+| `POST /api/v1/bookings/org/bookings` | A member holding `bookings.bookings.create` (owners and admins do) or API key `bookings.write`; `Idempotency-Key` required | Staff entry (phone, walk-in, re-entered appointment): `confirmed`, source `studio`, no deposit; ignores lead time, horizon and weekly hours, but an overlap is 409; provider must offer the service (422); optional customer email, emailed only with `send_confirmation` |
+| `POST /api/v1/bookings/org/bookings/{id}/confirm`, `/decline`, `/cancel`, `/no-show`, `/complete` | A member holding the action's own key (`bookings.bookings.confirm`, `.decline`, `.cancel`, `.no_show`, `.complete`; owners and admins hold all) or API key `bookings.write` | Studio actions through the status machine; decline and cancel need a `reason`, take an optional `reason_code` (`customer_request`, `business_closed`, `staff_unavailable`, `weather`, `other`) kept on the history row, email the customer and emit `booking.cancelled`; an illegal move 409. Confirm accepts a `pending` request: a request paid by card after acceptance (`pay_after_acceptance`, deposit not yet paid) moves to `pending_payment`, its payment hold starts then (`accepted_at`; 24 hours unless the business set `deposit_hold_minutes`, never under 30 minutes) and paying confirms it. A card checkout ends when the hold does (Stripe `expires_at`). A checkout ends at least 31 minutes after acceptance (Stripe's minimum is 30), or at the hold when that is longer, and never after 24 hours. Accepting less than 30 minutes before the start is 409 "Too close to the start" (cancel the request, or the customer books a later time). If online payment is off by then (the `payments` entitlement or the deposit collection changed), the request is confirmed with no card payment: the deposit becomes one paid to the business (`deposit_to_business_minor`, `deposit_minor` 0, `pay_after_acceptance` false), the response sets `accepted_without_payment: true`, and the booking follows the direct-payment path (Mark deposit received). If the payment cannot start (a Stripe failure is never replaced by a manual payment at acceptance), the answer is 409 "The payment could not be started" and the request stays `pending` (nothing is kept, so Confirm can be retried); every other request becomes `confirmed` |
+| `POST /api/v1/bookings/org/bookings/{id}/reschedule` | A member holding `bookings.bookings.reschedule` (owners and admins do) or API key `bookings.write` | Staff move a `pending` or `confirmed` booking to a new `starts_at` (same provider and service): ignores hours, lead time and horizon like staff entry, but the time must be in the future and on a whole minute (422) and an overlap is 409; any other status 409; the same time is a no-op; the customer is emailed (no manage link) and `booking.rescheduled` is emitted |
 | `POST /api/v1/bookings/org/bookings/{id}/manual-deposit` | Owner or admin member only (no API key), organisation must hold `bookings` and `payments`; `Idempotency-Key` required | Records a deposit taken outside Stripe (`method` cash/bank_transfer/cheque/payment_link, optional `reference`; `payment_link` is a card payment made on the business's own payment link) through the payments manual rail, so `deposit_captured_minor` shows it and a `pending_payment` booking is confirmed; writes an audit entry and a history note with the actor; no deposit, closed booking, deposit already paid, an online payment in flight, or a failed or expired card payment is 409 |
 | `POST /api/v1/bookings/org/bookings/{id}/deposit-received`, `DELETE …/deposit-received` | Session only: owner, admin, or a member granted `bookings.deposits.manage` (no API key); `X-Barrels-Organisation` | Marks (POST: `method` cash, bank_transfer, paypal or other, optional `reference` up to 100, optional `received_at`, default now, 422 when in the future) or undoes (DELETE) a deposit paid to the business by hand (`deposit_to_business_minor`), with no ledger entry. Only a pending, confirmed or completed booking with such a deposit (cancelled, declined and no-show are refused); 409 with `code` (`NO_BUSINESS_DEPOSIT`, `BOOKING_NOT_OPEN`, `DEPOSIT_ALREADY_RECEIVED`, `DEPOSIT_NOT_RECEIVED`). Audited; a staff-only history note that sends no calendar update. Answers `BookingStudioDetail` (history rows carry `reason`) |
 
@@ -1610,7 +1616,7 @@ does not persist customers/subscriptions or provision paid access yet.
 
 | Endpoint | Authentication | Contract |
 | --- | --- | --- |
-| `POST /api/v1/billing/checkout-sessions` | Bearer token required | Creates a Stripe Checkout Session in `subscription` mode and returns `{"id":"cs_...","url":"https://checkout.stripe.com/..."}`. Test-only: 503 while `BILLING_STRIPE_LIVE_ENABLED` is on (ADR-0065) |
+| `POST /api/v1/billing/checkout-sessions` | Bearer token required | Creates a Stripe Checkout Session in `subscription` mode and returns `{"id":"cs_...","url":"https://checkout.stripe.com/..."}`. Test-only legacy route: 503 while `BILLING_STRIPE_LIVE_ENABLED` is on (ADR-0065); plan billing uses `POST /billing/org/subscriptions/checkout` |
 
 The Checkout Session associates the authenticated user with Stripe using
 `client_reference_id` plus `user_id` metadata on both the Session and resulting
@@ -1676,8 +1682,9 @@ price. Premium features and keys may be added (additive).
 ### Barrels app subscriptions (ADR-0065)
 
 Barrels sells its own app plans (first plan: `bookings-monthly`, flat XCD 30.00 a month until the new price list is wired to Stripe, #2898)
-through Stripe Billing. Test mode only: a live Stripe key is refused with 503
-before any request is sent. Access is gated by the organisation role alone: an
+through Stripe Billing. Live money is intended for Bookings (ADR-0065, 11 Dec 2026
+amendment): `BILLING_STRIPE_LIVE_ENABLED=false` (default, and staging) accepts only test keys
+and refuses a live key with 503 before any request is sent; `true` accepts only live keys. Access is gated by the organisation role alone: an
 organisation admin or owner passes whether or not they are a superuser, and no
 global permission key applies. A member gets 403, and an organisation the caller
 does not belong to gets 404 (a superuser outside the organisation gets 404 too).
@@ -1692,7 +1699,7 @@ days), once per organisation and plan.
 
 | Endpoint | Operation id | Contract |
 | --- | --- | --- |
-| `GET /api/v1/billing/org/subscriptions` | `billingListAppSubscriptions` | `{"data": [...]}`, newest first. Each item: `id`, `app_key`, `plan_key`, `channel` (`stripe`), `status` (`incomplete`, `active`, `past_due`, `canceled`, `unpaid`), `currency`, `amount_minor`, `current_period_end`, `cancel_at_period_end`, `trial_end`, `created_at`. Also `purchasable`: the `plan_key:currency` keys a checkout can start for now (Stripe key and price configured); empty while billing is not set up |
+| `GET /api/v1/billing/org/subscriptions` | `billingListAppSubscriptions` | `{"data": [...]}`, newest first. Each item: `id`, `app_key`, `plan_key`, `channel` (`stripe`), `status` (`incomplete`, `active`, `past_due`, `canceled`, `unpaid`), `currency`, `amount_minor`, `current_period_end`, `cancel_at_period_end`, `trial_end`, `premium` (the subscription carries the Premium add-on, #2898), `created_at`. Also `purchasable`: the `plan_key:currency` keys a checkout can start for now (Stripe key and price configured); empty while billing is not set up |
 | `POST /api/v1/billing/org/subscriptions/checkout` | `billingCreateAppSubscriptionCheckout` | Body `{"plan_key": "bookings-monthly", "currency": "XCD", "staff_logins": 1, "premium": false}` (`staff_logins` 1 to 100 and `premium` are Bookings only, #2898: Stripe is sent the base price at quantity 1, the per-login price at quantity `staff_logins - 1` (left out at 0) and the Premium price at quantity 1; another plan with anything but the defaults is 422; a requested item whose Stripe price id is not configured is 503 before Stripe is called; a repeat call whose options differ from the open session's expires that session and returns a new `id` and `url`). 201 with `{"id": "<subscription id>", "url": "https://checkout.stripe.com/..."}`. A repeat call while the pending Checkout is still open returns the same `id` and `url` (201, no second Stripe session). Once that Checkout has expired, the pending row is canceled and a new one is created (new `id`). 404 unknown plan, 409 the app already has a live subscription, or the first Checkout is paid and Stripe has not reported it yet, 422 no price in that currency, 503 no Stripe price configured, or a Stripe key that does not match `BILLING_STRIPE_LIVE_ENABLED` |
 
 The Checkout Session carries `client_reference_id` and metadata
@@ -1826,7 +1833,7 @@ until approval atomically advances its revision. See [manual attendance](../hr/m
 
 ### Returned forms
 
-`POST /workflow/instances/{instance_id}/actions` with `action: "RETURN"` sends a
+`POST /hr/workflows/instances/{instance_id}/actions` with `action: "RETURN"` sends a
 submitted form back to its author and requires non-empty `comments` (the reason;
 400 otherwise). The form's `status` becomes `RETURNED` (leave, absentee, shift
 exchange, parking, daily status: `RequestStatus`; timesheet: `TimesheetStatus`),
@@ -2145,7 +2152,7 @@ fails (owner decision 2026-11-15, `docs/operations/cloudflare-storm-cache.md`). 
 carry no cacheable header.
 
 CAP management routes are under `/api/v1/cap` and require authenticated users plus permission checks.
-`POST /alerts/{id}/publish` accepts only an `APPROVED` alert with a recorded approval, which the author may give (409 otherwise; owner decision 2026-10-23, ADR-0023 amendment). `POST /alerts/{id}/reviews` (`{"outcome": "reviewed" | "changes_requested", "note": "..."}`, permission `cap.alert.approve`) records an optional colleague review by someone other than the author (403 for the author, 409 unless the alert is Submitted or Approved); it never changes the alert's state. Asking for a review is the submit step; `POST /alerts/{id}/emergency-publish` (`{"reason": "..."}`, permission `cap.alert.publish_emergency`) publishes a Draft, Submitted or Approved alert without approval and records an `emergency_publish` audit event (ADR-0023). A failed duty-supervisor notice about a schema mismatch is logged and never stops the send, publish or cancel. Editing a Submitted or Approved alert returns it to `DRAFT`.
+`POST /alerts/{id}/publish` accepts only an `APPROVED` alert with a recorded approval, which the author may give (409 otherwise; owner decision 2026-10-23, ADR-0023 amendment). `POST /alerts/{id}/reviews` (`{"outcome": "reviewed" | "changes_requested", "note": "..."}`, permission `cap.alert.review`, split from `cap.alert.approve` in #3424) records an optional colleague review by someone other than the author (403 for the author, 409 unless the alert is Submitted or Approved); it never changes the alert's state. Asking for a review is the submit step; `POST /alerts/{id}/emergency-publish` (`{"reason": "..."}`, permission `cap.alert.publish_emergency`) publishes a Draft, Submitted or Approved alert without approval and records an `emergency_publish` audit event (ADR-0023). A failed duty-supervisor notice about a schema mismatch is logged and never stops the send, publish or cancel. Editing a Submitted or Approved alert returns it to `DRAFT`.
 
 `GET /api/v1/cap/gms-catalogue` (permission `cap.alert.read` or `app.weather.access`, either desk) returns the GMS warning catalogue: the hazard groups and event names, the category labels (`category_labels`: a list of `{key, label}` objects, one per CAP category), the parish geocodes (`ISO3166-2:GD`), and the product and colour rules (MeteoAlarm awareness code and CAP severity per colour). It is read-only; the desk reads it instead of keeping its own copy. The rules change only through a reviewed code change.
 
@@ -2153,7 +2160,7 @@ A normal publish checks the generated XML against the official OASIS CAP 1.2 sch
 
 `POST /api/v1/cap/alerts/{id}/updates` (permission `cap.alert.create`) starts an Update of a published Alert or Update: a Draft with `msg_type: Update` that copies the content, keeps the status, sender and scope, and references the original (its stored `sent`, exactly). It goes through the normal approval; publishing it supersedes the original. 201 for a new draft, 200 with the existing one when an Update of that alert is already being prepared (draft, submitted or approved). 409 when the alert is not published, is not an Alert or Update, or was imported; 422 when it does not follow the CAP 1.2 schema. The original's audit trail records `update_started`.
 
-CAP feed sources (`POST /api/v1/cap/feeds`, `PATCH /api/v1/cap/feeds/{id}`, permission `cap.feed.manage`) accept only an https URL on port 443 (an explicit `:443` is fine) with a host and no credentials, and no literal private or local host. `PATCH` checks the URL only when it changes. A feed saved on plain http earlier is flagged (`insecure_since`, `grace_ends_at`, `grace_expired` on `CapFeedImportPublic`), keeps being fetched for 14 days from the flag, then is skipped (`last_error` `plain http no longer allowed`) and not deleted. The check runs at save and does no DNS lookup. A refused URL is a 422 with one generic message that does not name the host. A feed's `last_error` is a generic class message (`host refused`, `could not fetch` or `ingest failed`); the detail is in the server log.
+CAP feed sources (`POST /api/v1/cap/feeds`, `PATCH /api/v1/cap/feeds/{id}`, permission `cap.feed.manage`; `DELETE /api/v1/cap/feeds/{id}` needs `cap.feed.delete`, split in #3424) accept only an https URL on port 443 (an explicit `:443` is fine) with a host and no credentials, and no literal private or local host. `PATCH` checks the URL only when it changes. A feed saved on plain http earlier is flagged (`insecure_since`, `grace_ends_at`, `grace_expired` on `CapFeedImportPublic`), keeps being fetched for 14 days from the flag, then is skipped (`last_error` `plain http no longer allowed`) and not deleted. The check runs at save and does no DNS lookup. A refused URL is a 422 with one generic message that does not name the host. A feed's `last_error` is a generic class message (`host refused`, `could not fetch` or `ingest failed`); the detail is in the server log.
 `PATCH /api/v1/cap/settings` accepts `web` only as one https address and `contact` only as plain text (no control characters, line breaks or angle brackets); other values are a 422. Settings changes are recorded in the CAP audit trail as changed field names with old and new values, except `signing_certificate_ref`, which is masked.
 
 An import (`POST /api/v1/cap/alerts/import`, feeds too) is refused only when it is malformed XML or contains a DTD (400). Any other problem is stored: `schema_conformant: false`, with every problem in `schema_error`. An import changed to be storable is flagged the same way and lists each change. `import_source` is `feed` or `manual`. Publishing an imported alert, normally or in an emergency, needs `confirm_imported: true` in the request body (409 without it). Save-time checks (422, naming the value): a `responseType` outside the nine CAP values, a `language` that is not an xs:language tag, a `web` address with spaces, quotes or angle brackets, a character XML cannot carry (vertical tab and form feed become newlines), and a non-finite altitude, ceiling or coordinate. The import body is capped at 5 MB.
@@ -2170,7 +2177,7 @@ Save-time checks (422, naming the value): `responseType` must be one of the nine
 
 The integrations response (`GET /api/v1/cap/integrations`) lists `publish_channels`: MQTT and WIS2 report `not_configured`, and no job is queued for them. Each MQTT broker row carries `delivery: not_configured`.
 
-CAP webhooks are staff routes, not public or unauthenticated ones: `POST /api/v1/cap/webhooks` (201) and `PATCH /api/v1/cap/webhooks/{id}`, both under `cap.integrations.manage`. The target URL must be https on a public host; the outbound-webhook guard checks it on create and on a changed URL, a refused URL is a 422 with one generic message, and `publish.webhooks` checks it again before each POST. Create returns the signing secret once (`signing_secret` on `CapWebhookCreated`); no read or update returns it. Disable with `status: INACTIVE`.
+CAP webhooks are staff routes, not public or unauthenticated ones: `POST /api/v1/cap/webhooks` (201) and `PATCH /api/v1/cap/webhooks/{id}`, both under `cap.webhooks.manage` (reading the integrations page, `GET /api/v1/cap/integrations`, is `cap.integrations.read`; both split from `cap.integrations.manage` in #3424). The target URL must be https on a public host; the outbound-webhook guard checks it on create and on a changed URL, a refused URL is a 422 with one generic message, and `publish.webhooks` checks it again before each POST. Create returns the signing secret once (`signing_secret` on `CapWebhookCreated`); no read or update returns it. Disable with `status: INACTIVE`.
 
 Only Public alerts with `status=Actual` create CAP publish side-effect jobs. The
 worker also skips previously queued jobs for any other status or scope, so an
@@ -2200,7 +2207,7 @@ is released. Alerts without `GMS:product` currently validate with a warning.
 
 ## Webhooks
 
-`POST /api/v1/webhooks/resend` receives Resend delivery events. It is excluded from OpenAPI. If `RESEND_WEBHOOK_SECRET` is set, Svix signature headers are required and verified. If the secret is not set, the endpoint accepts events and logs a warning.
+`POST /api/v1/webhooks/resend` receives Resend delivery events. It is excluded from OpenAPI. If `RESEND_WEBHOOK_SECRET` is set, Svix signature headers are required and verified. If the secret is not set, a local stack accepts events and logs a warning; every other environment rejects them (401, fail closed).
 
 - `POST /api/v1/billing/webhooks/stripe` receives Stripe snapshot events and is
   excluded from OpenAPI. It verifies the raw request body against the
@@ -2215,7 +2222,7 @@ These are not implemented as universal API contracts yet:
 
 - Propagating the request ID into ARQ jobs (each enqueue site must pass it; not done yet).
 - RFC 7807 Problem Details.
-- Idempotency keys.
+- Idempotency keys on every write (`Idempotency-Key` is honoured only by the routes that document it, through `src/idempotency.py`).
 - Global response validation middleware.
 - API deprecation headers or a formal deprecation policy.
 - Contract tests against generated clients.
@@ -2250,7 +2257,7 @@ An administrator saves department/grade membership and issues the permanent staf
 
 Password recovery uses a hashed, expiring, single-use challenge. Resetting or changing a password invalidates outstanding challenges and saved sessions. Old JWT-based reset links must be replaced by requesting a new link. New and changed passwords require 12–128 characters.
 
-`POST /api/v1/auth/users/me/security/recovery-codes` requires the current password and an authenticator or existing recovery code. It returns eight new codes once, stores only their hashes and invalidates previous codes. Recovery codes can replace the authenticator code at password or Google sign-in and are consumed once. `/auth/users/me/security/2fa/disable` requires both password and a factor code, and clears recovery codes. These signed-in routes are rate limited per account (not per address) and answer 429 when exceeded: `2fa/setup` 5 a minute, `2fa/activate` 10, `2fa/disable` 5, `recovery-codes` 5 and `PATCH /auth/users/me/password` 5. Wrong proofs also lock per account with the sign-in thresholds (#1533): a wrong password on `2fa/disable` or `PATCH /auth/users/me/password` counts toward the sign-in lockout, and a wrong authenticator code on `2fa/activate` or `2fa/disable` counts toward its own lockout, which does not block password sign-in. While locked these routes answer 429 with `detail` "Account temporarily locked due to repeated failed logins", even for a correct proof. `DELETE /api/v1/auth/users/me` (delete your own account, anonymised per ADR-0058) needs a recent sign-in: the token's session must belong to the caller and its original sign-in (`signed_in_at`, else `created_at`; refreshes and app handoffs keep it) must be no more than 10 minutes old. Otherwise it answers 403 with `code: recent_sign_in_required` in the body next to `detail`; a token with no session id (`POST /auth/token`) is refused the same way. The superuser (403) and live-employment (403) refusals come first. The account app (account.barrels.gd) asks for a fresh sign-in by ending every session and starting sign-in again (`POST /auth/reauth`). **Add a first password (#3078).** `POST /api/v1/auth/users/me/password` (body `new_password`, optional `email_code`) gives a code-only account (`password_setup_pending`) its first password with no current password and no link email. It needs fresh proof: the session was opened by an emailed code (the `email_code_verified_at` stamp is copied unchanged to the app session at handoff) or stepped up, within `AUTH_STEP_UP_MAX_AGE_MINUTES` (default 10, the `step_up.is_fresh` rule); otherwise 403 with `code: password_proof_required`, and `email_code` (sent by `POST /api/v1/auth/users/me/password/code`, 400 when a password exists, 429 on the sign-in code cooldown and hourly cap) is the proof. An account with an authenticator also needs a session that passed it (403). 5 a minute per account (429); wrong codes count toward the sign-in lockout; an account with a password gets 400 (use `PATCH /auth/users/me/password`); the known-breach check applies. On success this session stays signed in, every other session ends, and the account is emailed the `PASSWORD_SET` notice. `DELETE /api/v1/auth/users/me/security/sessions/{session_id}` revokes only a session owned by the caller; foreign or missing sessions return 404. Already-issued bearer tokens retain their configured short lifetime.
+`POST /api/v1/auth/users/me/security/recovery-codes` needs "Confirm it's you" (403 `recent_sign_in_required`; a recent sign-in alone is not enough); a password and an authenticator or existing recovery code sent in the body are still checked. It returns eight new codes once, stores only their hashes and invalidates previous codes. Recovery codes can replace the authenticator code at password or Google sign-in and are consumed once. `/auth/users/me/security/2fa/disable` needs the same confirmation (a password and factor code sent are still checked) and clears recovery codes. These signed-in routes are rate limited per account (not per address) and answer 429 when exceeded: `2fa/setup` 5 a minute, `2fa/activate` 10, `2fa/disable` 5, `recovery-codes` 5 and `PATCH /auth/users/me/password` 5. Wrong proofs also lock per account with the sign-in thresholds (#1533): a wrong password on `2fa/disable` or `PATCH /auth/users/me/password` counts toward the sign-in lockout, and a wrong authenticator code on `2fa/activate` or `2fa/disable` counts toward its own lockout, which does not block password sign-in. While locked these routes answer 429 with `detail` "Account temporarily locked due to repeated failed logins", even for a correct proof. `DELETE /api/v1/auth/users/me` (delete your own account, anonymised per ADR-0058) needs a recent sign-in: the token's session must belong to the caller and its original sign-in (`signed_in_at`, else `created_at`; refreshes and app handoffs keep it) must be no more than 10 minutes old. Otherwise it answers 403 with `code: recent_sign_in_required` in the body next to `detail`; a token with no session id (`POST /auth/token`) is refused the same way. The superuser (403) and live-employment (403) refusals come first. The account app (account.barrels.gd) asks for a fresh sign-in by ending every session and starting sign-in again (`POST /auth/reauth`). **Add a first password (#3078).** `POST /api/v1/auth/users/me/password` (body `new_password`, optional `email_code`) gives a code-only account (`password_setup_pending`) its first password with no current password and no link email. It needs fresh proof: the session was opened by an emailed code (the `email_code_verified_at` stamp is copied unchanged to the app session at handoff) or the person confirmed their identity ("Confirm it's you", `identity_confirmed_at`), within `AUTH_STEP_UP_MAX_AGE_MINUTES` (default 10, the `step_up.is_fresh` rule); otherwise 403 with `code: password_proof_required`, and `email_code` (sent by `POST /api/v1/auth/users/me/password/code`, 400 when a password exists, 429 on the sign-in code cooldown and hourly cap) is the proof. An account with an authenticator also needs a session that passed it (403). 5 a minute per account (429); wrong codes count toward the sign-in lockout; an account with a password gets 400 (use `PATCH /auth/users/me/password`); the known-breach check applies. On success this session stays signed in, every other session ends, and the account is emailed the `PASSWORD_SET` notice. `DELETE /api/v1/auth/users/me/security/sessions/{session_id}` revokes only a session owned by the caller; foreign or missing sessions return 404. Already-issued bearer tokens retain their configured short lifetime.
 
 Apply Alembic migrations through `c3d5e7f9a1b2` before deploying these account controls. Configure the email provider and Google OAuth callback for the target environment before advertising those flows; application code alone does not configure providers.
 
@@ -2399,14 +2406,14 @@ otherwise). The draft records `GMS:likelihood`, `GMS:impact`, `GMS:suggested-col
 `GMS:override-reason`. CAP severity still follows the colour, so consumers that read
 only severity see the same level.
 
-### CAP escalation from a GMS alert (ADR-0051, proposed)
+### CAP escalation from a GMS alert (ADR-0051)
 
 GMS alerts are green only. `POST /api/v1/cap/escalations` with `{product_id,
 revision, awareness_level: yellow|orange|red}` creates a CAP draft pre-filled
 from that saved alert revision (event, severity from the colour, certainty from
 likelihood, onset and expiry in UTC, synopsis, impacts and response) with
 `GMS:product` Warning, `awareness_level` and the three `GMS:source-bulletin-*`
-parameters. It requires `cap.alert.create` and product access to the alert's
+parameters. It requires `cap.alert.escalate` (split from `cap.alert.create`, #3424) and product access to the alert's
 kind, and only hazard alert kinds are accepted (422 otherwise; 404 for an
 unknown revision). It is idempotent per product: when a draft, submitted,
 approved or published (in force) CAP alert already links the product, it returns
@@ -3208,7 +3215,7 @@ anyone else only on granted buildings (none by default).
 | `POST /janitorial/areas/{id}/tasks`, `PATCH /janitorial/tasks/{id}` | `janitorial.catalogue.manage` + building in scope | Activity names matched by slug, never duplicated |
 | `GET /janitorial/staff` | `janitorial.view` | Contractors and staff with Barrels Login name, email and account state |
 | `POST/PATCH /janitorial/contractors[/{id}]`, `POST/PATCH /janitorial/staff[/{id}]` | `janitorial.staff.manage` | Staff added by Barrels Login email (404 if no account; 409 if already staff or badge taken) |
-| `PUT /janitorial/contractors/{id}/organisation`; optional `organisationSlug` on `POST /janitorial/contractors` | superusers and `janitorial.scope.manage` only (403 otherwise; create also needs `janitorial.staff.manage`) | Links the contractor to the active platform organisation that owns its uploads (`GET /janitorial/me/photo-upload` then answers `ready: true`). Unknown or inactive slug 422; stale revision or an organisation another contractor already uses 409 (one contractor per organisation); once the contractor has any photo the link cannot change (409). Contractors show `organisationId`, `organisationSlug` (null until linked) and `organisationLocked` (photos exist, so the link is frozen); the organisation must have the janitorial app enabled (422 otherwise). History row `organisation_linked` |
+| `PUT /janitorial/contractors/{id}/organisation`; optional `organisationSlug` on `POST /janitorial/contractors` | superusers and `janitorial.scope.manage` only (403 otherwise; create also needs `janitorial.staff.manage`) | Links the contractor to the active platform organisation that owns its uploads; the PUT body is `{organisationSlug, expectedRevision}` (`expectedRevision` is the contractor revision as last read, required; stale is 409), and a denied call is logged as `Permission denied` for `janitorial.scope.manage` (`GET /janitorial/me/photo-upload` then answers `ready: true`). Unknown or inactive slug 422; stale revision or an organisation another contractor already uses 409 (one contractor per organisation); once the contractor has any photo the link cannot change (409). Contractors show `organisationId`, `organisationSlug` (null until linked) and `organisationLocked` (photos exist, so the link is frozen); the organisation must have the janitorial app enabled (422 otherwise). History row `organisation_linked` |
 | `GET/POST /janitorial/grants`, `POST /janitorial/grants/{id}/revoke` | `janitorial.scope.manage` | Grants by email and building ids; held buildings skipped; revoke is 204 and kept in history |
 | `GET /janitorial/shifts?site&from&to` | `janitorial.view` | Shift patterns, zones whose areas are all in scope, and their assignments (range ≤ 62 days) |
 | `POST/PATCH /janitorial/shift-patterns[/{id}]` | `janitorial.shifts.manage` | `HH:MM`; a shift ending before it starts runs past midnight |
@@ -3580,8 +3587,8 @@ Public links (#1623): `PATCH /events/manage/organiser` also takes `website_url` 
 
 | Call | Behaviour |
 | --- | --- |
-| `GET /auth/users/me/profile` | `{email, first_name, last_name, name_is_placeholder, phone, title, middle_name}`. `name_is_placeholder` is true while the first name is blank, or is the stand-in a nameless sign-up stores (the part of the email before the @, compared without case) with no last name; any other first name counts as a name, with or without a last name. `phone` is the contact number in E.164, or null. `date_of_birth` is the person's own date or null, `kid_safe_defaults` is true with no date or under 13 in Grenada time (apps read it, never the date), and `date_of_birth_ever_set` is the marker that a date was once set (#3425) |
-| `PATCH /auth/users/me/profile` | Any of `first_name` (1 to 100 characters after trimming; 422 when empty or null), `last_name` (up to 100; blank or null stores an empty last name, so a one-word name is allowed), `title` (`MR`, `MRS`, `MS`, `MISS` or `DR`, the HR profile's enum; other values 422; null clears it) and `middle_name` (up to 100 characters; blank or null clears it, #2732) and `phone`; control and invisible characters are removed from names. A field left out is not changed; any other field is refused (422, `additionalProperties: false`). A value that is not text is a 422. `phone` is normalised to E.164 (spaces, dots, dashes and brackets removed, `00` read as `+`; 422 with a sentence for the person otherwise) and a blank or null value removes it. `date_of_birth` (a real date, not future, 1900 or later; null removes it): once set it can only move later, and an earlier date or a re-add after removal is 403 (#3425). At most 10 a minute per account (429) |
+| `GET /auth/users/me/profile` | `{email, first_name, last_name, name_is_placeholder, phone, title, middle_name, address}`. `address` is the person's own postal address in Grenada, `{line_1, line_2, town, parish}` (`parish` is `SAINT_GEORGE`, `SAINT_ANDREW`, `SAINT_DAVID`, `SAINT_JOHN`, `SAINT_MARK`, `SAINT_PATRICK`, `CARRIACOU` or `PETITE_MARTINIQUE`; `line_2` may be null), or null; the country is always Grenada and is not sent (#3427). `name_is_placeholder` is true while the first name is blank, or is the stand-in a nameless sign-up stores (the part of the email before the @, compared without case) with no last name; any other first name counts as a name, with or without a last name. `phone` is the contact number in E.164, or null. `date_of_birth` is the person's own date or null, `kid_safe_defaults` is true with no date or under 13 in Grenada time (apps read it, never the date), and `date_of_birth_ever_set` is the marker that a date was once set (#3425) |
+| `PATCH /auth/users/me/profile` | Any of `first_name` (1 to 100 characters after trimming; 422 when empty or null), `last_name` (up to 100; blank or null stores an empty last name, so a one-word name is allowed), `title` (`MR`, `MRS`, `MS`, `MISS` or `DR`, the HR profile's enum; other values 422; null clears it) and `middle_name` (up to 100 characters; blank or null clears it, #2732) and `phone`; control and invisible characters are removed from names. A field left out is not changed; any other field is refused (422, `additionalProperties: false`). A value that is not text is a 422. `phone` is normalised to E.164 (spaces, dots, dashes and brackets removed, `00` read as `+`; 422 with a sentence for the person otherwise) and a blank or null value removes it. `date_of_birth` (a real date, not future, 1900 or later; null removes it): once set it can only move later, and an earlier date or a re-add after removal is 403 (#3425). `address` (`{line_1, line_2, town, parish}`: `line_1` and `town` required, up to 255 and 100 characters after cleaning, `line_2` optional up to 255, `parish` one of the eight values above, no other key; saved as a whole, null removes it; 422 otherwise; a deleted account is 409; only the person reads it back, and the audit row says `added`, `changed` or `removed` with no address text) (#3427). At most 10 a minute per account (429) |
 
 `phone` is `user.contact_phone`, the one phone number of the person (#2732): `GET` and `PATCH /hr/profile/me` read and write the same value (`identity.phone`, and `profile.phone` on the PATCH, which the GMS portal keeps sending; a Grenadian local form such as `440 1234` or `473 440 1234`, or a valid E.164 number, is saved as E.164 to the account number; any other text is accepted and kept as typed in the legacy `user_profile.phone` (no new refusal; the 30-character limit is unchanged) and `identity.phone` shows it in place of the account number). `title` and `middle_name` are the user's own name fields, the same ones the HR profile reads. A contact detail the person typed. It is not unique (two accounts may hold the same number, so there is no conflict answer), never verified, and nothing is sent. It is separate from the sign-in number (`phone_e164`, `phone_verified_at`), which these routes never read or write. Account deletion clears it.
 
@@ -3616,11 +3623,12 @@ an account deletes its photo row (`ON DELETE CASCADE`) and its stored files.
 
 ## Outbound webhooks (PF6, ADR-0029)
 
-`/webhooks-out/org/*` (owner or admin of an organisation entitled to `webhooks`):
+`/webhooks-out/org/*` (one organisation key per action, held implicitly by owners and
+admins, in an organisation entitled to `webhooks`):
 `POST`/`GET /endpoints`, `PATCH`/`DELETE /endpoints/{endpoint_id}`,
 `POST .../rotate-secret`, `POST .../test`, `GET .../deliveries` and
-`GET /event-types`; superusers also get `GET /webhooks-out/admin/endpoints` and
-`POST .../{endpoint_id}/disable`. The signing secret (`whsec_...`) appears only in
+`GET /event-types`; holders of `webhooks.admin.read` and `webhooks.admin.disable` (every superuser) also get
+`GET /webhooks-out/admin/endpoints` and `POST .../{endpoint_id}/disable`. The signing secret (`whsec_...`) appears only in
 the create and rotate responses. Receivers get `POST` JSON
 `{id, type, created_at, organisation_id, data}` with `Barrels-Signature:
 t=<unix>,v1=<hex HMAC-SHA256 of "t.body">`, `Barrels-Event-Id` and
@@ -3673,7 +3681,7 @@ Four route zones, all under `/api/v1/ticketing/`.
   organisation member signed in to the `printix` app, with `X-Barrels-Organisation` set,
   holding `ticketing.events.manage` or `ticketing.gates.manage` (either admits a read), an enrolled
   authenticator and a session that passed it (checked on every call, whatever
-  `AUTH_PRIVILEGED_MFA_MODE` says). Read-only so far: `GET /org/events` (paginated, the
+  `AUTH_PRIVILEGED_MFA_MODE` says). Reads: `GET /org/events` (paginated, the
   organisation's events only, newest date first) and `GET /org/events/{id}/summary` (the admin
   summary). Another organisation's event, or one with no organisation, is 404. No superuser
   bypass: a superuser without membership is 404. A non-member is 404, a member without a key
@@ -3716,7 +3724,7 @@ Four route zones, all under `/api/v1/ticketing/`.
   organisation keys implicitly (ADR-0044), so with the `ticketing-member` role they can use these
   routes. Bundle grants need `ticketing.team.manage` (owners and admins hold it). The event's
   organisation foreign key has no `ON DELETE` rule: an organisation that owns events cannot be
-  deleted until they are moved or cleared. A per-user rate limit is planned with the write slices.
+  deleted until they are moved or cleared.
 - **`me/*`** (a `printix` app session that passed the authenticator; no organisation header):
   `GET /me/organisations` lists the organisations where the person is an active member, the
   organisation is entitled to `printix`, and they hold `ticketing.events.manage` or
@@ -3779,7 +3787,7 @@ private entry for a member without `opslog.entries.private`.
 
 Organisation zone only, under `/api/v1/incidents/org/`, acting for `X-Barrels-Organisation`.
 The organisation needs the `incidents` entitlement; each route names one organisation key
-(`incidents.incidents.read`, `.write`, `.private`, `.manage`, `incidents.settings.manage`;
+(`incidents.incidents.read`, `.write`, `.private`, `.close`, `.reopen`, `incidents.settings.manage`; the old `.manage` key is no longer checked by any route but bundles still hold it;
 bundles `incidents-responder` and `incidents-manager`; owners and admins hold all).
 Another organisation's records are 404.
 
@@ -3840,8 +3848,10 @@ Another organisation's records are 404.
 Organisation zone only, under `/api/v1/cases/org/{programme}/`, acting for
 `X-Barrels-Organisation`. Only `safety` exists; other programme values are 404. The
 organisation needs the `safety` entitlement and the caller a key: `safety.cases.read`,
-`safety.cases.write`, `safety.cases.approve` or `safety.settings.manage` (bundles
-`safety-officer` and `safety-manager`; owners and admins hold all).
+`safety.cases.write`, `safety.risk.accept`, `safety.investigation.approve`,
+`safety.cases.close`, `safety.actions.verify` or `safety.settings.manage` (bundles
+`safety-officer` and `safety-manager`; owners and admins hold all; `safety.cases.approve`
+is no longer checked by any route, bundles still hold it).
 
 - Risk grid: `GET|PUT /risk-grid`. The default is the ICAO Doc 9859 example grid
   (`custom: false`). A custom grid has 2 to 7 levels each way and one band
@@ -3850,16 +3860,16 @@ organisation needs the `safety` entitlement and the caller a key: `safety.cases.
   `SAF-<year>-<nnnn>`. `source` names the record a case came from; it must be visible to
   the reporter (422 otherwise) and is returned with `title` and `available`.
 - Stages: `POST /cases/{case_id}/status` (`status`, `no_risk`, `reason`): reported,
-  assessing, investigating, actions, monitoring, closed. Closing and reopening need the
-  approve key. Closing is 409 unless every action is verified and the latest residual
+  assessing, investigating, actions, monitoring, closed. Closing and reopening need
+  `safety.cases.close`. Closing is 409 unless every action is verified and the latest residual
   risk is acceptable, or tolerable and accepted; `no_risk` with a `reason` closes a
   report with no hazard. Closed cases refuse every write (409).
 - Risk: `POST /cases/{case_id}/risk-assessments` (`kind` initial or residual,
   `likelihood`, `severity`); `POST .../risk-assessments/{assessment_id}/acceptance`
-  (approve key, `note`; only the latest residual, only `tolerable`).
+  (`safety.risk.accept`, `note`; only the latest residual, only `tolerable`).
 - Corrective actions: `POST /cases/{case_id}/actions`, `PATCH .../actions/{action_id}`,
-  `POST .../actions/{action_id}/status` (open, done, verified; verifying needs the
-  approve key and someone other than the owner). The owner is notified
+  `POST .../actions/{action_id}/status` (open, done, verified; verifying needs
+  `safety.actions.verify` and someone other than the owner). The owner is notified
   (`cases.action_assigned`). `overdue` is true for an open action past its due date.
 - Contributing factors: `GET|POST /contributing-factors`,
   `PATCH /contributing-factors/{factor_id}` (`category`, `name`, `is_active`). Reading
@@ -3882,9 +3892,9 @@ organisation needs the `safety` entitlement and the caller a key: `safety.cases.
   fail.
   `POST .../investigation/submit` (`cases.write`) needs what happened, a root cause and
   at least one why with every answer. `POST .../investigation/approve` and
-  `.../return` (`reason`) need `cases.approve`. Neither may be done by anyone who
+  `.../return` (`reason`) need `investigation.approve`. Neither may be done by anyone who
   created, edited (at any point) or submitted the investigation (403). `POST
-  .../investigation/waiver` (`reason`, `cases.approve`) records that no investigation is
+  .../investigation/waiver` (`reason`, `investigation.approve`) records that no investigation is
   needed; it is 409 when the draft already has content, 403 for those parties, and it is
   allowed while the case is assessing or investigating. Approved and not-needed
   investigations are read-only (409). Their factor names and categories are as they were

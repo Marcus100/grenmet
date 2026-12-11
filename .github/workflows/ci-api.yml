@@ -65,6 +65,7 @@ jobs:
     permissions:
       contents: read
       checks: read
+      actions: read # merge-queue runs of this commit (#3286)
     outputs:
       verified: ${{ steps.select.outputs.verified }}
       web: ${{ steps.select.outputs.web }}

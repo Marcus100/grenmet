@@ -14,6 +14,7 @@ import {
 } from "./content-security-policy";
 
 const DSN = "https://abc123@o1.ingest.sentry.io/4507";
+const SAME_ORIGIN_REPORT = "/csp-report";
 const REPORT =
   "https://o1.ingest.sentry.io/api/4507/security/?sentry_key=abc123&sentry_environment=production";
 
@@ -157,7 +158,9 @@ describe("bookings policy", () => {
       "base-uri 'self'",
       "frame-ancestors 'self'",
       "worker-src 'self'",
-      ...(sentry ? [`report-uri ${REPORT}`, "report-to csp-endpoint"] : []),
+      ...(sentry
+        ? [`report-uri ${SAME_ORIGIN_REPORT}`, "report-to csp-endpoint"]
+        : []),
     ].join("; ");
   }
 
@@ -364,7 +367,11 @@ const NEW_APP_EXTRAS: Record<
 };
 
 /** Serialises the shared shape with one app's extras, the way the builder does. */
-function policyWith(extras: Extras, sentry: boolean): string {
+function policyWith(
+  extras: Extras,
+  sentry: boolean,
+  report: string = REPORT
+): string {
   const add = (base: string, extra: string) =>
     extra ? `${base} ${extra}` : base;
   return [
@@ -385,7 +392,7 @@ function policyWith(extras: Extras, sentry: boolean): string {
     "base-uri 'self'",
     "frame-ancestors 'self'",
     "worker-src 'self'",
-    ...(sentry ? SENTRY_REPORTING : []),
+    ...(sentry ? [`report-uri ${report}`, "report-to csp-endpoint"] : []),
   ].join("; ");
 }
 
@@ -395,7 +402,13 @@ describe("Report-Only policies for auth, cap, cms, events, gaa-admin, gms and gm
     (app) => {
       expect(
         buildContentSecurityPolicy({ app, dsn: DSN, environment: "production" })
-      ).toBe(policyWith(NEW_APP_EXTRAS[app], true));
+      ).toBe(
+        policyWith(
+          NEW_APP_EXTRAS[app],
+          true,
+          NONCE_APPS.has(app) ? SAME_ORIGIN_REPORT : REPORT
+        )
+      );
       expect(buildContentSecurityPolicy({ app })).toBe(
         policyWith(NEW_APP_EXTRAS[app], false)
       );
@@ -404,7 +417,7 @@ describe("Report-Only policies for auth, cap, cms, events, gaa-admin, gms and gm
 
   it.each(
     (Object.keys(NEW_APP_EXTRAS) as (keyof typeof NEW_APP_EXTRAS)[]).filter(
-      (app) => !ENFORCED_APPS.has(app)
+      (app) => !(ENFORCED_APPS.has(app) || NONCE_APPS.has(app))
     )
   )(
     "%s sends only Report-Only in production and never an enforcing CSP",
@@ -601,14 +614,66 @@ describe("nonce apps (admin, account, auth)", () => {
   const scriptSources = (policy: string) =>
     NONCE_SCRIPT.exec(policy)?.[1]?.split(" ") ?? [];
 
-  it("lists admin, account, auth and bookings in NONCE_APPS", () => {
+  it("lists admin, account, auth, bookings, gaa-admin, gmsdash and hr in NONCE_APPS", () => {
     expect([...NONCE_APPS].sort()).toEqual([
       "account",
       "admin",
       "auth",
       "bookings",
+      "gaa-admin",
+      "gmsdash",
+      "hr",
     ]);
   });
+
+  it("sends gmsdash a nonced Report-Only policy only, until it is enforced", () => {
+    // Slice 5 of #2348: enforcing waits for a clean 7-day report window.
+    expect(ENFORCED_APPS.has("gmsdash")).toBe(false);
+    const headers = contentSecurityPolicyNonceHeaders({
+      app: "gmsdash",
+      dsn: DSN,
+      isProduction: true,
+      nonce: "abc123==",
+    });
+    expect(headers.map((h) => h.key)).toEqual([
+      "Content-Security-Policy-Report-Only",
+    ]);
+    const policy = headers[0]?.value ?? "";
+    const sources = scriptSources(policy);
+    expect(sources).toContain("'nonce-abc123=='");
+    expect(sources).toContain("'strict-dynamic'");
+    expect(sources).not.toContain("'unsafe-inline'");
+    expect(policy).not.toContain("'unsafe-eval'");
+    expect(
+      contentSecurityPolicyHeaders({
+        app: "gmsdash",
+        dsn: DSN,
+        isProduction: true,
+      }).map((h) => h.key)
+    ).toEqual(["Reporting-Endpoints"]);
+  });
+
+  it.each(["gaa-admin", "hr"] as const)(
+    "%s sends a nonced Report-Only policy only, until it is enforced",
+    (app) => {
+      expect(ENFORCED_APPS.has(app)).toBe(false);
+      const headers = contentSecurityPolicyNonceHeaders({
+        app,
+        dsn: DSN,
+        isProduction: true,
+        nonce: "abc123==",
+      });
+      expect(headers.map((h) => h.key)).toEqual([
+        "Content-Security-Policy-Report-Only",
+      ]);
+      const policy = headers[0]?.value ?? "";
+      const sources = scriptSources(policy);
+      expect(sources).toContain("'nonce-abc123=='");
+      expect(sources).toContain("'strict-dynamic'");
+      expect(sources).not.toContain("'unsafe-inline'");
+      expect(policy).not.toContain("'unsafe-eval'");
+    }
+  );
 
   it("sends bookings a nonced Report-Only policy only, until it is enforced", () => {
     // Slice 4 of #2348: enforcing waits for a clean 7-day report window.
@@ -831,7 +896,8 @@ describe("the enforcing apps send an enforcing policy", () => {
     expect(enforcing?.value).toBe(withoutReporting(policy));
     expect(enforcing?.value).not.toContain("report-");
     expect(reportOnly?.value).toBe(policy);
-    expect(reportOnly?.value).toContain(`report-uri ${REPORT}`);
+    expect(reportOnly?.value).toContain(`report-uri ${SAME_ORIGIN_REPORT}`);
+    expect(reportOnly?.value).not.toContain("sentry_key");
   });
 
   it("enforces the same directives as Report-Only, minus reporting", () => {
@@ -1314,5 +1380,34 @@ describe("#2726 each app allows the hosts it uses and nothing broader", () => {
       listsSource(app, "connect-src", OBJECT_STORE)
     );
     expect(uploaders.sort()).toEqual(["account", "bookings", "events"]);
+  });
+});
+
+describe("same-origin report address for the nonce apps (#3462)", () => {
+  it.each([...NONCE_APPS])(
+    "%s sends reports to /csp-report, never straight to Sentry",
+    (app) => {
+      const endpoints = contentSecurityPolicyHeaders({
+        app,
+        dsn: DSN,
+        environment: "production",
+        isProduction: true,
+      }).find((h) => h.key === "Reporting-Endpoints");
+      expect(endpoints?.value).toBe('csp-endpoint="/csp-report"');
+      const policy = buildContentSecurityPolicy({ app, dsn: DSN, nonce: "n" });
+      expect(policy).toContain("report-uri /csp-report");
+      expect(policy).not.toContain("sentry_key");
+    }
+  );
+
+  it("leaves the static apps pointing at Sentry", () => {
+    expect(
+      contentSecurityPolicyHeaders({
+        app: "events",
+        dsn: DSN,
+        environment: "production",
+        isProduction: true,
+      }).find((h) => h.key === "Reporting-Endpoints")?.value
+    ).toBe(`csp-endpoint="${REPORT}"`);
   });
 });

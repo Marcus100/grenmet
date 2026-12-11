@@ -171,6 +171,9 @@ class AppSubscription(Base):
     current_period_end: Mapped[datetime | None]
     cancel_at_period_end: Mapped[bool] = mapped_column(default=False)
     trial_end: Mapped[datetime | None]
+    #: The Stripe subscription carries the Premium add-on (#2898). Set from the
+    #: subscription event, never by a request.
+    premium: Mapped[bool] = mapped_column(default=False, server_default=sa.false())
     #: Event time (Stripe ``created``) of the newest provider event applied here.
     last_event_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(default=utc_now)

@@ -1,6 +1,6 @@
 # Barrels Bookings (`@barrelsgd/web-bookings`) — agent context
 
-Port **3015**, host `bookings.${BASE_DOMAIN}` (`bookings.barrels.gd` in production). Design lane: `docs/design/bookings.md` (read before UI work). Product decision: `docs/exec-plans/product-and-hardening-handoff.md` (A1). Backend and domain: `apps/api/fastapi/src/bookings/AGENTS.md` and ADR-0024.
+Port **3015**, host `bookings.${BASE_DOMAIN}` (`bookings.barrels.gd` in production). Design lane: `docs/design/bookings.md` (read before UI work). Product decision: `docs/archive/product-and-hardening-handoff.md` (A1). Backend and domain: `apps/api/fastapi/src/bookings/AGENTS.md` and ADR-0024.
 
 ## Status: public booking flow and staff studio live
 
@@ -18,7 +18,7 @@ Storefront extras (public pages only): `accepting_bookings: false` renders `Paus
 
 ## Content Security Policy (#2348)
 
-Bookings is a `NONCE_APPS` app: `src/proxy.ts` sets a per-request nonce policy (Report-Only until `bookings` joins `ENFORCED_APPS` after a clean 7-day Sentry window) and `no-transform` on `Cache-Control`; `next.config.ts` sends only `Reporting-Endpoints`. The root layout reads `headers()` so every page renders per request (a build-time page has no nonce). An inline `<script>` must take the nonce (`scriptNonceFromHeaders`), as the studio layout does for `ThemeBootScript`.
+Bookings is a `NONCE_APPS` app: `src/proxy.ts` sets a per-request nonce policy (Report-Only until `bookings` joins `ENFORCED_APPS` after a clean 7-day Sentry window) and `no-transform` on `Cache-Control`; `next.config.ts` sends only `Reporting-Endpoints`. Violation reports go to the same-origin `/csp-report` route handler (`@barrelsgd/ui/lib/csp-report`, #3462), never straight to Sentry: it keeps an allow-list of fields and cuts `document-uri`, `referrer`, `blocked-uri` and `source-file` to origin plus a path template, so a manage-link token (`/<slug>/booking/<token>`, `/reminders/stop/<token>`, `/waitlist/leave/<token>`) or a query string never reaches Sentry. The proxy leaves route handlers' own caching alone (`isHandlerPath`, an explicit list: `/files/<id>`, `/studio-icons/<name>` (static icons, cacheable), the studio manifest, `robots.txt`, `sitemap.xml`, `llms.txt`, `/csp-report`, `/<business-slug>/booking/<token>/ics` (the first segment must be a real business slug) and `/api/*` get no `no-transform` and no cookie `no-store`; every other path is a document, including dotted signed-token pages; `/csp-report` forwards at most 60 valid reports a minute per instance, junk bodies do not count). The root layout reads `headers()` so every page renders per request (a build-time page has no nonce). An inline `<script>` must take the nonce (`scriptNonceFromHeaders`), as the studio layout does for `ThemeBootScript`.
 
 ## Boundary
 
@@ -79,7 +79,7 @@ Compose service `web-bookings` with its own Traefik router and certificate (`boo
 
 ## Cloudflare Workers (ADR-0073, #2654)
 
-Additive and off: `wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build a Worker (`pnpm run build:cf`, `preview:cf`) deployed by `.github/workflows/deploy-bookings-workers.yml`; Docker `web-bookings` stays the live service until the owner cuts the domain over. Workers observability stays off because private booking links carry a token in the path. Runbook: `docs/operations/bookings-on-workers.md`. Detect Workers with `isCloudflareWorker()` (`src/lib/runtime.ts`); server code must not use Node APIs workerd lacks.
+Additive and off: `wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build a Worker (`pnpm run build:cf`, `preview:cf`) deployed by `.github/workflows/deploy-bookings-workers.yml`; Docker `web-bookings` stays the live service until the owner cuts the domain over. Workers observability stays off because private booking links carry a token in the path. Runbook: `docs/operations/bookings-on-workers.md`. Detect Workers with `isCloudflareWorker()` (`src/lib/runtime.ts`; true on workerd's user agent or `BARRELS_RUNTIME=workers`); server code must not use Node APIs workerd lacks.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

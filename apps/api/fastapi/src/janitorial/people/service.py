@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import service as auth_service
 from src.auth.models import User
-from src.exceptions import AppValidationError, AuthorizationError, NotFoundError
+from src.exceptions import AppValidationError, NotFoundError
 from src.janitorial import access, history
 from src.janitorial.exceptions import JanitorialConflict
 from src.janitorial.models import (
@@ -170,8 +170,7 @@ async def create_contractor(
     access.require_staff(user)
     organisation_id: str | None = None
     if payload.organisationSlug is not None:
-        if not access.all_buildings(user):
-            raise AuthorizationError(LINK_FORBIDDEN)
+        access.require_scope_admin_for(user, LINK_FORBIDDEN)
         organisation_id = await _active_organisation_id(main, payload.organisationSlug)
     contractor = Contractor(
         name=payload.name.strip(),
@@ -244,8 +243,7 @@ async def set_contractor_organisation(
     superusers and ``janitorial.scope.manage`` holders and is frozen once the
     contractor has any photo (photo rows keep the organisation that owned them).
     """
-    if not access.all_buildings(user):
-        raise AuthorizationError(LINK_FORBIDDEN)
+    access.require_scope_admin_for(user, LINK_FORBIDDEN)
     contractor = await session.get(Contractor, contractor_id, with_for_update=True)
     if contractor is None:
         raise NotFoundError("Contractor not found")

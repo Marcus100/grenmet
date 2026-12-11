@@ -19,7 +19,7 @@ Port **3013** (`docs/ports.md`), host `gmsdash.${BASE_DOMAIN}` on the DigitalOce
 
 ## Env and tests
 
-Typed env in `src/lib/env.ts` (`docs/env.md` -> gmsdash). Sentry is wired (`instrumentation*.ts`, `src/lib/report-error.ts`); `next.config.ts` sends a Report-Only CSP in production, and `src/lib/zod-jitless.ts` stops Zod's eval probe under it (#2163). Tests run in jsdom with fixed values from `vitest.config.ts`. `pnpm --filter @barrelsgd/web-gmsdash test | type-check | build`.
+Typed env in `src/lib/env.ts` (`docs/env.md` -> gmsdash). Sentry is wired (`instrumentation*.ts`, `src/lib/report-error.ts`); `src/proxy.ts` sets a per-request nonce CSP in production (Report-Only; `NONCE_APPS` in `@barrelsgd/ui`, #2348 slice 5; `next.config.ts` sends only `Reporting-Endpoints`), and the root layout awaits `connection()` so pages render per request; never add `'unsafe-inline'` to `script-src`. Enforcing waits for a clean Sentry window. `src/lib/zod-jitless.ts` stops Zod's eval probe under it (#2163). Tests run in jsdom with fixed values from `vitest.config.ts`. `pnpm --filter @barrelsgd/web-gmsdash test | type-check | build`.
 
 ## Deployment
 
@@ -27,7 +27,7 @@ Compose service `web-gmsdash` with its own Traefik router and certificate (`gmsd
 
 ## Cloudflare Workers (ADR-0073, #2653)
 
-Additive and off: `wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build a Worker (`pnpm run build:cf`, `preview:cf`) deployed by `.github/workflows/deploy-gmsdash-workers.yml`; Docker stays the live service until the owner cuts the domain over. Runbook: `docs/operations/gmsdash-on-workers.md`. Detect Workers with `isCloudflareWorker()` (`src/lib/runtime.ts`); server code must not use Node APIs workerd lacks.
+Additive and off: `wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build a Worker (`pnpm run build:cf`, `preview:cf`) deployed by `.github/workflows/deploy-gmsdash-workers.yml`; Docker stays the live service until the owner cuts the domain over. Runbook: `docs/operations/gmsdash-on-workers.md`. Detect Workers with `isCloudflareWorker()` (`src/lib/runtime.ts`; true on workerd's user agent or `BARRELS_RUNTIME=workers`); server code must not use Node APIs workerd lacks.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

@@ -1,8 +1,8 @@
 # Barrels Bookings on Cloudflare Workers: runbook
 
-**Status:** Built, additive and off; nothing deployed, Docker `web-bookings` still serves bookings.barrels.gd  
+**Status:** Built. `deploy-bookings-workers.yml` deploys the staging Worker when `staging` moves (first successful run 10 Dec 2026); the production Worker and the custom domains are owner steps, so check Cloudflare for which origin serves bookings.barrels.gd (Docker `web-bookings` until the cutover)  
 **Owner:** Barrels Grenada engineering (the owner runs the Cloudflare steps)  
-**Last updated:** 2026-12-09  
+**Last updated:** 2026-12-11  
 **Issue:** #2654 (ADR-0073 phase 4), tracked with #2653
 
 `apps/web/bookings` builds for Workers the same way Events, gmsdash and gms do. Read
@@ -46,4 +46,9 @@ Remove the Custom Domain from the Worker and re-create the DNS record for `booki
 
 ## Not verified
 
-A real deploy, R2 cache population, a real booking end to end (needs the API and a Turnstile key), sign-in and the studio on workerd, the origin gate for Worker calls to the API (see the Events runbook), and that Traefik's staging gate and Access treat the private-link paths the same.
+A production deploy, the staging Worker behind its domain, R2 cache population, a real booking end to end (needs the API and a Turnstile key), sign-in and the studio on workerd, the origin gate for Worker calls to the API (see the Events runbook), and that Traefik's staging gate and Access treat the private-link paths the same.
+
+## Secret distinctness and the Worker flag (#3329)
+
+- The deploy check that `TRUSTED_WEB_SECRET` differs from `SECRET_KEY` and every `*_SSO_CLIENT_SECRET` (`render-env.py`) never sees a Worker's own secrets: `wrangler secret put` values are write-only and are not in GitHub. So the check is done by hand when setting them: take `TRUSTED_WEB_SECRET` from the same rendered environment value the API uses (never from `SECRET_KEY` or an SSO secret), and give this app's `*_SSO_CLIENT_SECRET` its own value from that environment. A Worker secret must never be copied from another secret. A workflow step cannot compare them without moving the secrets into GitHub, so it is not added.
+- `wrangler.jsonc` sets `BARRELS_RUNTIME=workers` (production and staging). `isCloudflareWorker()` is true when either that flag or workerd's `navigator.userAgent` says Worker, so a compatibility flag that removed `navigator` cannot make the Worker trust forwarded visitor headers. Keep the variable when editing `vars`; `packages/auth` has a test that every Worker sets it.

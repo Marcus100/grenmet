@@ -4,13 +4,14 @@ from datetime import date, timedelta
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
 from src.auth import dob, service
 from src.auth.models import User, UserRoleLink
 from src.auth.permissions import ALL_PERMISSION_KEYS
+from src.auth.schemas import AccountProfileUpdate
 from tests.factories import make_role_with_permission, make_user
 from tests.organisations.support import headers_for
 
@@ -434,3 +435,143 @@ async def test_the_staff_limit_counts_each_account_not_the_address(
     assert results[:20] == [200] * 20
     assert results[20] == 429
     assert await view(second) == 200
+
+
+async def test_a_self_edit_rereads_the_date_a_staff_correction_set_while_it_waited(
+    db_async: AsyncSession,
+) -> None:
+    """The date read before the lock is stale: the lock re-reads it (#3443)."""
+    user = await make_user(db_async)
+    await db_async.execute(
+        update(User).where(User.id == user.id).values(date_of_birth=_years_ago(20))
+    )
+    await db_async.commit()
+    await db_async.refresh(user)
+    # The staff correction lands after the person's request loaded the account.
+    corrected = _years_ago(18)
+    await db_async.execute(
+        update(User)
+        .where(User.id == user.id)
+        .values(date_of_birth=corrected, date_of_birth_ever_set=True)
+        .execution_options(synchronize_session=False)
+    )
+    # The loaded account still holds the stale date, as in the racing request.
+    assert user.date_of_birth == _years_ago(20)
+    with pytest.raises(dob.LaterOnlyError):
+        await service.update_account_profile(
+            session=db_async,
+            user=user,
+            profile_in=AccountProfileUpdate(date_of_birth=_years_ago(19)),
+        )
+
+
+async def test_a_deletion_between_the_read_and_the_write_is_refused(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The target is read, then deleted by another session before the write. The write
+    must see the deletion under the lock, answer 404 and leave no date (#3485)."""
+    from src.database import async_session_factory
+
+    target = await make_user(db_async)
+    agent = await _staff(db_async, OVERRIDE)
+    target_id = target.id
+    real_get = AsyncSession.get
+    deleted = False
+
+    async def get_then_delete(self, entity, ident, *args, **kwargs):
+        nonlocal deleted
+        row = await real_get(self, entity, ident, *args, **kwargs)
+        if entity is User and ident == target_id and not deleted:
+            deleted = True
+            async with async_session_factory() as other:
+                gone = await other.get(User, target_id)
+                assert gone is not None
+                await service.delete_user(session=other, user=gone)
+        return row
+
+    monkeypatch.setattr(AsyncSession, "get", get_then_delete)
+    response = await async_client.put(
+        _admin(target),
+        headers=headers_for(agent),
+        json={"date_of_birth": "1990-01-01", "reason": "Checked"},
+    )
+
+    assert deleted
+    assert response.status_code == 404, response.text
+    await db_async.refresh(target)
+    assert target.date_of_birth is None
+    assert not target.date_of_birth_ever_set
+    assert await _audit_rows(db_async, target) == []
+
+
+async def test_the_staff_write_locks_the_account_before_it_writes(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = await make_user(db_async)
+    agent = await _staff(db_async, OVERRIDE)
+    events: list[str] = []
+    real_refresh = AsyncSession.refresh
+    real_staff_set = dob.staff_set
+
+    async def spy_refresh(self, instance, *args, **kwargs):
+        if isinstance(instance, User) and instance.id == target.id:
+            events.append("lock" if kwargs.get("with_for_update") else "refresh")
+        return await real_refresh(self, instance, *args, **kwargs)
+
+    async def spy_staff_set(**kwargs):
+        events.append("write")
+        return await real_staff_set(**kwargs)
+
+    monkeypatch.setattr(AsyncSession, "refresh", spy_refresh)
+    monkeypatch.setattr(dob, "staff_set", spy_staff_set)
+    done = await async_client.put(
+        _admin(target),
+        headers=headers_for(agent),
+        json={"date_of_birth": "1990-01-01", "reason": "Checked"},
+    )
+
+    assert done.status_code == 200, done.text
+    assert events.index("lock") < events.index("write")
+
+
+async def test_the_staff_write_locks_superusers_before_the_account(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Global lock order (#3443): active superusers, then the account row."""
+    from src.auth import superuser_invitation
+
+    target = await make_user(db_async)
+    agent = await _staff(db_async, OVERRIDE)
+    events: list[str] = []
+    real_refresh = AsyncSession.refresh
+    real_lock = superuser_invitation.lock_active_superusers
+
+    async def spy_refresh(self, instance, *args, **kwargs):
+        if (
+            isinstance(instance, User)
+            and instance.id == target.id
+            and kwargs.get("with_for_update")
+        ):
+            events.append("account")
+        return await real_refresh(self, instance, *args, **kwargs)
+
+    async def spy_lock(session):
+        events.append("superusers")
+        return await real_lock(session)
+
+    monkeypatch.setattr(AsyncSession, "refresh", spy_refresh)
+    monkeypatch.setattr(superuser_invitation, "lock_active_superusers", spy_lock)
+    done = await async_client.put(
+        _admin(target),
+        headers=headers_for(agent),
+        json={"date_of_birth": "1990-01-01", "reason": "Checked"},
+    )
+
+    assert done.status_code == 200, done.text
+    assert events == ["superusers", "account"]

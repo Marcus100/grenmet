@@ -1,8 +1,8 @@
 # Staging promotion automation
 
-**Status:** On: `PROMOTE_STAGING_ENABLED=true` (set 2 Dec 2026) and the workflow is on `main`, so the two daily cuts run; the owner approves the nightly production release (2-3 Dec 2026; `docs/scrum.md` → Daily release train). Automatic rollback is on (`AUTO_ROLLBACK_ENABLED=true`). While this is on, agents never open or merge the staging PR by hand  
+**Status:** On, but held since 11 Dec 2026 (`PROMOTE_STAGING_HOLD=true`, see Hold below): `PROMOTE_STAGING_ENABLED=true` (set 2 Dec 2026) and the workflow is on `main`, so the two daily cuts are scheduled but skip while the hold is set; the owner approves the nightly production release (2-3 Dec 2026; `docs/scrum.md` → Release). Automatic rollback is on (`AUTO_ROLLBACK_ENABLED=true`). While this is on, agents never open or merge the staging PR by hand  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-03
+**Last updated:** 2026-12-11
 
 The daily `dev` to `staging` promotion needs no human click. A person or agent
 only reviews the result on staging. This covers `staging` only. `staging` to
@@ -70,6 +70,15 @@ itself, so new merges into `dev` change what would be promoted. The script pins
 the armed commit with `--match-head-commit` and re-arms after a refresh. The
 staging ruleset's required checks are the final gate; the script's own CI check
 is an extra, not a replacement.
+
+Only merge commits belong on `dev`. The script reads the first-parent commits in
+`origin/staging..origin/dev`. It refuses when any has fewer than two parents (a
+squash or rebase, whatever its subject says), has a subject that is not
+`Merge pull request #N from` (the merge-queue form qualifies), or names a PR
+that GitHub does not report as MERGED by that exact commit. It names each
+commit, opens or edits no PR, and disables auto-merge on any existing promotion
+PR, so nothing stays armed. A red dev CI run disarms the same way (#3449). The
+owner restricts the `dev` ruleset to merge commits so this cannot happen.
 
 ## Why a token, not GITHUB_TOKEN
 
@@ -195,15 +204,11 @@ The smoke result (PR comment) and the signed-in checks with the staging test
 account, including pages the smoke test cannot see. Nothing here counts as
 acceptance.
 
-## Proposed AGENTS.md wording
+## Agent rule
 
-AGENTS.md is an owner-merge file, so this change is in its own commit that the
-owner can accept or drop. Replace "(agents do not arm auto-merge)" with:
-
-> (agents do not arm auto-merge, with one exception: the
-> `promote-staging.yml` workflow arms auto-merge on the `dev` to `staging`
-> promotion PR only, never on `main`, releases or production; see
-> `docs/operations/staging-promotion-automation.md`)
+The agent-side rule for the promotion PR (agents leave it to the workflow and do not
+open or merge it by hand) is in [agent workflow](../agents/workflow.md); the earlier
+proposed `AGENTS.md` wording is no longer needed.
 
 ## Safety rails
 

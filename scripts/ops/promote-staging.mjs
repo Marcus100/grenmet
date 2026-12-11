@@ -9,10 +9,17 @@
 //      running; default 25, 0 turns waiting off).
 
 import { execFileSync } from "node:child_process";
-import { appendFileSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { securityReviewsFor } from "../agents/review-lines.mjs";
-import { prRiskTier } from "../guardrails/risk-tier.mjs";
 
 export const BASE = "staging";
 export const HEAD = "dev";
@@ -165,9 +172,61 @@ export function describePull(pr) {
   };
 }
 
+const TIER_SCRIPT = "scripts/guardrails/risk-tier.mjs";
+const TIER_LINE = /^risk-tier: (low|standard|high)$/mu;
+const TIER_LIST = "apps/api/fastapi/module-tiers.json";
+
+/**
+ * The tier of a PR's file list by the rules at the dev tip being promoted, not
+ * the rules on main (this workflow runs from main, so a path newly made high
+ * on dev would otherwise still pass as standard, #3449). The two files are
+ * read with `git show` into a scratch tree and run as a child process; any
+ * failure is "high".
+ */
+export function devTipTier(pages, expected) {
+  let dir;
+  try {
+    dir = mkdtempSync(join(tmpdir(), "promote-tier-"));
+    for (const file of [TIER_SCRIPT, TIER_LIST]) {
+      const text = git(["show", `origin/${HEAD}:${file}`]);
+      if (!text) {
+        return "high";
+      }
+      mkdirSync(dirname(join(dir, file)), { recursive: true });
+      writeFileSync(join(dir, file), `${text}\n`);
+    }
+    writeFileSync(join(dir, "files.json"), JSON.stringify(pages));
+    const out = execFileSync(
+      process.execPath,
+      [
+        join(dir, TIER_SCRIPT),
+        "--pr-files",
+        join(dir, "files.json"),
+        "--expected",
+        String(expected),
+      ],
+      {
+        encoding: "utf8",
+        // The dev-tip classifier is pure: it gets no token or other secret.
+        env: { PATH: process.env.PATH },
+        timeout: 60_000,
+      }
+    );
+    const tier = TIER_LINE.exec(out)?.[1];
+    return tier ?? "high";
+  } catch {
+    return "high";
+  } finally {
+    if (dir) {
+      rmSync(dir, { force: true, recursive: true });
+    }
+  }
+}
+
 /**
  * Recomputes a merged PR's tier from its files with the same classifier as the
- * labeler and pr-open.mjs. Any failure to read the files is "high".
+ * labeler and pr-open.mjs, taken from the dev tip. Any failure to read the
+ * files is "high".
  */
 export function recomputeTier(number, changedFiles) {
   try {
@@ -183,11 +242,53 @@ export function recomputeTier(number, changedFiles) {
     const expected = Number.isInteger(changedFiles)
       ? changedFiles
       : Number.MAX_SAFE_INTEGER;
-    return prRiskTier(pages, expected).tier;
+    return deps.tier(pages, expected);
   } catch {
     return "high";
   }
 }
+
+/**
+ * Parses `git log --first-parent --format=%H%x09%P%x09%s` lines.
+ */
+export function parseFirstParent(logLines) {
+  return logLines.map((line) => {
+    const [sha = "", parents = "", ...rest] = line.split("\t");
+    return {
+      sha,
+      parents: parents.split(" ").filter(Boolean).length,
+      subject: rest.join("\t"),
+    };
+  });
+}
+
+/**
+ * Returns the commits that are not a real merge of a PR: fewer than two
+ * parents (a squash or rebase, whatever its subject says) or a subject that is
+ * not `Merge pull request #N from`. Such a commit was never tier-checked
+ * (#3449). The merge-queue form has the same subject and two parents.
+ */
+export function unrecognisedCommits(commits) {
+  return commits.filter(
+    (commit) => commit.parents < 2 || !MERGE_SUBJECT.test(commit.subject)
+  );
+}
+
+/**
+ * Checks each commit's PR number against GitHub: the PR must be MERGED and its
+ * merge commit must be this very commit, so a crafted subject naming another
+ * PR is refused. Returns the commits that fail.
+ */
+export function mismatchedMerges(commits, prs) {
+  return commits.filter((commit) => {
+    const number = pullNumbers([commit.subject])[0];
+    const pr = prs.get(number);
+    return pr?.state !== "MERGED" || pr.mergeCommit?.oid !== commit.sha;
+  });
+}
+
+const describeCommit = (commit) =>
+  `${commit.sha.slice(0, 9)} ${commit.subject}`;
 
 export function buildBody({ date, sha, pulls, migrations, unlistedCommits }) {
   const missing = missingSecurityReview(pulls);
@@ -253,11 +354,21 @@ export function buildBody({ date, sha, pulls, migrations, unlistedCommits }) {
   return lines.join("\n");
 }
 
+// A hung call must fail the run (and disarm), not hold the job to its timeout.
+const GH_TIMEOUT_MS = 120_000;
+
 function defaultGh(args, options = {}) {
-  return execFileSync("gh", args, { encoding: "utf8", ...options }).trim();
+  return execFileSync("gh", args, {
+    encoding: "utf8",
+    timeout: GH_TIMEOUT_MS,
+    ...options,
+  }).trim();
 }
 function defaultGit(args) {
-  return execFileSync("git", args, { encoding: "utf8" }).trim();
+  return execFileSync("git", args, {
+    encoding: "utf8",
+    timeout: GH_TIMEOUT_MS,
+  }).trim();
 }
 function defaultSleep(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -267,6 +378,7 @@ export const deps = {
   git: defaultGit,
   sleep: defaultSleep,
   now: () => Date.now(),
+  tier: devTipTier,
 };
 const gh = (args, options) => deps.gh(args, options);
 const git = (args) => deps.git(args);
@@ -331,23 +443,45 @@ function plan({ waitForCi = false } = {}) {
   }
   if (ci.length > 0) {
     const waited = waitForCi && onlyPending(ci) ? " after waiting" : "";
-    return { skip: `dev CI is not green${waited}.\n- ${ci.join("\n- ")}` };
+    return {
+      skip: `dev CI is not green${waited}.\n- ${ci.join("\n- ")}`,
+      disarm: !onlyPending(ci),
+    };
   }
   const total = Number(git(["rev-list", "--count", range]));
-  const pulls = pullNumbers(
-    lines(git(["log", "--merges", "--format=%s", range]))
-  ).map((number) => {
-    const pr = JSON.parse(
-      gh([
-        "pr",
-        "view",
-        String(number),
-        "--json",
-        "number,title,labels,body,headRefOid,changedFiles",
-      ])
-    );
-    return { ...pr, computedTier: recomputeTier(number, pr.changedFiles) };
-  });
+  const commits = parseFirstParent(
+    lines(git(["log", "--first-parent", "--format=%H%x09%P%x09%s", range]))
+  );
+  const odd = unrecognisedCommits(commits);
+  if (odd.length > 0) {
+    return {
+      disarm: true,
+      skip: `Refusing to arm: ${odd.length} first-parent commit(s) on dev are not a two-parent "Merge pull request #N from" merge, so their PR tier was not checked. Only merge commits are allowed on dev; the owner decides.\n- ${odd.map(describeCommit).join("\n- ")}`,
+    };
+  }
+  const fetched = new Map();
+  const pulls = pullNumbers(commits.map((commit) => commit.subject)).map(
+    (number) => {
+      const pr = JSON.parse(
+        gh([
+          "pr",
+          "view",
+          String(number),
+          "--json",
+          "number,title,labels,body,headRefOid,changedFiles,state,mergeCommit",
+        ])
+      );
+      fetched.set(number, pr);
+      return { ...pr, computedTier: recomputeTier(number, pr.changedFiles) };
+    }
+  );
+  const wrong = mismatchedMerges(commits, fetched);
+  if (wrong.length > 0) {
+    return {
+      disarm: true,
+      skip: `Refusing to arm: ${wrong.length} commit(s) name a pull request that is not merged by that commit.\n- ${wrong.map(describeCommit).join("\n- ")}`,
+    };
+  }
   const migrations = migrationsFromDiff(
     lines(
       git([
@@ -387,6 +521,30 @@ function disableAuto(number) {
     throw new Error(
       `Auto-merge is STILL armed on PR #${number}; disable it by hand now.`
     );
+  }
+}
+
+/** A skipped run must leave nothing armed on an existing promotion PR. */
+function disarmOpenPromotion() {
+  if (process.env.DRY_RUN === "true") {
+    return;
+  }
+  const open = JSON.parse(
+    gh([
+      "pr",
+      "list",
+      "--base",
+      BASE,
+      "--head",
+      HEAD,
+      "--state",
+      "open",
+      "--json",
+      "number",
+    ])
+  );
+  for (const { number } of open) {
+    disableAuto(number);
   }
 }
 
@@ -444,6 +602,24 @@ function upsertPr(planned) {
   return Number(url.split("/").pop());
 }
 
+/**
+ * A failed lookup refuses and goes red, but must not leave an earlier armed
+ * promotion PR armed for this run (#3449). If the disarm fails too, the caller
+ * still rethrows the original error; this says where the owner will see that a
+ * promotion PR may be left armed.
+ */
+function disarmAfterFailedLookup() {
+  try {
+    disarmOpenPromotion();
+  } catch (disarmError) {
+    const reason =
+      disarmError instanceof Error ? disarmError.message : String(disarmError);
+    const note = `Could not disarm the open promotion PR after a failed lookup (${reason}); check it by hand.`;
+    console.log(`::error::${note}`);
+    summary(note);
+  }
+}
+
 function main() {
   assertStagingOnly();
   const decision = gate(process.env);
@@ -456,9 +632,18 @@ function main() {
       "PROMOTE_STAGING_TOKEN is missing. Add a fine-grained token as that repository secret (see docs/operations/staging-promotion-automation.md)."
     );
   }
-  const first = plan({ waitForCi: true });
+  let first;
+  try {
+    first = plan({ waitForCi: true });
+  } catch (error) {
+    disarmAfterFailedLookup();
+    throw error;
+  }
   if (first.skip) {
     summary(`Promotion skipped: ${first.skip}`);
+    if (first.disarm) {
+      disarmOpenPromotion();
+    }
     return;
   }
   if (process.env.DRY_RUN === "true") {

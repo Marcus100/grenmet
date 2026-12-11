@@ -175,12 +175,13 @@ function reportFailure(error: unknown) {
 /** Records a visit from a scanned label's token. */
 export async function startVisit(
   session: JanitorSession,
-  qrToken: string
+  qrToken: string,
+  idempotencyKey?: string
 ): Promise<Outcome<CleanerVisit>> {
   try {
     const data = await session.call(async () => {
       const response = await janitorialStartVisit({
-        body: { qrToken },
+        body: { qrToken, idempotencyKey },
         signal: signal(),
       });
       return response.data;
@@ -214,6 +215,10 @@ export async function completeVisit(
     }
     return { ok: true, value: parsed.data };
   } catch (error) {
+    // 404: the visit is not this cleaner's or is gone; trying again never helps.
+    if (isHttpError(error) && error.status === 404) {
+      return { ok: false, problem: { kind: "visit-gone" } };
+    }
     return failed(error, "janitor-visit");
   }
 }
@@ -225,6 +230,8 @@ export async function reportProblem(
     readonly areaId: number;
     readonly category: CleanerProblemPropertiesCategoryEnum;
     readonly description: string;
+    /** The outbox job's key: a retry of the same report returns the first one. */
+    readonly idempotencyKey?: string;
   }
 ): Promise<Outcome<CleanerProblem>> {
   try {
