@@ -27,6 +27,8 @@ permissions:
 jobs:
   check:
     name: Environment setting names match the manifest
+    # Branch-locked environment holds these secrets (#3436, docs/operations/secrets-to-environments.md).
+    environment: settings-admin
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
