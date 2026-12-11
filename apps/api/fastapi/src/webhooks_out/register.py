@@ -77,5 +77,17 @@ DOMAIN = Domain(
             binding="organisation",
             entitlement="webhooks",
         ),
+        # Platform-wide (global) keys (#3424): were superuser-only. A superuser holds every
+        # global key; elevated, so holders sign in with two-step verification.
+        PermissionDef(
+            "webhooks.admin.read",
+            "List webhook endpoints across all organisations",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "webhooks.admin.disable",
+            "Disable any organisation's webhook endpoint",
+            risk="elevated",
+        ),
     ),
 )

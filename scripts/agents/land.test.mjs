@@ -896,14 +896,80 @@ test("check buckets fall back to the state when gh gives no bucket", () => {
   assert.deepEqual(summary.pending, ["c"]);
 });
 
+test("land asks gh for the fields the newest-run rule needs (#3522)", () => {
+  const { calls } = land(["7"], { checks: GREEN });
+  const asked = calls.find(
+    ([group, action]) => group === "pr" && action === "checks"
+  );
+  assert.ok(asked, "no pr checks call");
+  const fields = asked[asked.indexOf("--json") + 1];
+  assert.ok(fields.split(",").includes("startedAt"), fields);
+  assert.ok(fields.split(",").includes("link"), fields);
+});
+
+test("without times or ids the worse outcome wins, in either order (#3522)", () => {
+  for (const order of [
+    ["pass", "pending"],
+    ["pending", "pass"],
+    ["pass", "fail"],
+    ["fail", "pass"],
+  ]) {
+    const summary = summariseChecks(order.map((b) => check("CI Success", b)));
+    const worst = order.includes("fail") ? "fail" : "pending";
+    assert.equal(summary.counts[worst], 1, order.join());
+    assert.equal(summary.counts.pass, 0, order.join());
+  }
+});
+
+test("a newer success in one workflow does not hide a failure in another (#3522)", () => {
+  const summary = summariseChecks([
+    {
+      ...check("Select checks", "fail"),
+      workflow: "A",
+      startedAt: "2026-12-11T08:00:00Z",
+    },
+    {
+      ...check("Select checks", "pass"),
+      workflow: "B",
+      startedAt: "2026-12-11T08:05:00Z",
+    },
+  ]);
+  assert.deepEqual(summary.failing, ["Select checks"]);
+});
+
+test("only the newest run of a check counts (#3522)", () => {
+  const at = (name, bucket, startedAt) => ({
+    ...check(name, bucket),
+    startedAt,
+  });
+  const oldFailNewPass = summariseChecks([
+    at("CI Success", "pass", "2026-12-11T08:05:00Z"),
+    at("CI Success", "fail", "2026-12-11T08:00:00Z"),
+  ]);
+  assert.deepEqual(oldFailNewPass.failing, []);
+  assert.deepEqual(oldFailNewPass.counts.pass, 1);
+  const oldPassNewFail = summariseChecks([
+    at("CI Success", "pass", "2026-12-11T08:00:00Z"),
+    at("CI Success", "fail", "2026-12-11T08:05:00Z"),
+  ]);
+  assert.deepEqual(oldPassNewFail.failing, ["CI Success"]);
+  const newPending = summariseChecks([
+    at("CI Success", "pass", "2026-12-11T08:00:00Z"),
+    at("CI Success", "pending", "2026-12-11T08:05:00Z"),
+  ]);
+  assert.deepEqual(newPending.pending, ["CI Success"]);
+  assert.deepEqual(newPending.failing, []);
+});
+
 test("a cancelled run is failing unless the same check ran again", () => {
+  const link = (job) => `https://github.com/o/r/actions/runs/1/job/${job}`;
   const rerun = summariseChecks([
-    check("CI Success", "cancel"),
-    check("CI Success", "pass"),
+    { ...check("CI Success", "cancel"), link: link(10) },
+    { ...check("CI Success", "pass"), link: link(11) },
     check("Build Web Apps", "pass"),
   ]);
   assert.deepEqual(rerun.failing, []);
-  assert.equal(rerun.counts.cancel, 1);
+  assert.equal(rerun.counts.cancel, 0);
   const alone = summariseChecks([
     check("CI Success", "cancel"),
     { ...check("CI Success", "pass"), workflow: "Other" },

@@ -7,6 +7,7 @@ import {
   ciProblem,
   ciWaitMs,
   deps,
+  devTipTier,
   effectiveRisk,
   gate,
   main,
@@ -26,6 +27,7 @@ import {
   runCheck,
   waitForHealthy,
 } from "../ops/staging-smoke.mjs";
+import { prRiskTier } from "./risk-tier.mjs";
 
 const MERGE_SHA = "a".repeat(40);
 const logLine = (sha, parents, subject) =>
@@ -536,6 +538,7 @@ function fakeGh({
   const calls = [];
   let clock = 0;
   deps.now = () => clock;
+  deps.tier = (pages, expected) => prRiskTier(pages, expected).tier;
   deps.sleep = (ms) => {
     calls.push(`sleep ${ms}`);
     clock += ms;
@@ -872,4 +875,95 @@ test("a red dev CI also disarms an existing promotion PR (#3449)", () => {
       : inner(args);
   withEnv(() => main());
   assert.ok(calls.some((c) => c.includes("--disable-auto")));
+});
+
+const GH_FAILED = /gh api failed/u;
+
+test("a failed lookup in plan disarms an existing promotion PR, then fails the run (#3449)", () => {
+  const calls = fakeGh({ runningPolls: 0 });
+  const inner = deps.gh;
+  let failed = false;
+  deps.gh = (args) => {
+    if (!failed && args.join(" ").startsWith("run list")) {
+      failed = true;
+      throw new Error("gh api failed");
+    }
+    return inner(args);
+  };
+  assert.throws(() => withEnv(() => main()), GH_FAILED);
+  assert.ok(calls.some((c) => c.includes("--disable-auto")));
+});
+
+test("the tier comes from the rules at the dev tip, not from main (#3449)", () => {
+  const pages = [[{ filename: "docs/readme.md" }]];
+  const real = (file) =>
+    readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
+  const fakeDev = (script) => {
+    deps.git = (args) => {
+      const file = args[1].split(":")[1];
+      return file.endsWith(".mjs") ? script : real(file);
+    };
+  };
+  const saved = deps.git;
+  try {
+    fakeDev(real("scripts/guardrails/risk-tier.mjs"));
+    assert.equal(devTipTier(pages, 1), "low");
+    // A dev tip whose classifier says high wins over main's own rules.
+    fakeDev('console.log("risk-tier: high");');
+    assert.equal(devTipTier(pages, 1), "high");
+    // Unreadable or unparseable dev rules fail closed.
+    fakeDev("");
+    assert.equal(devTipTier(pages, 1), "high");
+    fakeDev('console.log("nonsense");');
+    assert.equal(devTipTier(pages, 1), "high");
+    deps.git = () => {
+      throw new Error("git show failed");
+    };
+    assert.equal(devTipTier(pages, 1), "high");
+  } finally {
+    deps.git = saved;
+  }
+});
+
+test("the dev-tip classifier runs without the token (#3449)", () => {
+  const saved = deps.git;
+  const savedToken = process.env.GH_TOKEN;
+  process.env.GH_TOKEN = "secret-token";
+  try {
+    deps.git = (args) =>
+      args[1].endsWith(".mjs")
+        ? "console.log('risk-tier: ' + (process.env.GH_TOKEN ? 'high' : 'low'));"
+        : "{}";
+    assert.equal(devTipTier([[{ filename: "docs/a.md" }]], 1), "low");
+  } finally {
+    deps.git = saved;
+    if (savedToken === undefined) delete process.env.GH_TOKEN;
+    else process.env.GH_TOKEN = savedToken;
+  }
+});
+
+test("a disarm that also fails is reported, and the original error is rethrown (#3449)", () => {
+  fakeGh({ runningPolls: 0 });
+  const inner = deps.gh;
+  let failed = false;
+  deps.gh = (args) => {
+    const line = args.join(" ");
+    if (!failed && line.startsWith("run list")) {
+      failed = true;
+      throw new Error("gh api failed");
+    }
+    if (line.startsWith("pr list")) throw new Error("list failed");
+    return inner(args);
+  };
+  const logged = [];
+  const log = console.log;
+  console.log = (text) => logged.push(String(text));
+  try {
+    assert.throws(() => withEnv(() => main()), GH_FAILED);
+  } finally {
+    console.log = log;
+  }
+  assert.ok(
+    logged.some((l) => l.startsWith("::error::") && l.includes("list failed"))
+  );
 });

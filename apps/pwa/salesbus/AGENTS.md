@@ -19,6 +19,7 @@ API: `apps/api/fastapi/src/salesbus/AGENTS.md` (the module) and
   emailed code through `/auth/apps/salesbus/email-code/*`, access token in memory,
   session token in `sessionStorage`. The business needs the Salesbus app switched
   on and the person the `salesbus-member` role.
+  Two-step accounts (#3608): the code screen also has an optional authenticator-code field (an authenticator or recovery code); a 400 whose detail says "Two-factor" shows `authenticator-needed` (not `wrong-code`), focuses that field, and the retry sends `totp_code` with the same emailed code, as Janitor does.
 - **Today** (`today-screen.tsx`): the run's stops in order with Waiting, Done or
   Skipped; or the routes with "Start today's run" (the API returns the same run
   if it already exists).
@@ -69,3 +70,11 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

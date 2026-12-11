@@ -2,7 +2,8 @@
 // the TypeScript files directly; only the kit files that import nothing at run
 // time are loaded here (totp, accounts, data, storage-state).
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, readFile } from "node:fs/promises";
+import { mkdtemp, readdir } from "node:fs/promises";
+import { register } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -22,6 +23,8 @@ import {
   sessionStorageState,
 } from "../../tests/kit/storage-state.ts";
 import { claimTotp, totpCode } from "../../tests/kit/totp.ts";
+
+register(new URL("../../tests/kit/extensionless-hook.mjs", import.meta.url));
 
 const NOT_BASE32 = /not base32/u;
 const FIVE_BITS = /.{1,5}/gu;
@@ -367,19 +370,64 @@ test("the marker counts only in the title, not in the page body", async () => {
   );
 });
 
-test("the kit checks the journey stack before any credential or code is sent", async () => {
-  const kit = new URL("../../tests/kit/", import.meta.url);
-  const session = await readFile(new URL("session.ts", kit), "utf8");
-  const setup = await readFile(new URL("setup.ts", kit), "utf8");
-  // signInViaApi: the guard comes before the TOTP claim and the credential POST.
-  const guard = session.indexOf(
-    "await requireJourneyStack(apiUrl, fetchImpl);"
+// signInViaApi (tests/kit/session.ts) must refuse before it sends any credential:
+// the fake API records every call, and a refusal leaves only the marker read.
+const SIGN_IN_API = "http://127.0.0.1:8000/api/v1";
+const SCALAR = "http://127.0.0.1:8000/scalar";
+const ACCOUNT = { email: "tester@example.com", password: "not-a-real-secret" };
+const REFUSED = /Refusing to sign in/u;
+
+function fakeApi({ title, unreachable = false }) {
+  const calls = [];
+  const fetchImpl = (url, init = {}) => {
+    calls.push({ url: String(url), method: init.method ?? "GET" });
+    if (unreachable) {
+      return Promise.reject(new TypeError("fetch failed"));
+    }
+    if (String(url) === SCALAR) {
+      return Promise.resolve(
+        new Response(`<html>${title}</html>`, { status: 200 })
+      );
+    }
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          session_token: "session-token",
+          session_expires_at: "2027-01-01T00:00:00Z",
+        }),
+        { status: 200, headers: { "content-type": "application/json" } }
+      )
+    );
+  };
+  return { calls, fetchImpl };
+}
+
+test("signInViaApi refuses a developer API and sends no credential", async () => {
+  const { signInViaApi } = await import("../../tests/kit/session.ts");
+  const { calls, fetchImpl } = fakeApi({ title: PLAIN_TITLE });
+  await assert.rejects(signInViaApi(SIGN_IN_API, ACCOUNT, fetchImpl), REFUSED);
+  assert.deepEqual(calls, [{ url: SCALAR, method: "GET" }]);
+});
+
+test("signInViaApi refuses an unreachable API and sends no credential", async () => {
+  const { signInViaApi } = await import("../../tests/kit/session.ts");
+  const { calls, fetchImpl } = fakeApi({ title: "", unreachable: true });
+  await assert.rejects(signInViaApi(SIGN_IN_API, ACCOUNT, fetchImpl), REFUSED);
+  assert.equal(
+    calls.some((call) => call.method === "POST"),
+    false
   );
-  assert.notEqual(guard, -1);
-  assert.ok(guard < session.indexOf("claimTotp(account.totpSecret)"));
-  assert.ok(guard < session.indexOf("`${apiUrl.replace("));
-  // defineSignInSetup: each setup checks before it signs anyone in.
-  const setupGuard = setup.indexOf("await requireJourneyStack(apiUrl);");
-  assert.notEqual(setupGuard, -1);
-  assert.ok(setupGuard < setup.indexOf("signInViaApi(apiUrl, account)"));
+});
+
+test("signInViaApi signs in on the journey stack after the marker check", async () => {
+  const { signInViaApi } = await import("../../tests/kit/session.ts");
+  const { calls, fetchImpl } = fakeApi({ title: JOURNEY_TITLE });
+  const session = await signInViaApi(SIGN_IN_API, ACCOUNT, fetchImpl);
+  assert.equal(session.sessionToken, "session-token");
+  assert.deepEqual(
+    calls.map((call) => call.method),
+    ["GET", "POST"]
+  );
+  assert.equal(calls[0].url, SCALAR);
+  assert.equal(calls[1].url, `${SIGN_IN_API}/auth/sessions`);
 });

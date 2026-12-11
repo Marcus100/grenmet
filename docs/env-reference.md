@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-335 variables.
+336 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -72,6 +72,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `BILLING_INVOICE_NUMBER_PREFIX` | api: billing | no | no | `"BG"` |
 | `BILLING_INVOICE_PAYMENT_TERMS_DAYS` | api: billing | no | no | `30` |
 | `BILLING_INVOICE_REMINDER_GRACE_DAYS` | api: billing | no | no | `2` |
+| `BILLING_SEAT_SYNC_ENABLED` | api: billing | no | no | `false` |
 | `BILLING_STRIPE_LIVE_ENABLED` | api: billing | no | no | `false` |
 | `BILLING_STRIPE_PRICES` | api: billing | no | no | computed |
 | `BILLING_STRIPE_PRICE_ID` | api: billing | no | no | unset |
@@ -326,11 +327,11 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `TICKETING_APP_URL` | api: auth | no | no | `""` |
 | `TRANSPORT_DATABASE_URL` | api: transport | yes | no | hidden (secret) |
 | `TRANSPORT_DB_NAME` | api: transport/migrations/env | no | no | computed |
-| `TRUSTED_WEB_SECRET` | api: settings; web: account, auth, bookings, events, gaa-admin, gms, gmsdash | yes | deploy (render-env.py) | hidden (secret) |
+| `TRUSTED_WEB_SECRET` | api: settings; web: account, admin, auth, bookings, events, gaa-admin, gms, gmsdash | yes | deploy (render-env.py) | hidden (secret) |
 | `TURNSTILE_EMERGENCY_OFF` | api: turnstile | no | no | `false` |
 | `TURNSTILE_ENABLED` | api: turnstile | no | no | `false` |
 | `TURNSTILE_SECRET_KEY` | api: turnstile | yes | no | hidden (secret) |
-| `VISITOR_IP_PROXY_HOPS` | api: settings; web: account, bookings, events, gaa-admin, gms, gmsdash | no | no | `1` |
+| `VISITOR_IP_PROXY_HOPS` | api: settings; web: account, admin, bookings, events, gaa-admin, gms, gmsdash | no | no | `1` |
 | `VITE_API_URL` | pwa: printix | no | no | see `apps/pwa/printix/src/env.ts` |
 | `WEATHER_APP_URL` | api: auth | no | no | `"http://localhost:3003"` |
 | `WEATHER_SSO_CLIENT_SECRET` | api: auth | yes | no | hidden (secret) |
