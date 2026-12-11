@@ -28,7 +28,7 @@ provisional, not for navigation** table; every tides response says so.
   AST date range, gaps over 13 hours, AST dates with no event, duplicates,
   optional `--expect-from`/`--expect-to` coverage) and refuses a failing file
   before connecting; `--dry-run` stops after the report. 2027 run:
-  `docs/operations/tides-2027.md`.
+  `docs/archive/tides-2027.md`.
 - **Parsing (`tides.py`, pure):** required columns checked up front; each bad row
   raises `TideTableError` naming its line. Times must end in ` UTC`. Heights are
   taken from the `..._relative_uhslc_mllw_provisional_crosswalk` column.
