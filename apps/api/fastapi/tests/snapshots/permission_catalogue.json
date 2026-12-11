@@ -224,6 +224,46 @@
       "audit_reads": false,
       "description": "Read the agenda and bookings"
     },
+    "bookings.bookings.cancel": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Cancel a booking"
+    },
+    "bookings.bookings.complete": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Mark a booking as completed"
+    },
+    "bookings.bookings.confirm": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Confirm a pending booking"
+    },
+    "bookings.bookings.create": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Create a booking for a customer in the studio"
+    },
+    "bookings.bookings.decline": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Decline a pending booking"
+    },
     "bookings.bookings.manage": {
       "binding": "organisation",
       "entitlement": "bookings",
@@ -231,6 +271,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Confirm, move, cancel and complete bookings"
+    },
+    "bookings.bookings.no_show": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Mark a booking as a no-show"
+    },
+    "bookings.bookings.reschedule": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Move a booking to another time"
     },
     "bookings.deposits.manage": {
       "binding": "organisation",
@@ -247,6 +303,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Approve or withdraw a Barrels Bookings business on the public home page listing"
+    },
+    "bookings.notes.read": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read the private notes about a customer and their history"
+    },
+    "bookings.notes.write": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Write the private notes about a customer"
     },
     "bookings.read": {
       "binding": "organisation",
