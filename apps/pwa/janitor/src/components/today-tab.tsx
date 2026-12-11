@@ -74,6 +74,41 @@ function reportableAreas(data: TodayData) {
   return data.shifts.flatMap((shift) => shift.areas);
 }
 
+/** A shift's clock-in: a live region that is always mounted, the button and any refusal. */
+function ClockInRow(props: {
+  readonly clockedIn: boolean;
+  readonly disabled: boolean;
+  readonly onClockIn: () => void;
+  readonly open: boolean;
+  readonly pending: boolean;
+  readonly problem: Problem | null;
+  readonly shiftName: string;
+}) {
+  return (
+    <>
+      <p className="text-lg font-semibold" role="status">
+        {props.clockedIn ? "You are clocked in." : null}
+      </p>
+      {!props.clockedIn && props.open ? (
+        <button
+          aria-label={`Clock in, ${props.shiftName}`}
+          className={PRIMARY_BUTTON}
+          disabled={props.disabled}
+          onClick={props.onClockIn}
+          type="button"
+        >
+          {props.pending ? "Clocking in…" : "Clock in"}
+        </button>
+      ) : null}
+      {props.problem ? (
+        <p className="text-pwa-bad text-lg" role="alert">
+          {problemMessage(props.problem)}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 /**
  * Today: the signed-in cleaner's shifts and areas, scanning an area's label to
  * record a visit, and reporting a problem. Online only; nothing is stored on the
@@ -147,15 +182,16 @@ export function TodayTab(props: {
     if (busy.current) {
       return;
     }
-    busy.current = true;
-    setClockingId(shiftId);
-    setNotice(null);
-    setClockProblem(null);
+    // The key first: if it cannot be made, nothing is left marked busy.
     let key = clockKeys.current.get(shiftId);
     if (key === undefined) {
       key = crypto.randomUUID();
       clockKeys.current.set(shiftId, key);
     }
+    busy.current = true;
+    setClockingId(shiftId);
+    setNotice(null);
+    setClockProblem(null);
     const outcome = await clockIn(
       session,
       shiftId,
@@ -298,27 +334,19 @@ export function TodayTab(props: {
                 </p>
                 {shift.note ? <p className="text-base">{shift.note}</p> : null}
               </div>
-              {clockedIn.has(shift.id) ? (
-                <p className="text-lg font-semibold" role="status">
-                  You are clocked in.
-                </p>
-              ) : null}
-              {!clockedIn.has(shift.id) &&
-              shiftIsOn(shift, clock ? clock() : new Date()) ? (
-                <button
-                  className={PRIMARY_BUTTON}
-                  disabled={clockingId !== null}
-                  onClick={() => void onClockIn(shift.id)}
-                  type="button"
-                >
-                  {clockingId === shift.id ? "Clocking in…" : "Clock in"}
-                </button>
-              ) : null}
-              {clockProblem?.shiftId === shift.id ? (
-                <p className="text-pwa-bad text-lg" role="alert">
-                  {problemMessage(clockProblem.problem)}
-                </p>
-              ) : null}
+              <ClockInRow
+                clockedIn={clockedIn.has(shift.id)}
+                disabled={clockingId !== null}
+                onClockIn={() => void onClockIn(shift.id)}
+                open={shiftIsOn(shift, clock ? clock() : new Date())}
+                pending={clockingId === shift.id}
+                problem={
+                  clockProblem?.shiftId === shift.id
+                    ? clockProblem.problem
+                    : null
+                }
+                shiftName={shift.shiftName}
+              />
               <ul className="flex flex-col gap-2">
                 {shift.areas.map((area) => {
                   const visit = visitFor(load.data.visits, shift, area.id);

@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TodayTab } from "@/components/today-tab";
+import { reportError } from "@/lib/report-error";
 import { JanitorSession, parseLogin } from "@/lib/session";
 import {
   countCalls,
@@ -16,6 +17,8 @@ import {
   ORIGIN,
   routeFetch,
 } from "@/test/janitor-fetch";
+
+vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 
 // The camera needs a phone; the test stands in with a button that "reads" a label.
 vi.mock("@barrelsgd/pwa-kit/components/barcode-camera", () => ({
@@ -49,6 +52,11 @@ const RE_CLOCKED_IN = /You are clocked in/u;
 const RE_ALREADY = /already clocked in/u;
 const RE_WINDOW = /15 minutes before your shift/u;
 const RE_OFFLINE = /No connection/u;
+const RE_CANNOT_USE = /cannot use Janitor/u;
+const RE_PHONE_CLOCK = /date and time/u;
+const RE_REFRESH = /Refresh and check your shift/u;
+const RE_WRONG = /Something went wrong/u;
+const RE_ENDED = /session has ended/u;
 const RE_EMAIL = /email/u;
 
 const shift = {
@@ -464,7 +472,9 @@ describe("Today tab", () => {
         },
       });
       render(<TodayTab now={NOW} session={session()} />);
-      const button = await screen.findByRole("button", { name: "Clock in" });
+      const button = await screen.findByRole("button", {
+        name: "Clock in, Morning",
+      });
       fireEvent.click(button);
       fireEvent.click(button);
       expect(await screen.findByText(RE_CLOCKED_IN)).toBeInTheDocument();
@@ -473,7 +483,9 @@ describe("Today tab", () => {
         idempotencyKey: expect.any(String),
         deviceTime: "2026-12-10T16:00:00.000Z",
       });
-      expect(screen.queryByRole("button", { name: "Clock in" })).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: "Clock in, Morning" })
+      ).toBeNull();
     });
 
     it("treats a repeated clock-in (200 duplicate) as clocked in", async () => {
@@ -483,7 +495,9 @@ describe("Today tab", () => {
         [CLOCK_KEY]: () => json(200, clockIn(true)),
       });
       render(<TodayTab now={NOW} session={session()} />);
-      fireEvent.click(await screen.findByRole("button", { name: "Clock in" }));
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Clock in, Morning" })
+      );
       expect(await screen.findByText(RE_CLOCKED_IN)).toBeInTheDocument();
     });
 
@@ -494,7 +508,9 @@ describe("Today tab", () => {
         [CLOCK_KEY]: () => json(409, { detail: "x" }),
       });
       render(<TodayTab now={NOW} session={session()} />);
-      fireEvent.click(await screen.findByRole("button", { name: "Clock in" }));
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Clock in, Morning" })
+      );
       expect(await screen.findByText(RE_CLOCKED_IN)).toBeInTheDocument();
     });
 
@@ -502,10 +518,12 @@ describe("Today tab", () => {
       routeFetch({
         [SHIFTS]: () => json(200, [shift]),
         [VISITS]: () => json(200, []),
-        [CLOCK_KEY]: () => json(403, { detail: "x" }),
+        [CLOCK_KEY]: () => json(403, { detail: "This shift is not on now" }),
       });
       render(<TodayTab now={NOW} session={session()} />);
-      fireEvent.click(await screen.findByRole("button", { name: "Clock in" }));
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Clock in, Morning" })
+      );
       expect(await screen.findByText(RE_WINDOW)).toBeInTheDocument();
       expect(screen.queryByText(RE_ALREADY)).toBeNull();
     });
@@ -528,10 +546,14 @@ describe("Today tab", () => {
         },
       });
       render(<TodayTab now={NOW} session={session()} />);
-      fireEvent.click(await screen.findByRole("button", { name: "Clock in" }));
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Clock in, Morning" })
+      );
       expect(await screen.findByText(RE_OFFLINE)).toBeInTheDocument();
       offline = false;
-      fireEvent.click(screen.getByRole("button", { name: "Clock in" }));
+      fireEvent.click(
+        screen.getByRole("button", { name: "Clock in, Morning" })
+      );
       expect(await screen.findByText(RE_CLOCKED_IN)).toBeInTheDocument();
       expect(keys).toHaveLength(2);
       expect(keys[0]).toBe(keys[1]);
@@ -540,6 +562,123 @@ describe("Today tab", () => {
           key.startsWith("pwa-kit.install.")
         )
       );
+    });
+
+    it("says the account cannot use Janitor on a 403 that is not the window", async () => {
+      routeFetch({
+        [SHIFTS]: () => json(200, [shift]),
+        [VISITS]: () => json(200, []),
+        [CLOCK_KEY]: () => json(403, { detail: "Not a cleaner" }),
+      });
+      render(<TodayTab now={NOW} session={session()} />);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Clock in, Morning" })
+      );
+      expect(await screen.findByText(RE_CANNOT_USE)).toBeInTheDocument();
+      expect(screen.queryByText(RE_WINDOW)).toBeNull();
+    });
+
+    it("422 asks for the phone's date and time; 404 asks to refresh, unreported", async () => {
+      let status = 422;
+      vi.mocked(reportError).mockClear();
+      routeFetch({
+        [SHIFTS]: () => json(200, [shift]),
+        [VISITS]: () => json(200, []),
+        [CLOCK_KEY]: () => json(status, { detail: "x" }),
+      });
+      render(<TodayTab now={NOW} session={session()} />);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Clock in, Morning" })
+      );
+      expect(await screen.findByText(RE_PHONE_CLOCK)).toBeInTheDocument();
+      status = 404;
+      fireEvent.click(
+        screen.getByRole("button", { name: "Clock in, Morning" })
+      );
+      expect(await screen.findByText(RE_REFRESH)).toBeInTheDocument();
+      expect(reportError).not.toHaveBeenCalled();
+    });
+
+    it("a server error says something went wrong, is reported, and keeps the button", async () => {
+      vi.mocked(reportError).mockClear();
+      routeFetch({
+        [SHIFTS]: () => json(200, [shift]),
+        [VISITS]: () => json(200, []),
+        [CLOCK_KEY]: () => json(500, { detail: "x" }),
+      });
+      render(<TodayTab now={NOW} session={session()} />);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Clock in, Morning" })
+      );
+      expect(await screen.findByText(RE_WRONG)).toBeInTheDocument();
+      expect(reportError).toHaveBeenCalled();
+      expect(
+        screen.getByRole("button", { name: "Clock in, Morning" })
+      ).toBeEnabled();
+    });
+
+    it("a refused session (401 twice) says the session ended", async () => {
+      routeFetch({
+        [SHIFTS]: () => json(200, [shift]),
+        [VISITS]: () => json(200, []),
+        [CLOCK_KEY]: () => json(401, { detail: "x" }),
+        "POST /api/v1/auth/sessions/refresh": () => json(401, { detail: "x" }),
+      });
+      render(<TodayTab now={NOW} session={session()} />);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Clock in, Morning" })
+      );
+      expect(await screen.findByText(RE_ENDED)).toBeInTheDocument();
+    });
+
+    it("offers clock-in from 15 minutes before the start to 30 after the end, not outside", async () => {
+      const cases: [string, boolean][] = [
+        ["2026-12-10T09:44:00Z", false],
+        ["2026-12-10T09:45:00Z", true],
+        ["2026-12-10T18:30:00Z", true],
+        ["2026-12-10T18:31:00Z", false],
+      ];
+      for (const [at, shown] of cases) {
+        routeFetch({
+          [SHIFTS]: () => json(200, [shift]),
+          [VISITS]: () => json(200, []),
+        });
+        const view = render(
+          <TodayTab now={() => new Date(at)} session={session()} />
+        );
+        await screen.findByText("Morning");
+        expect(
+          screen.queryByRole("button", { name: "Clock in, Morning" }) !== null
+        ).toBe(shown);
+        view.unmount();
+      }
+    });
+
+    it("gives two shifts different keys", async () => {
+      const otherId = "88888888-2222-4333-8444-555555555555";
+      const keys = new Map<string, string>();
+      const other = { ...shift, id: otherId, shiftName: "Cover" };
+      const handler = (id: string) => async (request: Request) => {
+        keys.set(
+          id,
+          ((await request.json()) as { idempotencyKey: string }).idempotencyKey
+        );
+        return json(201, { ...clockIn(false), shiftAssignmentId: id });
+      };
+      routeFetch({
+        [SHIFTS]: () => json(200, [shift, other]),
+        [VISITS]: () => json(200, []),
+        [CLOCK_KEY]: handler(SHIFT_ID),
+        [`${CLOCK}${otherId}/clock-in`]: handler(otherId),
+      });
+      render(<TodayTab now={NOW} session={session()} />);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Clock in, Morning" })
+      );
+      await waitFor(() => expect(keys.size).toBe(1));
+      fireEvent.click(screen.getByRole("button", { name: "Clock in, Cover" }));
+      await waitFor(() => expect(keys.size).toBe(2));
+      expect(keys.get(SHIFT_ID)).not.toBe(keys.get(otherId));
     });
 
     it("offers no clock-in outside the shift window", async () => {
@@ -551,7 +690,9 @@ describe("Today tab", () => {
         />
       );
       await screen.findByText("Morning");
-      expect(screen.queryByRole("button", { name: "Clock in" })).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: "Clock in, Morning" })
+      ).toBeNull();
     });
   });
 });

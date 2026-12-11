@@ -23,6 +23,7 @@ import {
   janitorialStartVisitResponseSchema,
 } from "@barrelsgd/api-client";
 import {
+  detailOf,
   failed,
   invalidResponse,
   isHttpError,
@@ -242,14 +243,29 @@ export async function reportProblem(
   }
 }
 
-/** What a refused clock-in means: 403 is outside the window, 409 is a clock-in already recorded. */
+/** The server's wording when a clock-in is outside the shift window (`NOT_ON_SHIFT_NOW`). */
+const SHIFT_NOT_ON_NOW = "not on now";
+
+/**
+ * What a refused clock-in means. 403 is the window only when the server says so
+ * (else the account cannot use the app); 404 is a shift that changed, which is
+ * expected and not reported; 422 is a phone clock a day or more off.
+ */
 function clockInFailure(error: unknown) {
   if (isHttpError(error)) {
     if (error.status === 403) {
-      return { kind: "clock-in-closed" } as const;
+      return detailOf(error.data).includes(SHIFT_NOT_ON_NOW)
+        ? ({ kind: "clock-in-closed" } as const)
+        : ({ kind: "forbidden" } as const);
+    }
+    if (error.status === 404) {
+      return { kind: "shift-gone" } as const;
     }
     if (error.status === 409) {
       return { kind: "already-clocked-in" } as const;
+    }
+    if (error.status === 422) {
+      return { kind: "clock-wrong" } as const;
     }
   }
   return problemOf(error, "janitor-clock-in");
