@@ -13,6 +13,8 @@ import {
   janitorialClockInResponseSchema,
   janitorialCompleteVisit,
   janitorialCompleteVisitResponseSchema,
+  janitorialListMyProblems,
+  janitorialListMyProblemsResponseSchema,
   janitorialListMyShifts,
   janitorialListMyShiftsResponseSchema,
   janitorialListMyVisits,
@@ -240,6 +242,25 @@ export async function reportProblem(
     return { ok: true, value: parsed.data };
   } catch (error) {
     return { ok: false, problem: reportFailure(error) };
+  }
+}
+
+/** The cleaner's own reports, newest as the API returns them. */
+export async function loadMyProblems(
+  session: JanitorSession
+): Promise<Outcome<CleanerProblem[]>> {
+  try {
+    const data = await session.call(async () => {
+      const response = await janitorialListMyProblems({ signal: signal() });
+      return response.data;
+    });
+    const parsed = janitorialListMyProblemsResponseSchema.safeParse(data);
+    if (!parsed.success) {
+      throw invalidResponse();
+    }
+    return { ok: true, value: parsed.data };
+  } catch (error) {
+    return failed(error, "janitor-my-reports");
   }
 }
 
