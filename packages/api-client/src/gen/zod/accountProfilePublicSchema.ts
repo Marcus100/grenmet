@@ -15,6 +15,9 @@ export const accountProfilePublicSchema = z
     phone: z.union([z.string(), z.null()]).optional(),
     title: z.union([titleSchema, z.null()]).optional(),
     middle_name: z.union([z.string(), z.null()]).optional(),
+    date_of_birth: z.union([z.iso.date(), z.null()]).optional(),
+    kid_safe_defaults: z.boolean().optional().default(true),
+    date_of_birth_ever_set: z.boolean().optional().default(false),
   })
   .describe(
     "The signed-in person's own profile fields, for the account app's checklist."

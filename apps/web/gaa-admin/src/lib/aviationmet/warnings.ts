@@ -393,3 +393,26 @@ export function actionErrorMessage(error: unknown): string {
       return "Something went wrong. Try again.";
   }
 }
+
+export const CHECK_KEY = "aviationmet.warnings.check";
+export const ISSUE_KEY = "aviationmet.warnings.issue";
+export const CANCEL_KEY = "aviationmet.warnings.cancel";
+
+export interface DeskAccess {
+  canCancel: boolean;
+  canCheck: boolean;
+  canIssue: boolean;
+}
+
+/**
+ * What the desk shows. It only hides buttons; the API checks the key on every
+ * call. `keys` come from `/aviationmet/org/access/me`, the caller's keys in the
+ * chosen organisation (staff roles never hold these). Unknown access (not loaded, or failed) shows nothing: no superuser
+ * bypass, the product has none.
+ */
+export function deskAccess(keys: readonly string[] | undefined): DeskAccess {
+  const held = new Set((keys ?? []).map((key) => key.toLowerCase()));
+  const canIssue = held.has(ISSUE_KEY);
+  const canCancel = held.has(CANCEL_KEY);
+  return { canCancel, canCheck: held.has(CHECK_KEY), canIssue };
+}

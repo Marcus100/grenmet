@@ -82,6 +82,7 @@ export default defineConfig<StagingOptions>({
   forbidOnly: Boolean(process.env.CI),
   use: {
     account: account(),
+    requireAccount: process.env.STAGING_REQUIRE_ACCOUNT === "1",
     stagingDomain,
     basicAuth: basicAuth(),
     printixRehearsal: printixRehearsal(),

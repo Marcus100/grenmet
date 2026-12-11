@@ -4,9 +4,11 @@ import type { DeskPermissions } from "./permissions";
 
 const NONE: DeskPermissions = {
   approve: false,
+  cancel: false,
   create: false,
   edit: false,
   emergencyPublish: false,
+  expire: false,
   feedsManage: false,
   integrationsManage: false,
   libraryManage: false,
@@ -18,9 +20,11 @@ const NONE: DeskPermissions = {
 
 const ALL: DeskPermissions = {
   approve: true,
+  cancel: true,
   create: true,
   edit: true,
   emergencyPublish: true,
+  expire: true,
   feedsManage: true,
   integrationsManage: true,
   libraryManage: true,

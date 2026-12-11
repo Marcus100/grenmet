@@ -329,6 +329,18 @@ export type {
   AuthAdminListRolesStatus422,
 } from "./AuthAdminListRoles.js";
 export type {
+  AuthAdminReadDateOfBirthOptions,
+  AuthAdminReadDateOfBirthPath,
+  AuthAdminReadDateOfBirthResponse,
+  AuthAdminReadDateOfBirthResponses,
+  AuthAdminReadDateOfBirthStatus200,
+  AuthAdminReadDateOfBirthStatus401,
+  AuthAdminReadDateOfBirthStatus403,
+  AuthAdminReadDateOfBirthStatus404,
+  AuthAdminReadDateOfBirthStatus422,
+  AuthAdminReadDateOfBirthStatus429,
+} from "./AuthAdminReadDateOfBirth.js";
+export type {
   AuthAdminReadPersonOptions,
   AuthAdminReadPersonPath,
   AuthAdminReadPersonResponse,
@@ -385,6 +397,19 @@ export type {
   AuthAdminRevokeRoleLinkStatus404,
   AuthAdminRevokeRoleLinkStatus422,
 } from "./AuthAdminRevokeRoleLink.js";
+export type {
+  AuthAdminSetDateOfBirthBody,
+  AuthAdminSetDateOfBirthOptions,
+  AuthAdminSetDateOfBirthPath,
+  AuthAdminSetDateOfBirthResponse,
+  AuthAdminSetDateOfBirthResponses,
+  AuthAdminSetDateOfBirthStatus200,
+  AuthAdminSetDateOfBirthStatus401,
+  AuthAdminSetDateOfBirthStatus403,
+  AuthAdminSetDateOfBirthStatus404,
+  AuthAdminSetDateOfBirthStatus422,
+  AuthAdminSetDateOfBirthStatus429,
+} from "./AuthAdminSetDateOfBirth.js";
 export type {
   AuthAdminUpdateRoleBody,
   AuthAdminUpdateRoleOptions,
@@ -1508,6 +1533,7 @@ export type {
   AuthUpdateMyProfileStatus200,
   AuthUpdateMyProfileStatus401,
   AuthUpdateMyProfileStatus403,
+  AuthUpdateMyProfileStatus409,
   AuthUpdateMyProfileStatus422,
   AuthUpdateMyProfileStatus429,
 } from "./AuthUpdateMyProfile.js";
@@ -1573,6 +1599,7 @@ export type {
   AuthUpdateUserMeStatus422,
   AuthUpdateUserMeStatus429,
 } from "./AuthUpdateUserMe.js";
+export type { AviationAccess } from "./AviationAccess.js";
 export type { AviationDraftList } from "./AviationDraftList.js";
 export type { AviationDraftRead } from "./AviationDraftRead.js";
 export type { AviationDraftReadPropertiesKindEnum } from "./AviationDraftReadPropertiesKindEnum.js";
@@ -1625,6 +1652,18 @@ export type {
   AviationmetCreateWarningStatus404,
   AviationmetCreateWarningStatus422,
 } from "./AviationmetCreateWarning.js";
+export type {
+  AviationmetGetMyAccessHeaders,
+  AviationmetGetMyAccessOptions,
+  AviationmetGetMyAccessResponse,
+  AviationmetGetMyAccessResponses,
+  AviationmetGetMyAccessStatus200,
+  AviationmetGetMyAccessStatus400,
+  AviationmetGetMyAccessStatus401,
+  AviationmetGetMyAccessStatus403,
+  AviationmetGetMyAccessStatus404,
+  AviationmetGetMyAccessStatus422,
+} from "./AviationmetGetMyAccess.js";
 export type {
   AviationmetGetWarningHeaders,
   AviationmetGetWarningOptions,
@@ -4770,6 +4809,8 @@ export { dataFormat } from "./DataFormat.js";
 export type { DataParameter } from "./DataParameter.js";
 export { dataParameter } from "./DataParameter.js";
 export type { DataRequestCreate } from "./DataRequestCreate.js";
+export type { DateOfBirthStaffSet } from "./DateOfBirthStaffSet.js";
+export type { DateOfBirthStaffView } from "./DateOfBirthStaffView.js";
 export type { DeductionCategory } from "./DeductionCategory.js";
 export { deductionCategory } from "./DeductionCategory.js";
 export type { DeductionKind } from "./DeductionKind.js";
@@ -8496,6 +8537,7 @@ export type {
   HrUpdateHrProfileMeStatus401,
   HrUpdateHrProfileMeStatus403,
   HrUpdateHrProfileMeStatus404,
+  HrUpdateHrProfileMeStatus409,
   HrUpdateHrProfileMeStatus422,
 } from "./HrUpdateHrProfileMe.js";
 export type {

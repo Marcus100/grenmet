@@ -1,6 +1,6 @@
 # Printix event-day runbook (26 Dec 2026)
 
-**Status:** Active guide  
+**Status:** Archived (11 Dec 2026). The 26 Dec 2026 event is off and the 15-27 Dec freeze is lifted (#2538, owner decision 7 Dec 2026). Kept for the Barrels Events ticket scanner.  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-12-06
 

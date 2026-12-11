@@ -414,6 +414,31 @@ describe("Today tab", () => {
     ).toBeInTheDocument();
   });
 
+  it("opens My reports from Today and lists what was sent", async () => {
+    routeFetch({
+      [SHIFTS]: () => json(200, [shift]),
+      [VISITS]: () => json(200, []),
+      "GET /api/v1/janitorial/me/problems": () =>
+        json(200, [
+          {
+            id: VISIT_ID,
+            areaId: 8,
+            areaCode: "a8",
+            areaName: "Lobby",
+            category: "spill",
+            description: "Water on the floor",
+            status: "open",
+            reportedAt: "2026-12-10T10:00:00Z",
+            resolvedAt: null,
+            photos: [],
+          },
+        ]),
+    });
+    render(<TodayTab now={NOW} session={session()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "My reports" }));
+    expect(await screen.findByText("Water on the floor")).toBeInTheDocument();
+  });
+
   it("offers Report a problem when the shift has areas", async () => {
     routeFetch({
       [SHIFTS]: () => json(200, [shift]),

@@ -40,7 +40,12 @@ runs:
         node-version: ${{ inputs.node-version }}
         cache: pnpm
 
-    - run: pnpm install --frozen-lockfile ${{ inputs.strict-peer-dependencies == 'true' && '--strict-peer-dependencies' || '' }}
+    - env:
+        STRICT_PEERS: ${{ inputs.strict-peer-dependencies }}
+      run: |
+        flags=()
+        if [[ "$STRICT_PEERS" == true ]]; then flags+=(--strict-peer-dependencies); fi
+        pnpm install --frozen-lockfile "${flags[@]}"
       shell: bash
 
     # Per-job key so type-check and test caches don't evict each other; the SHA suffix

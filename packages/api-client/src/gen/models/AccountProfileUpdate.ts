@@ -20,4 +20,8 @@ export type AccountProfileUpdate = {
    * @description With the country code, e.g. +1 473 440 1234. Stored as E.164.
    */
   phone?: string | null;
+  /**
+   * @description Optional, never asked at sign-up. Once set it can only be moved later; an earlier date, or a re-add after removal, is refused (403). Null removes it and returns the account to the kid-safe defaults.
+   */
+  date_of_birth?: string | null;
 };
