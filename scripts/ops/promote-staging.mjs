@@ -63,6 +63,40 @@ export function ciWaitMs(env) {
   return Math.min(minutes, 35) * 60_000;
 }
 
+const STAGING_WORKFLOWS = ["pipeline-staging.yml", "staging-smoke.yml"];
+
+/**
+ * Names the staging workflow runs still queued or running. A cut waits for them
+ * (the next hourly slot picks it up) so deploys never pile up or race.
+ */
+export function busyRuns(workflow, runs) {
+  return runs
+    .filter((run) => run.status !== "completed")
+    .map((run) => `${workflow} run ${run.databaseId} is ${run.status}`);
+}
+
+function stagingBusy() {
+  const busy = [];
+  for (const workflow of STAGING_WORKFLOWS) {
+    const runs = JSON.parse(
+      gh([
+        "run",
+        "list",
+        "--workflow",
+        workflow,
+        "--branch",
+        BASE,
+        "--json",
+        "databaseId,status",
+        "--limit",
+        "10",
+      ])
+    );
+    busy.push(...busyRuns(workflow, runs));
+  }
+  return busy;
+}
+
 /** Decides whether to run. The switch and hold are always honoured. */
 export function gate(env) {
   if (env.PROMOTE_STAGING_ENABLED !== "true") {
@@ -631,6 +665,15 @@ function main() {
     throw new Error(
       "PROMOTE_STAGING_TOKEN is missing. Add a fine-grained token as that repository secret (see docs/operations/staging-promotion-automation.md)."
     );
+  }
+  if (process.env.DRY_RUN !== "true") {
+    const busy = stagingBusy();
+    if (busy.length > 0) {
+      summary(
+        `Promotion skipped: a staging deploy or smoke is still running; the next slot retries.\n- ${busy.join("\n- ")}`
+      );
+      return;
+    }
   }
   let first;
   try {

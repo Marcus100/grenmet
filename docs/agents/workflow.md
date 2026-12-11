@@ -172,7 +172,7 @@ Unattended routines do the same from their own `agent/<n>-<slug>` branch
 
 ### Staging and production
 
-`promote-staging.yml` cuts `dev → staging` at 09:17 and 17:17 Grenada
+`promote-staging.yml` cuts `dev → staging` hourly at :17, 08:17 to 20:17 Grenada, Monday to Friday
 (`PROMOTE_STAGING_HOLD` pauses it; `docs/operations/staging-promotion-automation.md`).
 While it is on, agents never open, update or merge that PR by hand and never arm
 auto-merge; only when the owner has turned it off or held it and asks for a

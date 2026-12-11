@@ -9,7 +9,7 @@
   "workers_dev": false,
   "preview_urls": false,
   "observability": { "enabled": true },
-  // 09:17 and 17:17 in Grenada (UTC-4).
-  "triggers": { "crons": ["17 13 * * *", "17 21 * * *"] }
+  // Hourly :17 from 08:17 to 20:17 in Grenada (UTC-4), Monday to Friday.
+  "triggers": { "crons": ["17 12-23 * * 1-5", "17 0 * * 2-6"] }
   // Secret GITHUB_DISPATCH_TOKEN is set with `wrangler secret put`, never here.
 }
