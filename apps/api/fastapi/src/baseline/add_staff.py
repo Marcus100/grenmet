@@ -38,7 +38,12 @@ from src.utils.datetime import utc_now
 
 #: The permission of each old step. Reused, never added to: employment write
 #: (Users, "Assign to department"), role grant (Users, roles) and staff approval.
-REQUIRED_KEYS = ("hr.employment.manage", "user.manage", service.HR_SETUP_KEY)
+REQUIRED_KEYS = (
+    "hr.employment.manage",
+    "user.manage",
+    service.HR_SETUP_KEY,
+    service.HR_APPROVE_REGISTRATION_KEY,
+)
 
 
 async def require_add_staff_permissions(
@@ -47,6 +52,9 @@ async def require_add_staff_permissions(
     for key in REQUIRED_KEYS:
         require_permission(current_user=actor, permission_key=key)
     await service.require_setup_organisation(session, actor, organisation_id)
+    await service.require_setup_organisation(
+        session, actor, organisation_id, key=service.HR_APPROVE_REGISTRATION_KEY
+    )
     for key in REQUIRED_KEYS[:2]:
         await require_organisation_permission(
             session, actor, organisation_id, key, department_id
