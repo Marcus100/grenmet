@@ -227,20 +227,22 @@ async def update_user(
 ) -> Any:
     """Update user with optional password hashing."""
     placeholders.require_usable_identity(email=user_in.email, username=user_in.username)
-    await _lock_for_edit(session, db_user)
     user_data = user_in.model_dump(exclude_unset=True)
+    if user_data.get("is_active") is False or user_data.get("is_superuser") is False:
+        # Deactivating or demoting the last active superuser is refused (#1481). The
+        # route already runs demote_superuser for demotion; this covers direct callers.
+        # Lock order everywhere: active superusers in id order, then the account row.
+        # Taking the row first deadlocked two superusers deactivating each other.
+        from src.auth import superuser_invitation
+
+        await superuser_invitation.guard_last_superuser(session, target=db_user)
+    await _lock_for_edit(session, db_user)
     if user_data.get("username") not in (None, db_user.username):
         # A change goes through the audited route, which holds the old name (#2680).
         raise AppException(
             "Change a username with PATCH /auth/admin/people/{user_id}/username.", 400
         )
     user_data.pop("username", None)
-    if user_data.get("is_active") is False or user_data.get("is_superuser") is False:
-        # Deactivating or demoting the last active superuser is refused (#1481). The
-        # route already runs demote_superuser for demotion; this covers direct callers.
-        from src.auth import superuser_invitation
-
-        await superuser_invitation.guard_last_superuser(session, target=db_user)
     previous_email = db_user.email
     extra_data = {}
     if "password" in user_data:

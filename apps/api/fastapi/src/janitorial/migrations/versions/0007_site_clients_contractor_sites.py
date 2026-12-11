@@ -9,8 +9,8 @@ dates; one row per contractor and site, the dates are edited in place.
 
 from alembic import op
 
-revision = "janitorial_0006"
-down_revision = "janitorial_0005"
+revision = "janitorial_0007"
+down_revision = "janitorial_0006"
 branch_labels = None
 depends_on = None
 

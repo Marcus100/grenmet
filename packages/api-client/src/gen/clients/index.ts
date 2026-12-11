@@ -691,6 +691,7 @@ export { incidentsUpdateIncident } from "./incidentsUpdateIncident.js";
 export { incidentsUpdateParty } from "./incidentsUpdateParty.js";
 export { janitorialAttachProblemPhoto } from "./janitorialAttachProblemPhoto.js";
 export { janitorialAttachVisitPhoto } from "./janitorialAttachVisitPhoto.js";
+export { janitorialClockIn } from "./janitorialClockIn.js";
 export { janitorialCompleteVisit } from "./janitorialCompleteVisit.js";
 export { janitorialCreateArea } from "./janitorialCreateArea.js";
 export { janitorialCreateBuilding } from "./janitorialCreateBuilding.js";
