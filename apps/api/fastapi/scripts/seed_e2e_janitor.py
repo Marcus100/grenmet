@@ -19,6 +19,7 @@ Run from apps/api/fastapi (scripts/verification/e2e-api.sh prepare does):
 import asyncio
 import logging
 import os
+import secrets
 import sys
 from datetime import datetime, time
 from uuid import UUID
@@ -58,8 +59,6 @@ JOURNEY_MARKER = "(browser journeys)"  # PROJECT_NAME set by e2e-api.sh
 APP_DATABASE = "grenmet_e2e"
 CI_APP_DATABASE = "app"  # the browser-journeys workflow's own Postgres service
 JANITORIAL_DATABASE = "barrels_e2e_janitorial"  # created by e2e-api.sh prepare
-# Placeholder password for a throwaway local database; sign-in uses the emailed code.
-PASSWORD = "e2e-janitor-pass-123"
 DEFAULT_EMAIL = "cleaner@example.com"
 ORGANISATION_SLUG = "e2e-cleaners"
 CONTRACTOR_NAME = "E2E Cleaning"
@@ -109,7 +108,8 @@ def _cleaner(session: Session, email: str) -> User:
             user_create=UserCreate(
                 email=email,
                 username="e2e_cleaner",
-                password=PASSWORD,
+                # Sign-in is by emailed code; the password is never used or kept.
+                password=secrets.token_urlsafe(24),
                 first_name="Casey",
                 last_name="Cleaner",
             ),

@@ -1,6 +1,7 @@
 """The journey seeds refuse anything but the browser-journeys stack's own database."""
 
 import importlib.util
+import sys
 from pathlib import Path
 
 import pytest
@@ -68,3 +69,19 @@ def test_anything_else_is_refused(name: str, changes: dict[str, object]) -> None
 def test_the_janitorial_database_must_be_the_throwaway_one(url: str | None) -> None:
     with pytest.raises(SystemExit):
         _call("seed_e2e_janitor", janitorial_url=url)
+
+
+@pytest.mark.parametrize("name", ["seed_e2e_account", "seed_e2e_janitor"])
+def test_main_runs_the_guard_before_touching_anything(
+    name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    module = _load(name)
+    monkeypatch.setattr(module.settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(sys, "argv", [name])
+    touched: list[str] = []
+    monkeypatch.setattr(
+        module, "Session", lambda *_a, **_k: touched.append("session"), raising=True
+    )
+    with pytest.raises(SystemExit):
+        module.main()
+    assert touched == []
