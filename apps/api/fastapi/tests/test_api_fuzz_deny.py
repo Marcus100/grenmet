@@ -20,6 +20,12 @@ NAMED_ROUTES = [
     ("POST", "/api/v1/auth/password/recovery"),
     ("POST", "/api/v1/hr/documents"),
     ("POST", "/api/v1/organisations/{organisation_id}/invitations"),
+    ("POST", "/api/v1/auth/users"),
+    ("POST", "/api/v1/auth/users/me/password/code"),
+    ("POST", "/api/v1/auth/users/me/confirm/code"),
+    ("POST", "/api/v1/auth/users/me/security/2fa/code"),
+    ("POST", "/api/v1/auth/onboarding/{user_id}/resend-verification"),
+    ("POST", "/api/v1/cap/hazard-profiles/{profile_id}/approve"),
     ("POST", "/api/v1/payments/org/intents/{intent_id}/refunds"),
 ]
 
@@ -40,3 +46,14 @@ def test_every_route_of_an_outbound_domain_is_denied() -> None:
 def test_named_routes_with_outside_effects_are_denied(method: str, path: str) -> None:
     assert (method, path) in OWNERS, f"{method} {path} is not a route any more"
     assert is_denied(method, path, OWNERS)
+
+
+def test_every_write_operation_resolves_to_an_owner() -> None:
+    missing = sorted(
+        f"{method.upper()} {path}"
+        for path, operations in app.openapi()["paths"].items()
+        for method in operations
+        if method.upper() in {"POST", "PUT", "PATCH", "DELETE"}
+        and (method.upper(), path) not in OWNERS
+    )
+    assert not missing, f"no owner found for: {missing[:10]}"

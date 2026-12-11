@@ -32,7 +32,9 @@ FUZZED_DESPITE_OUTBOUND = {
 
 EXTRA_DENIED = (
     r"^/api/v1/auth/(password/recovery|email-code|apps/[^/]+/email-code"
-    r"|users/me/email-change|superuser-invitations)",
+    r"|users/me/(email-change|password/code|confirm/code|security/2fa/code)"
+    r"|onboarding/[^/]+/resend-verification|superuser-invitations)",
+    r"^/api/v1/auth/users$",
     r"^/api/v1/bookings/public/[^/]+/(waitlist/)?email-code",
     r"^/api/v1/events/org/orders/[^/]+/refunds",
     r"^/api/v1/eregister/observations/[^/]+/email",
@@ -49,31 +51,44 @@ def outbound_domains() -> set[str]:
     )
 
 
-def operation_domains(app: FastAPI) -> dict[tuple[str, str], str]:
-    """Map (METHOD, path) to the domain package that owns the handler.
-
-    Read from the mounted routers (src.domains manifests), not app.routes, which
-    holds opaque included-router wrappers.
-    """
-    del app
-    owners: dict[tuple[str, str], str] = {}
-    for mount in ordered_mounts():
-        router = resolve_router(mount.router)
-        prefix = settings.API_V1_STR if mount.versioned else ""
-        for route in router.routes:
-            if not isinstance(route, APIRoute):
-                continue
+def _collect(
+    routes: list[Any], prefix: str, owners: dict[tuple[str, str], str]
+) -> None:
+    for route in routes:
+        if isinstance(route, APIRoute):
             parts = route.endpoint.__module__.split(".")
             domain = parts[1] if len(parts) > 1 and parts[0] == "src" else ""
             for method in route.methods:
                 owners[(method, prefix + route.path)] = domain
+            continue
+        # A router included into another router: FastAPI keeps its routes behind
+        # a wrapper that carries the include prefix (this holds the cap
+        # hazard-profiles and ibf routers).
+        inner = getattr(route, "original_router", None)
+        context = getattr(route, "include_context", None)
+        if inner is not None and context is not None:
+            _collect(inner.routes, prefix + context.prefix, owners)
+
+
+def operation_domains(app: FastAPI) -> dict[tuple[str, str], str]:
+    """Map (METHOD, path) to the domain package that owns the handler.
+
+    Read from the mounted routers (src.domains manifests), not app.routes, which
+    holds opaque included-router wrappers. An operation missing here is denied
+    (see is_denied), so the map failing to see a route never lets it through.
+    """
+    del app
+    owners: dict[tuple[str, str], str] = {}
+    for mount in ordered_mounts():
+        prefix = settings.API_V1_STR if mount.versioned else ""
+        _collect(resolve_router(mount.router).routes, prefix, owners)
     return owners
 
 
 def is_denied(method: str, path: str, owners: dict[tuple[str, str], str]) -> bool:
+    owner = owners.get((method.upper(), path))
     return bool(
-        EXTRA_DENIED_RE.search(path)
-        or owners.get((method.upper(), path), "") in outbound_domains()
+        EXTRA_DENIED_RE.search(path) or owner is None or owner in outbound_domains()
     )
 
 
