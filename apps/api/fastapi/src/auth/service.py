@@ -313,12 +313,19 @@ PROFILE_AUDIT_FIELDS = ("first_name", "middle_name", "last_name", "title")
 
 
 async def _lock_for_edit(session: AsyncSession, user: User) -> None:
-    """Take the account row lock deletion takes, re-read the edited fields, and refuse
+    """Take the account row lock deletion takes, re-read the edited fields (the date of birth too, so a staff
+    correction made while this edit waited is not overwritten), and refuse
     an account anonymised while this edit waited (#2906), so no edit commits clear
     values after the redaction."""
     await session.refresh(
         user,
-        attribute_names=["username", "email", *PROFILE_AUDIT_FIELDS],
+        attribute_names=[
+            "username",
+            "email",
+            "date_of_birth",
+            "date_of_birth_ever_set",
+            *PROFILE_AUDIT_FIELDS,
+        ],
         with_for_update=True,
     )
     if placeholders.is_placeholder_username(user.username):
