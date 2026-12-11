@@ -41,5 +41,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.execute("DROP TABLE IF EXISTS contractor_sites")
-    op.execute("ALTER TABLE sites DROP COLUMN IF EXISTS client_organisation_id")
+    # Retained data: the site clients and contractor links decide who reads what.
+    raise NotImplementedError("Site clients and contractor links are retained data")
