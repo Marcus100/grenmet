@@ -390,6 +390,63 @@ describe("proxy content security policy (nonce, #2348)", () => {
     );
   });
 
+  it("leaves the caching of route handlers alone, signed in or not (#3462)", async () => {
+    for (const path of [
+      "/files/0b9f6f55",
+      "/studio-manifest.webmanifest",
+      "/robots.txt",
+      "/sitemap.xml",
+      "/llms.txt",
+      "/sea-salt/booking/tok/ics",
+      "/csp-report",
+      "/api/health",
+      "/studio-icons/icon-192.png",
+      "/studio-icons/apple-touch-icon.png",
+    ]) {
+      for (const cookie of [undefined, "bookings_session=abc"]) {
+        const response = await production(path, cookie);
+        expect(response.headers.get("cache-control"), path).toBeNull();
+        expect(
+          response.headers.get("content-security-policy-report-only"),
+          path
+        ).toBeTruthy();
+      }
+    }
+  });
+
+  it("treats a dotted signed-token page and a business named ics as documents", async () => {
+    for (const path of [
+      "/reminders/stop/v1.0a1b2c.1790000000.tag9",
+      "/waitlist/leave/v1.0a1b2c.1790000000.tag9",
+      "/sea-salt/booking/v1.0a1b2c.1790000000.tag9",
+      "/ics",
+      "/ics/booking/tok",
+      "/sea-salt/booking/tok/ics/extra",
+      "/Not-A-Slug/booking/tok/ics",
+      "/studio-icons",
+      "/studio-icons/sub/icon.png",
+    ]) {
+      const guest = await production(path);
+      expect(guest.headers.get("cache-control"), path).toContain(
+        "no-transform"
+      );
+      const signedIn = await production(path, "bookings_session=abc");
+      expect(signedIn.headers.get("cache-control"), path).toBe(
+        `${PRIVATE_NO_STORE}, no-transform`
+      );
+    }
+  });
+
+  it("keeps a studio page that looks like an ics path a document (#3489)", async () => {
+    const response = await production(
+      "/studio/booking/bookings/ics",
+      "bookings_session=abc"
+    );
+    expect(response.headers.get("cache-control")).toBe(
+      `${PRIVATE_NO_STORE}, no-transform`
+    );
+  });
+
   it("keeps a client fetch of sign-in a plain page, with the policy", async () => {
     const response = await production("/signin", undefined, { rsc: "1" });
     expect(response.headers.get("content-type")).toContain("text/plain");

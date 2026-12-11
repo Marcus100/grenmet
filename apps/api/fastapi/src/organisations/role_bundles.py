@@ -24,12 +24,14 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
         "events-manager": frozenset(
             {
                 "events.listings.manage",
+                "events.listings.cancel",
+                "events.listings.cancel_refund",
                 "events.door.scan",
                 "events.tickets.sell",
                 "events.settlement.view",
             }
         ),
-        "events-refunds": frozenset({"events.refunds.issue"}),
+        "events-refunds": frozenset({"events.refunds.issue", "events.orders.cancel"}),
         "events-team": frozenset({"events.team.manage"}),
         # Printix (ADR-0060 organiser amendment). The organiser sets up events; the
         # gate lead only makes and cancels gate codes on event night.
@@ -59,6 +61,8 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "incidents.incidents.write",
                 "incidents.incidents.private",
                 "incidents.incidents.manage",
+                "incidents.incidents.close",
+                "incidents.incidents.reopen",
                 "incidents.settings.manage",
             }
         ),
@@ -90,6 +94,10 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "safety.cases.read",
                 "safety.cases.write",
                 "safety.cases.approve",
+                "safety.risk.accept",
+                "safety.investigation.approve",
+                "safety.cases.close",
+                "safety.actions.verify",
                 "safety.settings.manage",
             }
         ),
@@ -104,9 +112,12 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         "events-till": ("Ticket seller", "Sell tickets at the till."),
         "events-manager": (
             "Events manager",
-            "Manage listings, scan and sell tickets, and view settlement.",
+            "Manage and cancel listings, scan and sell tickets, and view settlement.",
         ),
-        "events-refunds": ("Refunds", "Issue refunds on ticket sales."),
+        "events-refunds": (
+            "Refunds",
+            "Issue refunds on ticket sales and cancel orders.",
+        ),
         "events-team": ("Team manager", "Give and remove Events roles for others."),
         "ticketing-organiser": (
             "Organiser",
@@ -130,7 +141,7 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         ),
         "incidents-manager": (
             "Incident manager",
-            "Respond, close and reopen incidents, read private notes and set up categories.",
+            "Respond, close and reopen incidents (separate keys), read private notes and set up categories.",
         ),
         "aviationmet-forecaster": (
             "Met forecaster",
@@ -150,7 +161,7 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         ),
         "safety-manager": (
             "Safety manager",
-            "Accept risk, verify actions, close and reopen cases and set the risk grid.",
+            "Accept risk, approve investigations, verify actions, close and reopen cases and set the risk grid (each a separate key).",
         ),
     }
 )

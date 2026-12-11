@@ -52,7 +52,19 @@ DOMAIN = Domain(
         ),
         PermissionDef(
             "incidents.incidents.manage",
-            "Incidents: close and reopen incidents",
+            "Incidents: the former combined close and reopen key; no route checks it now, bundles still hold it",
+            binding="organisation",
+            entitlement="incidents",
+        ),
+        PermissionDef(
+            "incidents.incidents.close",
+            "Incidents: close incidents",
+            binding="organisation",
+            entitlement="incidents",
+        ),
+        PermissionDef(
+            "incidents.incidents.reopen",
+            "Incidents: reopen closed incidents",
             binding="organisation",
             entitlement="incidents",
         ),

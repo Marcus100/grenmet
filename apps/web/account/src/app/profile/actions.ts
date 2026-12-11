@@ -142,7 +142,7 @@ export async function savePhoneAction(
     };
   }
   revalidateProfilePages();
-  if (readField(formData, "onboarding")) redirect("/welcome?step=photo");
+  if (readField(formData, "onboarding")) redirect("/welcome?step=dob");
   redirect(
     values.phone ? "/profile?saved=phone" : "/profile?saved=phone-removed"
   );
@@ -198,6 +198,7 @@ export async function saveDateOfBirthAction(
     };
   }
   revalidateProfilePages();
+  if (readField(formData, "onboarding")) redirect("/welcome?step=photo");
   redirect(
     removing
       ? "/profile?saved=date-of-birth-removed"
