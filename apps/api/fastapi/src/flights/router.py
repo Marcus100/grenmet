@@ -8,8 +8,7 @@ from . import service
 from .schemas import FlightBoardResponse
 
 # The rows are batch-processed (a day old or more) and the poll runs every few
-# minutes, so a browser may keep an answer this long (#3259). The API host is
-# not cached at the Cloudflare edge (it is bypassed), so only browsers use it.
+# minutes, so a browser or the edge may keep an answer this long (#3259).
 BOARD_MAX_AGE_SECONDS = 300
 
 router = APIRouter(prefix="/flights", tags=["flights"])
