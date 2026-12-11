@@ -3,7 +3,11 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { requiredChecks } from "./promotion-checks.mjs";
-import { MERGE_GROUP_WORKFLOWS, queueVerified } from "./queue-verified.mjs";
+import {
+  MERGE_GROUP_WORKFLOWS,
+  queueGroupsAllGreen,
+  queueVerified,
+} from "./queue-verified.mjs";
 
 const SHA = "d".repeat(40);
 const RULESETS_TEXT = readFileSync(
@@ -11,17 +15,37 @@ const RULESETS_TEXT = readFileSync(
   "utf8"
 );
 const CHECKS = requiredChecks(JSON.parse(RULESETS_TEXT));
+
+/** The rulesets with a merge_queue rule on dev (the file has none until the queue is on). */
+function withQueue(strategy) {
+  const rulesets = JSON.parse(RULESETS_TEXT);
+  const list = Array.isArray(rulesets) ? rulesets : rulesets.rulesets;
+  const dev = list.find((ruleset) =>
+    ruleset.conditions?.ref_name?.include?.includes("refs/heads/dev")
+  );
+  dev.rules = dev.rules.filter((rule) => rule.type !== "merge_queue");
+  if (strategy)
+    dev.rules.push({
+      type: "merge_queue",
+      parameters: { grouping_strategy: strategy },
+    });
+  return JSON.stringify(rulesets);
+}
+const QUEUE_TEXT = withQueue("ALLGREEN");
+const ALL_GREEN = /ALLGREEN/u;
+const NAME_LINE = /^name: /mu;
 const NO_RUN = /no successful merge-queue run/u;
 
-const git = (args) => {
+const gitWith = (text) => (args) => {
   if (args[0] === "show" && args[1] === `${SHA}:infra/github/rulesets.json`)
-    return RULESETS_TEXT;
+    return text;
   throw new Error(`unexpected git ${args.join(" ")}`);
 };
+const git = gitWith(QUEUE_TEXT);
 
 /** The two GitHub lookups: workflow runs of the merge_group event, then check-runs. */
 function gh({
-  runs = MERGE_GROUP_WORKFLOWS.map((name) => [name, "success"]),
+  runs = MERGE_GROUP_WORKFLOWS.map((path) => [path, "success"]),
   checks = CHECKS.map(({ name, appId }) => [name, "success", appId]),
 } = {}) {
   return (args) => {
@@ -50,6 +74,20 @@ test("a commit the merge queue tested, with every required check green, is verif
   assert.equal(ask().verified, true);
 });
 
+test("the queue must group ALLGREEN, and the dev ruleset must have a queue rule", () => {
+  assert.equal(queueGroupsAllGreen(JSON.parse(QUEUE_TEXT)), true);
+  for (const text of [withQueue("HEADGREEN"), withQueue(null), RULESETS_TEXT]) {
+    const result = ask({ git: gitWith(text) });
+    assert.equal(result.verified, false);
+    assert.match(result.reason, ALL_GREEN);
+  }
+});
+
+test("runs are matched by workflow path, not by name", () => {
+  const renamed = MERGE_GROUP_WORKFLOWS.map(() => ["CI", "success"]);
+  assert.equal(ask({ gh: gh({ runs: renamed }) }).verified, false);
+});
+
 test("a commit with no merge-queue run (the queue is off) runs every check", () => {
   const result = ask({ gh: gh({ runs: [] }) });
   assert.equal(result.verified, false);
@@ -58,16 +96,16 @@ test("a commit with no merge-queue run (the queue is off) runs every check", () 
 
 test("a failed, cancelled or missing queue workflow runs every check", () => {
   for (const state of ["failure", "cancelled", "in_progress"]) {
-    const runs = MERGE_GROUP_WORKFLOWS.map((name, index) => [
-      name,
+    const runs = MERGE_GROUP_WORKFLOWS.map((path, index) => [
+      path,
       index === 0 ? state : "success",
     ]);
     const result = ask({ gh: gh({ runs }) });
     assert.equal(result.verified, false, state);
     assert.match(result.reason, NO_RUN);
   }
-  const missing = MERGE_GROUP_WORKFLOWS.slice(1).map((name) => [
-    name,
+  const missing = MERGE_GROUP_WORKFLOWS.slice(1).map((path) => [
+    path,
     "success",
   ]);
   assert.equal(ask({ gh: gh({ runs: missing }) }).verified, false);
@@ -95,18 +133,7 @@ test("a lookup error runs every check", () => {
   assert.equal(result.verified, false);
 });
 
-test("the workflow names match the workflows that run on merge_group", () => {
-  for (const [file, name] of [
-    ["ci-api.yml", "CI"],
-    ["ci-web.yml", "CI — Web Apps"],
-    ["ci-api-client.yml", "API Client Generation"],
-  ]) {
-    const source = readFileSync(`.github/workflows/${file}`, "utf8");
-    assert.ok(
-      source.startsWith(`name: ${name}\n`) ||
-        source.includes(`\nname: ${name}\n`),
-      file
-    );
-    assert.ok(MERGE_GROUP_WORKFLOWS.includes(name), name);
-  }
+test("the workflow paths are real workflow files", () => {
+  for (const path of MERGE_GROUP_WORKFLOWS)
+    assert.match(readFileSync(path, "utf8"), NAME_LINE, path);
 });

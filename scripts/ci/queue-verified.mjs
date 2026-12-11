@@ -12,6 +12,7 @@
 // Anything else (no merge-group run, so the queue is off or the commit landed
 // another way; a failed, missing or cancelled check; an API error) answers "not
 // verified" and the full suite runs: it fails towards running more, never fewer.
+// It also needs the dev ruleset to carry a merge_queue rule that groups ALLGREEN.
 // Until the merge queue is on, no commit has a merge_group run, so this is a no-op.
 
 import { execFileSync } from "node:child_process";
@@ -20,12 +21,28 @@ import { fileURLToPath } from "node:url";
 
 import { requiredChecks, verifyChecks } from "./promotion-checks.mjs";
 
-// The `name:` of every workflow that runs on merge_group and feeds a required check.
+// The file of every workflow that runs on merge_group and feeds a required check.
+// Runs are matched by `.path`, not by `name`, which a rename or a same-named
+// workflow would change.
 export const MERGE_GROUP_WORKFLOWS = [
-  "CI",
-  "CI — Web Apps",
-  "API Client Generation",
+  ".github/workflows/ci-api.yml",
+  ".github/workflows/ci-web.yml",
+  ".github/workflows/ci-api-client.yml",
 ];
+
+/**
+ * The queue only proves the landing commit when it groups ALLGREEN: with
+ * HEADGREEN a commit can land when only the group's head passed. Read from the
+ * dev ruleset of the commit itself; no merge_queue rule means not verified.
+ */
+export function queueGroupsAllGreen(rulesets) {
+  const list = Array.isArray(rulesets) ? rulesets : rulesets.rulesets;
+  const dev = list.find((ruleset) =>
+    ruleset.conditions?.ref_name?.include?.includes("refs/heads/dev")
+  );
+  const rule = dev?.rules.find((candidate) => candidate.type === "merge_queue");
+  return rule?.parameters?.grouping_strategy === "ALLGREEN";
+}
 
 export function queueVerified({ git, gh, repository, sha }) {
   try {
@@ -34,16 +51,16 @@ export function queueVerified({ git, gh, repository, sha }) {
       "--paginate",
       `repos/${repository}/actions/runs?head_sha=${sha}&event=merge_group&per_page=100`,
       "--jq",
-      ".workflow_runs[] | [.name, (.conclusion // .status)] | @tsv",
+      ".workflow_runs[] | [.path, (.conclusion // .status)] | @tsv",
     ])
       .split("\n")
       .filter(Boolean)
       .map((line) => line.split("\t"));
     const missing = MERGE_GROUP_WORKFLOWS.filter(
-      (name) =>
+      (path) =>
         !runs.some(
-          ([runName, conclusion]) =>
-            runName === name && conclusion === "success"
+          ([runPath, conclusion]) =>
+            runPath === path && conclusion === "success"
         )
     );
     if (missing.length)
@@ -53,6 +70,10 @@ export function queueVerified({ git, gh, repository, sha }) {
     const rulesets = JSON.parse(
       git(["show", `${sha}:infra/github/rulesets.json`])
     );
+    if (!queueGroupsAllGreen(rulesets))
+      throw new Error(
+        "the dev merge queue rule does not group ALLGREEN (or is absent)"
+      );
     verifyChecks(sha, requiredChecks(rulesets), gh, repository);
     return {
       verified: true,
