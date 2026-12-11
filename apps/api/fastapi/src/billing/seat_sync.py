@@ -16,9 +16,12 @@ email addresses.
 """
 
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Protocol
 
+import sentry_sdk
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -159,6 +162,18 @@ async def sync_target(gateway: SeatGateway, target: SeatTarget) -> bool | None:
     )
 
 
+@contextmanager
+def _organisation_log(organisation_id: str) -> Iterator[None]:
+    """Stamp log lines with one organisation. The Sentry ``org_id`` tag is set on a
+    throwaway scope, so it never leaks onto the run's final error for another one."""
+    with sentry_sdk.new_scope():
+        token = bind_organisation_id(organisation_id)
+        try:
+            yield
+        finally:
+            reset_organisation_id(token)
+
+
 async def reconcile_bookings_seats(
     session: AsyncSession, gateway: SeatGateway
 ) -> SeatSyncResult:
@@ -188,8 +203,7 @@ async def reconcile_bookings_seats(
             # The logging filter stamps every record with the bound organisation, so
             # the id is bound for the line as well as passed (a plain ``extra`` is overwritten
             # by "-" wherever the filter is installed).
-            token = bind_organisation_id(target.organisation_id)
-            try:
+            with _organisation_log(target.organisation_id):
                 logger.exception(
                     "Bookings seat sync failed; retried after a pause",
                     extra={
@@ -198,16 +212,13 @@ async def reconcile_bookings_seats(
                         "consecutive_failures": count,
                     },
                 )
-            finally:
-                reset_organisation_id(token)
             continue
         _failures.pop(key, None)
         if outcome is None:
             unconfigured += 1
         elif outcome:
             changed += 1
-            token = bind_organisation_id(target.organisation_id)
-            try:
+            with _organisation_log(target.organisation_id):
                 logger.info(
                     "Bookings seat quantity updated",
                     extra={
@@ -216,8 +227,6 @@ async def reconcile_bookings_seats(
                         "seats": extra_seats(target.staff_logins),
                     },
                 )
-            finally:
-                reset_organisation_id(token)
     return SeatSyncResult(
         checked=checked,
         changed=changed,

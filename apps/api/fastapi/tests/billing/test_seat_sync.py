@@ -474,7 +474,7 @@ async def test_the_job_does_nothing_while_switched_off_or_unconfigured(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    from src.billing import jobs
+    from src.bookings import jobs
 
     await _business(db_async, logins=3)
     calls: list[object] = []
