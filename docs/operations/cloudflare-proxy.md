@@ -659,6 +659,8 @@ order below.
      (`https://mbia.barrels.gd`), never the disallowed one's answer, and
      `cf-cache-status: MISS` then `HIT`.
   3. A second allowed origin, same `$T`: its own ACAO, not MBIA's.
-  **If any step fails, roll back at once:** `python3 scripts/production/cloudflare-cache-rules.py --environment production --remove --apply`
-  removes the managed rules (the storm rule included), or re-apply the previous
-  rules file from the commit before this change.
+  **If any step fails, roll back at once:** first re-apply the previous rules file
+  (the script from the commit before this change, `--environment production --apply`).
+  `python3 scripts/production/cloudflare-cache-rules.py --environment production --remove --apply`
+  also works but drops all five managed rules, so the default PDF and spreadsheet
+  caching returns until the rules are applied again.

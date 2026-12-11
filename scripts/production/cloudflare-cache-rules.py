@@ -96,7 +96,8 @@ def storm_expression(domain):
         present = f'any(lower(http.request.headers.names[*])[*] == "{name}")'
         if name == "origin":
             # The flight board is called from MBIA's browser, which always sends Origin: it
-            # is cached per Origin instead (the cache key below; the API sends Vary: Origin).
+            # is cached per Origin instead (the default cache key, which includes Origin; the API
+            # sends Vary: Origin).
             return f'({present} and not http.request.uri.path eq "{ORIGIN_KEYED_PATH}")'
         return present
 
