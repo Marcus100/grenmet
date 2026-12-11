@@ -460,12 +460,22 @@ def _dob_view(target: User) -> DateOfBirthStaffView:
     )
 
 
-async def _dob_target(session: SessionDep, actor: User, user_id: uuid.UUID) -> User:
+async def _dob_target(
+    session: SessionDep, actor: User, user_id: uuid.UUID, *, lock: bool = False
+) -> User:
+    """The person whose date of birth staff handle. ``lock`` takes the account row lock
+    account deletion takes and re-checks under it, so a deletion that committed after
+    the first read cannot leave a date on the anonymised row (#3485). Only the account
+    row is locked (no superuser rows), so no lock order is at stake."""
     if user_id == actor.id:
         raise AuthorizationError("Use your own profile for your own date of birth.")
     target = await session.get(User, user_id)
     if target is None or service.is_anonymised(target):
         raise NotFoundError("Person not found")
+    if lock:
+        await session.refresh(target, with_for_update=True)
+        if service.is_anonymised(target):
+            raise NotFoundError("Person not found")
     if target.is_superuser and not actor.is_superuser:
         raise AuthorizationError(ERROR_INSUFFICIENT_PRIVILEGES)
     return target
@@ -556,7 +566,7 @@ async def admin_set_date_of_birth(
         current_user=current_user, permission_key="user.date_of_birth.override"
     )
     await step_up.require_step_up(session, current_user, token)
-    target = await _dob_target(session, current_user, user_id)
+    target = await _dob_target(session, current_user, user_id, lock=True)
     await dob.staff_set(
         session=session,
         actor=current_user,
