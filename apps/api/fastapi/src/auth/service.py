@@ -438,13 +438,12 @@ async def redact_account_edit_audit(
     return count
 
 
-#: The phone history the HR audit keeps under the employee entity (#3532):
-#: ``account_contact`` rows hold the account number (``User.contact_phone``) and
-#: ``user_profile`` rows hold the profile phone, next to fields (date of birth,
-#: emergency contact) that are not touched here.
+#: The account phone history the HR audit keeps under the employee entity (#3532):
+#: ``account_contact`` rows hold ``User.contact_phone``. The profile phone, emergency
+#: contact, date of birth and address history are redacted by HR's own deletion step
+#: (``src/hr/account_deletion.py``), which knows which of them the deletion cleared.
 PHONE_AUDIT_FIELDS = {
     "account_contact": frozenset({"contact_phone"}),
-    "user_profile": frozenset({"phone"}),
 }
 
 
@@ -453,7 +452,7 @@ async def redact_phone_audit(session: AsyncSession, *, user_id: uuid.UUID) -> in
 
     Same rule as the name rows: the rows, fields, actions, actors and times stay, only
     the numbers become ``[redacted]``. Other changes inside the same row (a
-    ``user_profile`` edit that also changed a date of birth) are left as they are, and
+    row with other changes) are left as they are, and
     other people's rows are never selected. Idempotent, and run in the deletion's
     transaction."""
     from src.audit.models import AuditEntry
