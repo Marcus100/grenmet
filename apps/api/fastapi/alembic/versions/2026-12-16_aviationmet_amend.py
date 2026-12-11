@@ -11,7 +11,7 @@ writes ``superseded`` or ``discarded``), so it is declared as the contract step 
 that expand, dated after it. The DROP and ADD run in one transaction on a small table.
 
 Revision ID: aviationmetamend20261210
-Revises: capcancelexpire20261210
+Revises: capactionsplits20261211
 """
 
 import sqlalchemy as sa
@@ -19,7 +19,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "aviationmetamend20261210"
-down_revision = "capcancelexpire20261210"
+down_revision = "capactionsplits20261211"
 branch_labels = None
 depends_on = None
 CONTRACT = {"expand_revision": "aviationmet20261209", "contract_after": "2026-12-16"}
@@ -80,13 +80,14 @@ def downgrade() -> None:
         schema=SCHEMA,
         type_="check",
     )
-    # A superseded warning was issued and a discarded one never was; put each back
-    # before narrowing the check.
+    # A superseded warning was issued, so it ends as 'expired'. A discarded draft was
+    # abandoned on purpose; 'cancelled' is the terminal status the old shape has for
+    # that, and mapping it back to 'draft' would resurrect it as a live draft.
     op.execute(
         "UPDATE aviationmet.warning SET status = 'expired' WHERE status = 'superseded'"
     )
     op.execute(
-        "UPDATE aviationmet.warning SET status = 'draft' WHERE status = 'discarded'"
+        "UPDATE aviationmet.warning SET status = 'cancelled' WHERE status = 'discarded'"
     )
     op.drop_constraint(
         op.f("warning_status_check"), "warning", schema=SCHEMA, type_="check"
