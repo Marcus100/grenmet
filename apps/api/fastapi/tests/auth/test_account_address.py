@@ -4,12 +4,13 @@ Own data only, saved as a whole, audited like the other profile edits, cleared w
 the account is deleted, and refused on a deleted account.
 """
 
+from collections.abc import Mapping
 from datetime import timedelta
 
 import httpx
 import pytest
 from sqlalchemy import select, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from src.audit.models import AuditEntry
 from src.auth import service, superuser_invitation
@@ -156,7 +157,7 @@ async def test_an_address_edit_is_audited_without_any_address_text(
             ).all()
         )
 
-    async def save(address: dict[str, object] | None) -> None:
+    async def save(address: Mapping[str, object] | None) -> None:
         await service.update_account_profile(
             session=db_async,
             user=user,
@@ -249,10 +250,12 @@ async def test_deletion_clears_personal_columns_written_after_it_loaded_the_row(
     user_id = user.id
     real = superuser_invitation.guard_last_superuser
 
-    async def late_write(session: AsyncSession, **kwargs: object) -> object:
+    async def late_write(session: AsyncSession, *, target: User) -> None:
         # Another session commits after the deletion loaded the row and before it
         # takes the row lock (which re-reads the username columns only).
-        async with session.bind.connect() as other:  # type: ignore[union-attr]
+        bind = session.bind
+        assert isinstance(bind, AsyncEngine)
+        async with bind.connect() as other:
             await other.execute(
                 update(User)
                 .where(User.id == user_id)
@@ -266,7 +269,7 @@ async def test_deletion_clears_personal_columns_written_after_it_loaded_the_row(
                 )
             )
             await other.commit()
-        return await real(session, **kwargs)
+        await real(session, target=target)
 
     monkeypatch.setattr(superuser_invitation, "guard_last_superuser", late_write)
 

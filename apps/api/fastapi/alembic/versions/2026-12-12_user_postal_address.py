@@ -5,7 +5,7 @@ country is always Grenada and is not stored. This is the address the person give
 the Barrels account; the HR employee address (``hr.user_address``) is separate.
 
 Revision ID: useraddress20261212
-Revises: capcancelexpire20261210
+Revises: capactionsplits20261211
 """
 
 import sqlalchemy as sa
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "useraddress20261212"
-down_revision = "capcancelexpire20261210"
+down_revision = "capactionsplits20261211"
 branch_labels = None
 depends_on = None
 
