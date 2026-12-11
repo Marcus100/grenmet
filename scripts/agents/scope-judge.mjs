@@ -18,25 +18,20 @@ import { spawnSync } from "node:child_process";
 import { readdirSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { GRENMET_REPO } from "../lib/repo.mjs";
+import { classifyPath } from "./review-gate.mjs";
 
 export const EXIT = { INSCOPE: 0, OUT: 1, USAGE: 2 };
 const DIGITS = /^\d+$/u;
 const PATH_TOKEN = /[\w.@-]+(?:\/[\w.@[\]-]+)+/gu;
 const WORD = /[a-z][a-z0-9_-]{2,}/gu;
-const NEWLINE = /\r?\n/u;
+const NUL = "\0";
 const LEADING_DOT_SLASH = /^\.?\//u;
 const SHOWN = 12;
 
-// Mirrors AGENTS.md "Enforcement files"; the merge hook stays authoritative.
-const OWNER_MERGE = [
-  /^\.github\//u,
-  /^\.husky\//u,
-  /^\.codex\//u,
-  /^\.claude\/(?:hooks|settings)/u,
-  /^package\.json$/u,
-  /^scripts\/(?:guardrails|agents|ci)\//u,
-  /^contract-checks\.json$/u,
-];
+// Owner-merge paths come from the merge hook itself through review-gate's
+// classifyPath, so this script can never drift from it. The sha is a placeholder:
+// classifyPath only asks the hook about a path, with every lookup injected.
+const PLACEHOLDER_SHA = "0".repeat(40);
 const SHARED = [
   /^apps\/api\/fastapi\/openapi\.json$/u,
   /^apps\/api\/fastapi\/alembic\//u,
@@ -69,7 +64,9 @@ export function areaOf(path) {
   return dot ? dot[1] : null;
 }
 
-export const isOwnerMerge = (path) => OWNER_MERGE.some((rx) => rx.test(path));
+/** True for a path the merge hook sends to the owner (enforcement or agent rules). */
+export const isOwnerMerge = (path, classify = classifyPath) =>
+  classify(path, PLACEHOLDER_SHA) !== "ordinary";
 
 /** Known names: api domains, web and pwa apps, packages (from the checkout). */
 export function listAreas(root = ".") {
@@ -250,14 +247,22 @@ export function run(
       ])
     );
     const labels = (issue.labels ?? []).map((l) => l.name ?? l).join(" ");
-    const files = git(["diff", "--name-only", `${opts.base}...${opts.branch}`])
-      .split(NEWLINE)
+    // -z keeps non-ASCII paths unquoted; --end-of-options stops a ref that
+    // starts with a dash from being read as an option.
+    const files = git([
+      "diff",
+      "-z",
+      "--name-only",
+      "--end-of-options",
+      `${opts.base}...${opts.branch}`,
+    ])
+      .split(NUL)
       .filter(Boolean);
     const result = judge({
       allow: opts.allow,
       files,
       issueText: [issue.title, issue.body ?? "", labels].join("\n"),
-      known: known ?? listAreas(),
+      known: known ?? listAreas(git(["rev-parse", "--show-toplevel"]).trim()),
     });
     out(opts.json ? JSON.stringify(result) : render(result, opts.issue));
     return result.verdict === "out-of-scope" ? EXIT.OUT : EXIT.INSCOPE;
