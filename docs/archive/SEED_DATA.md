@@ -1,5 +1,7 @@
 # Database Seeding Guide
 
+> Archived 2026-12-11: merged into the scripts README (it duplicated the seeding section); current source: [apps/api/fastapi/scripts/README.md](../../apps/api/fastapi/scripts/README.md).
+
 This guide explains how to use the database seeding scripts.
 
 ## Overview
