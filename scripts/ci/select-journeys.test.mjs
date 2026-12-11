@@ -84,3 +84,14 @@ test("the select step runs under bash so a failed file list fails the step", () 
   const step = workflow.slice(workflow.indexOf("id: journeys"));
   assert.ok(step.slice(0, step.indexOf("run: |")).includes("shell: bash"));
 });
+
+test("an app with no @smoke journey passes instead of failing the pull request", () => {
+  const workflow = readFileSync(".github/workflows/e2e.yml", "utf8");
+  const values = [...workflow.matchAll(/SMOKE_ARGS: (.*)/gu)].map(
+    (match) => match[1]
+  );
+  assert.ok(values.length > 0);
+  for (const value of values) {
+    assert.ok(value.includes("--grep @smoke --pass-with-no-tests"), value);
+  }
+});
