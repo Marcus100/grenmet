@@ -1178,7 +1178,7 @@
           "users"
         ],
         "summary": "Update my profile",
-        "description": "Save the signed-in person's own title, first name, middle name, last name and phone number, optional date of birth and optional postal address in Grenada. A field left out is not changed. The title is one of the HR profile's honorifics (MR, MRS, MS, MISS, DR); the middle name is at most 100 characters. The phone number is a contact detail: it is normalised to E.164, nothing is sent, and it is not a sign-in factor; a blank or null phone removes it. The date of birth is optional: once set it can only be moved later or removed; an earlier date, or adding one again after removal, is refused with 403 (Barrels support can do both). Null removes it. The address (line 1, optional line 2, town or village, parish) is saved as a whole; null removes it. Accepts an account token or the account app's session.",
+        "description": "Save the signed-in person's own title, first name, middle name, last name and phone number, optional date of birth and optional postal address in Grenada. A field left out is not changed. The title is one of the HR profile's honorifics (MR, MRS, MS, MISS, DR); the middle name is at most 100 characters. The phone number is a contact detail: it is normalised to E.164, nothing is sent, and it is not a sign-in factor; a blank or null phone removes it. The date of birth is optional: once set it can only be moved later or removed; an earlier date, or adding one again after removal, is refused with 403 (Barrels support can do both). Null removes it. The address (line 1, optional line 2, town or village, parish) is saved as a whole; null removes it. The preferred name (at most 100 characters; blank or null removes it) is what the account app greets the person by. `onboarding_skipped` true records that the profile set-up was skipped, on every device. Accepts an account token or the account app's session.",
         "operationId": "authUpdateMyProfile",
         "requestBody": {
           "content": {
@@ -101733,6 +101733,22 @@
                 "type": "null"
               }
             ]
+          },
+          "preferred_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Name"
+          },
+          "onboarding_skipped": {
+            "type": "boolean",
+            "title": "Onboarding Skipped",
+            "default": false
           }
         },
         "type": "object",
@@ -101829,6 +101845,31 @@
               }
             ],
             "description": "Optional postal address in Grenada, saved as a whole. Null removes it. Only the person reads it back; the audit log records that it changed, never what it said."
+          },
+          "preferred_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Name",
+            "description": "Optional: what the account app greets the person by. Blank or null removes it."
+          },
+          "onboarding_skipped": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Onboarding Skipped",
+            "description": "True records that the person skipped the profile set-up, on every device; false brings it back. Null leaves it unchanged."
           }
         },
         "additionalProperties": false,

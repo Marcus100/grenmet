@@ -272,6 +272,8 @@ def _account_profile(user: User) -> AccountProfilePublic:
         kid_safe_defaults=dob.kid_safe_defaults(user),
         date_of_birth_ever_set=user.date_of_birth_ever_set,
         address=_own_address(user),
+        preferred_name=user.preferred_name,
+        onboarding_skipped=user.onboarding_skipped_at is not None,
     )
 
 
@@ -307,7 +309,9 @@ async def read_my_profile(*, current_user: OwnAccountUser) -> Any:
         "can only be moved later or removed; an earlier date, or adding one again "
         "after removal, is refused with 403 (Barrels support can do both). Null "
         "removes it. The address (line 1, optional line 2, town or village, parish) "
-        "is saved as a whole; null removes it. "
+        "is saved as a whole; null removes it. The preferred name (at most 100 characters; "
+        "blank or null removes it) is what the account app greets the person by. "
+        "`onboarding_skipped` true records that the profile set-up was skipped, on every device. "
         "Accepts an account token or the account app's session."
     ),
     responses={
