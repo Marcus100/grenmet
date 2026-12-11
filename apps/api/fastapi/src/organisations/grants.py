@@ -20,9 +20,10 @@ import uuid
 from collections.abc import Collection
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
 
 from sqlalchemy import ColumnElement, false, func, not_, or_, select, text
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -327,7 +328,7 @@ async def ensure_default_grants(
                 "now": utc_now(),
             },
         )
-        written += result.rowcount or 0
+        written += cast(CursorResult[Any], result).rowcount or 0
     await session.flush()
     return written
 
