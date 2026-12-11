@@ -189,6 +189,48 @@ export function recomputeTier(number, changedFiles) {
   }
 }
 
+/**
+ * Parses `git log --first-parent --format=%H%x09%P%x09%s` lines.
+ */
+export function parseFirstParent(logLines) {
+  return logLines.map((line) => {
+    const [sha = "", parents = "", ...rest] = line.split("\t");
+    return {
+      sha,
+      parents: parents.split(" ").filter(Boolean).length,
+      subject: rest.join("\t"),
+    };
+  });
+}
+
+/**
+ * Returns the commits that are not a real merge of a PR: fewer than two
+ * parents (a squash or rebase, whatever its subject says) or a subject that is
+ * not `Merge pull request #N from`. Such a commit was never tier-checked
+ * (#3449). The merge-queue form has the same subject and two parents.
+ */
+export function unrecognisedCommits(commits) {
+  return commits.filter(
+    (commit) => commit.parents < 2 || !MERGE_SUBJECT.test(commit.subject)
+  );
+}
+
+/**
+ * Checks each commit's PR number against GitHub: the PR must be MERGED and its
+ * merge commit must be this very commit, so a crafted subject naming another
+ * PR is refused. Returns the commits that fail.
+ */
+export function mismatchedMerges(commits, prs) {
+  return commits.filter((commit) => {
+    const number = pullNumbers([commit.subject])[0];
+    const pr = prs.get(number);
+    return pr?.state !== "MERGED" || pr.mergeCommit?.oid !== commit.sha;
+  });
+}
+
+const describeCommit = (commit) =>
+  `${commit.sha.slice(0, 9)} ${commit.subject}`;
+
 export function buildBody({ date, sha, pulls, migrations, unlistedCommits }) {
   const missing = missingSecurityReview(pulls);
   const described = pulls.map(describePull);
@@ -331,23 +373,45 @@ function plan({ waitForCi = false } = {}) {
   }
   if (ci.length > 0) {
     const waited = waitForCi && onlyPending(ci) ? " after waiting" : "";
-    return { skip: `dev CI is not green${waited}.\n- ${ci.join("\n- ")}` };
+    return {
+      skip: `dev CI is not green${waited}.\n- ${ci.join("\n- ")}`,
+      disarm: !onlyPending(ci),
+    };
   }
   const total = Number(git(["rev-list", "--count", range]));
-  const pulls = pullNumbers(
-    lines(git(["log", "--merges", "--format=%s", range]))
-  ).map((number) => {
-    const pr = JSON.parse(
-      gh([
-        "pr",
-        "view",
-        String(number),
-        "--json",
-        "number,title,labels,body,headRefOid,changedFiles",
-      ])
-    );
-    return { ...pr, computedTier: recomputeTier(number, pr.changedFiles) };
-  });
+  const commits = parseFirstParent(
+    lines(git(["log", "--first-parent", "--format=%H%x09%P%x09%s", range]))
+  );
+  const odd = unrecognisedCommits(commits);
+  if (odd.length > 0) {
+    return {
+      disarm: true,
+      skip: `Refusing to arm: ${odd.length} first-parent commit(s) on dev are not a two-parent "Merge pull request #N from" merge, so their PR tier was not checked. Only merge commits are allowed on dev; the owner decides.\n- ${odd.map(describeCommit).join("\n- ")}`,
+    };
+  }
+  const fetched = new Map();
+  const pulls = pullNumbers(commits.map((commit) => commit.subject)).map(
+    (number) => {
+      const pr = JSON.parse(
+        gh([
+          "pr",
+          "view",
+          String(number),
+          "--json",
+          "number,title,labels,body,headRefOid,changedFiles,state,mergeCommit",
+        ])
+      );
+      fetched.set(number, pr);
+      return { ...pr, computedTier: recomputeTier(number, pr.changedFiles) };
+    }
+  );
+  const wrong = mismatchedMerges(commits, fetched);
+  if (wrong.length > 0) {
+    return {
+      disarm: true,
+      skip: `Refusing to arm: ${wrong.length} commit(s) name a pull request that is not merged by that commit.\n- ${wrong.map(describeCommit).join("\n- ")}`,
+    };
+  }
   const migrations = migrationsFromDiff(
     lines(
       git([
@@ -387,6 +451,30 @@ function disableAuto(number) {
     throw new Error(
       `Auto-merge is STILL armed on PR #${number}; disable it by hand now.`
     );
+  }
+}
+
+/** A skipped run must leave nothing armed on an existing promotion PR. */
+function disarmOpenPromotion() {
+  if (process.env.DRY_RUN === "true") {
+    return;
+  }
+  const open = JSON.parse(
+    gh([
+      "pr",
+      "list",
+      "--base",
+      BASE,
+      "--head",
+      HEAD,
+      "--state",
+      "open",
+      "--json",
+      "number",
+    ])
+  );
+  for (const { number } of open) {
+    disableAuto(number);
   }
 }
 
@@ -459,6 +547,9 @@ function main() {
   const first = plan({ waitForCi: true });
   if (first.skip) {
     summary(`Promotion skipped: ${first.skip}`);
+    if (first.disarm) {
+      disarmOpenPromotion();
+    }
     return;
   }
   if (process.env.DRY_RUN === "true") {
