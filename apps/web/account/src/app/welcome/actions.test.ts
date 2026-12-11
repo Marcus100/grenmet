@@ -27,7 +27,13 @@ describe("finishOnboardingAction", () => {
     expect(set).toHaveBeenCalledWith(
       "account_onboarding_done",
       "1",
-      expect.objectContaining({ httpOnly: true, path: "/", sameSite: "lax" })
+      expect.objectContaining({
+        httpOnly: true,
+        maxAge: 31_536_000,
+        path: "/",
+        sameSite: "lax",
+        secure: false,
+      })
     );
   });
 });

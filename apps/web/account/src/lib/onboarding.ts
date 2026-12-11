@@ -24,6 +24,21 @@ export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 export const ONBOARDING_COOKIE = "account_onboarding_done";
 export const ONBOARDING_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
+/**
+ * Attributes of the cookie: host-only, HttpOnly, Secure in production. The
+ * `__Host-` prefix is not used: it requires Secure, which breaks the http dev
+ * host, and the session cookie (`ACCOUNT_SESSION_COOKIE_NAME`) is plain too.
+ */
+export function onboardingCookieOptions(production: boolean) {
+  return {
+    httpOnly: true,
+    maxAge: ONBOARDING_COOKIE_MAX_AGE,
+    path: "/",
+    sameSite: "lax" as const,
+    secure: production,
+  };
+}
+
 export const ONBOARDING_PATH = "/welcome";
 
 export function onboardingHref(step: OnboardingStep): Route {
