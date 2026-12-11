@@ -1609,6 +1609,20 @@ export type { AviationIssue } from "./AviationIssue.js";
 export type { AviationIssuePropertiesSeverityEnum } from "./AviationIssuePropertiesSeverityEnum.js";
 export { aviationIssuePropertiesSeverityEnum } from "./AviationIssuePropertiesSeverityEnum.js";
 export type {
+  AviationmetAmendWarningHeaders,
+  AviationmetAmendWarningOptions,
+  AviationmetAmendWarningPath,
+  AviationmetAmendWarningResponse,
+  AviationmetAmendWarningResponses,
+  AviationmetAmendWarningStatus201,
+  AviationmetAmendWarningStatus400,
+  AviationmetAmendWarningStatus401,
+  AviationmetAmendWarningStatus403,
+  AviationmetAmendWarningStatus404,
+  AviationmetAmendWarningStatus409,
+  AviationmetAmendWarningStatus422,
+} from "./AviationmetAmendWarning.js";
+export type {
   AviationmetCancelWarningBody,
   AviationmetCancelWarningHeaders,
   AviationmetCancelWarningOptions,

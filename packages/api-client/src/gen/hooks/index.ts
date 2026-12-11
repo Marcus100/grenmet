@@ -659,6 +659,11 @@ export {
   useAuthUpdateUserMe,
 } from "./useAuthUpdateUserMe.js";
 export {
+  aviationmetAmendWarningMutationKey,
+  aviationmetAmendWarningMutationOptions,
+  useAviationmetAmendWarning,
+} from "./useAviationmetAmendWarning.js";
+export {
   aviationmetCancelWarningMutationKey,
   aviationmetCancelWarningMutationOptions,
   useAviationmetCancelWarning,

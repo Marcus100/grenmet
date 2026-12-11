@@ -11,4 +11,5 @@ export const warningStatusSchema = z.enum([
   "issued",
   "cancelled",
   "expired",
+  "superseded",
 ]);

@@ -1549,6 +1549,21 @@ export { aviationHistorySchema } from "./aviationHistorySchema.js";
 export { aviationIssuePropertiesSeverityEnumSchema } from "./aviationIssuePropertiesSeverityEnumSchema.js";
 export { aviationIssueSchema } from "./aviationIssueSchema.js";
 export {
+  aviationmetAmendWarningErrorSchema,
+  aviationmetAmendWarningHeadersSchema,
+  aviationmetAmendWarningHeaderXBarrelsOrganisationSchema,
+  aviationmetAmendWarningPathSchema,
+  aviationmetAmendWarningPathWarningIdSchema,
+  aviationmetAmendWarningResponseSchema,
+  aviationmetAmendWarningStatus201Schema,
+  aviationmetAmendWarningStatus400Schema,
+  aviationmetAmendWarningStatus401Schema,
+  aviationmetAmendWarningStatus403Schema,
+  aviationmetAmendWarningStatus404Schema,
+  aviationmetAmendWarningStatus409Schema,
+  aviationmetAmendWarningStatus422Schema,
+} from "./aviationmetAmendWarningSchema.js";
+export {
   aviationmetCancelWarningBodySchema,
   aviationmetCancelWarningErrorSchema,
   aviationmetCancelWarningHeadersSchema,

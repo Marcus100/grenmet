@@ -39,6 +39,7 @@ export type WarningDetail = {
    */
   valid_to: string;
   status: WarningStatus;
+  supersedes_id: string | null;
   revision: number;
   sequence: number | null;
   text: string;

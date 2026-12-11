@@ -1,8 +1,9 @@
 """The moves of a warning's status (ADR-0079). Every status write is here.
 
 Draft to checked (a second person has read it), checked to issued (sent), issued
-to cancelled (withdrawn early) or expired (``valid_to`` passed). Nothing goes
-back: a changed warning is a new draft. The row lock taken in ``service.py``
+to cancelled (withdrawn early), expired (``valid_to`` passed) or superseded (an
+amendment of it was issued). Nothing goes back: a changed warning is a new draft;
+amending an issued one drafts a new warning that supersedes it. The row lock taken in ``service.py``
 settles concurrent moves; this guard refuses the moves that are never allowed and
 holds the two-person rule.
 """
@@ -18,10 +19,15 @@ WARNING_TRANSITIONS: dict[str, frozenset[str]] = {
     WarningStatus.DRAFT.value: frozenset({WarningStatus.CHECKED.value}),
     WarningStatus.CHECKED.value: frozenset({WarningStatus.ISSUED.value}),
     WarningStatus.ISSUED.value: frozenset(
-        {WarningStatus.CANCELLED.value, WarningStatus.EXPIRED.value}
+        {
+            WarningStatus.CANCELLED.value,
+            WarningStatus.EXPIRED.value,
+            WarningStatus.SUPERSEDED.value,
+        }
     ),
     WarningStatus.CANCELLED.value: frozenset(),
     WarningStatus.EXPIRED.value: frozenset(),
+    WarningStatus.SUPERSEDED.value: frozenset(),
 }
 
 _REFUSALS: dict[WarningStatus, str] = {
@@ -30,6 +36,7 @@ _REFUSALS: dict[WarningStatus, str] = {
     WarningStatus.ISSUED: "Only a checked warning can be issued",
     WarningStatus.CANCELLED: "Only an issued warning can be cancelled",
     WarningStatus.EXPIRED: "Only an issued warning can expire",
+    WarningStatus.SUPERSEDED: "Only an issued warning can be superseded",
 }
 
 
@@ -77,3 +84,9 @@ def cancel_warning(
 def expire_warning(warning: AviationWarning) -> None:
     _require_move(warning, WarningStatus.EXPIRED)
     warning.status = WarningStatus.EXPIRED.value
+
+
+def supersede_warning(warning: AviationWarning) -> None:
+    """The warning an issued amendment replaces."""
+    _require_move(warning, WarningStatus.SUPERSEDED)
+    warning.status = WarningStatus.SUPERSEDED.value

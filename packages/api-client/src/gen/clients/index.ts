@@ -130,6 +130,7 @@ export { authUpdateRole } from "./authUpdateRole.js";
 export { authUpdateRoleAssignment } from "./authUpdateRoleAssignment.js";
 export { authUpdateUser } from "./authUpdateUser.js";
 export { authUpdateUserMe } from "./authUpdateUserMe.js";
+export { aviationmetAmendWarning } from "./aviationmetAmendWarning.js";
 export { aviationmetCancelWarning } from "./aviationmetCancelWarning.js";
 export { aviationmetCheckWarning } from "./aviationmetCheckWarning.js";
 export { aviationmetCreateWarning } from "./aviationmetCreateWarning.js";

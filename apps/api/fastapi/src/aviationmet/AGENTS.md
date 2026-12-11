@@ -10,7 +10,7 @@ processes it. Module notes and what is not built yet: `__init__.py`.
 - Routes in the `org` zone only (`/aviationmet/org/warnings`; `/aviationmet/org/access/me` lists the caller's own `aviationmet.*` keys for the desk), each behind one
   `aviationmet.warnings.*` organisation key declared in `register.py`. No
   superuser bypass, no API keys: the product is in `entitlements.NO_API_KEY_PRODUCTS`.
-- Cooperates by six integration events (`aviationmet.{aerodrome,wind_shear}_warning_{issued,cancelled,expired}`,
+- Cooperates by eight integration events (`aviationmet.{aerodrome,wind_shear}_warning_{issued,cancelled,expired,amended}`,
   declared in `register.py`, published by `events.py`) and stored ids; never imports
   another product (ADR-0077).
 
@@ -28,12 +28,20 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   ahead (`schemas.MAX_LEAD`) and at most 10 minutes ago (`schemas.PAST_TOLERANCE`); times need a zone. Check and issue refuse a warning
   whose validity has ended. An issued warning that has ended is not cancelled; the
   worker job `expire_warnings` (every five minutes) moves it to `expired`.
+- **Amendment** (`POST .../amend`, key `aviationmet.warnings.amend`, held by every
+  bundle that holds issue; a test enforces it): only an issued warning that has not
+  ended; it creates a draft copy (`supersedes_id`) owned by the caller, one open
+  amendment per warning (409; a partial unique index backs it), kind and aerodrome fixed.
+  Check and issue are unchanged (two-person rule). Issuing it locks the amendment, then
+  the old warning, marks the old `superseded` and publishes `…_amended` (key
+  `<new id>:amend`, `supersedes_id` in the payload) instead of `…_issued`; if the old
+  warning was cancelled or expired meanwhile the issue is a 409.
 - **Cancel has its own key** (`aviationmet.warnings.cancel`), separate from issue.
   Every default bundle holding issue also holds cancel (a test enforces it), so a
   false warning is always cancellable; a custom role with issue only cannot cancel.
 - **Issue and cancel** each write one `transmission` row and publish one
   `aviationmet.*` integration event in the caller's transaction (expiry publishes
-  the `_expired` event); the key is `<warning id>:<issue|cancel|expire>`,
+  the `_expired` event); the key is `<warning id>:<issue|cancel|expire|amend>`,
   so a repeat adds nothing. Nothing consumes them yet, so no outbox row exists. The text as sent is kept on the warning.
 - **Transmission log is insert only:** a database trigger refuses UPDATE and DELETE,
   and its foreign keys restrict. Test cleanup lifts the trigger in `tests/conftest.py`.
