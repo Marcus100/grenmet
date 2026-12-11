@@ -225,6 +225,21 @@ class Visit(JanitorialModel):
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class ShiftClockIn(JanitorialModel):
+    """A cleaner's clock-in on one shift assignment; the time is the database clock."""
+
+    __tablename__ = "shift_clock_ins"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    shift_assignment_id: Mapped[UUID] = mapped_column(
+        ForeignKey("shift_assignments.id"), unique=True
+    )
+    staff_id: Mapped[UUID] = mapped_column(ForeignKey("staff.id"))
+    idempotency_key: Mapped[str | None] = mapped_column(Text)
+    clocked_in_at: Mapped[datetime] = _now()
+    #: The phone's clock, kept as evidence only.
+    device_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class Problem(JanitorialModel):
     """A problem at an area, from a cleaner or through the area's public QR label."""
 
