@@ -140,8 +140,7 @@ test("a person adds a passkey, signs in with it, renames it, removes it and stil
     // 5. The emailed code still signs in.
     await context.clearCookies();
     await signInWithCode(page, mailbox, email, true);
-    await expect(page).not.toHaveURL(/\/code/u);
-    await expect(page).not.toHaveURL(`${AUTH_ORIGIN}/`);
+    await expect(page).toHaveURL(ACCOUNT_STUB);
   } finally {
     await authenticator.remove();
   }
