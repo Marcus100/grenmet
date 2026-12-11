@@ -208,13 +208,23 @@ async def cancel_event(
     # Staff need events.ops.refunds (events.ops.listings alone must not move
     # money); members need events.listings.cancel_refund (#3505).
     async def refund_gate() -> None:
+        key = "events.ops.refunds" if org.is_staff else CANCEL_REFUND_KEY
         if org.is_staff:
-            allowed = await has_staff_access(session, org.user, "events.ops.refunds")
+            allowed = await has_staff_access(session, org.user, key)
         else:
             allowed = org.membership is not None and await grants.has_org_permission(
-                session, membership=org.membership, permission_key=CANCEL_REFUND_KEY
+                session, membership=org.membership, permission_key=key
             )
         if not allowed:
+            logger.warning(
+                "Organisation permission denied",
+                extra={
+                    "user_id": str(org.user.id),
+                    "organisation_id": org.organisation_id,
+                    "event_id": str(listing_id),
+                    "permission_key": key,
+                },
+            )
             raise OrganisationPermissionError()
 
     async with org_orders.conflict_on_deadlock(session):
@@ -224,7 +234,7 @@ async def cancel_event(
             org.organisation_id,
             listing_id,
             body.refund,
-            refund_gate,
+            refund_gate=refund_gate,
         )
 
 

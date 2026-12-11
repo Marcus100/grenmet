@@ -1,6 +1,9 @@
 """Cancelling an order or an event has its own key, split from refunds and
 listings (#3424). Organisation keys: no migration, bundles carry both."""
 
+import inspect
+import logging
+import uuid
 from types import MappingProxyType
 from typing import Any
 
@@ -211,3 +214,54 @@ async def test_paid_money_is_read_after_the_listing_lock(
         )
     assert response.status_code == 200, response.text
     assert calls.index("lock") < calls.index("check")
+
+
+def test_cancel_for_organisation_requires_the_refund_gate() -> None:
+    parameter = inspect.signature(
+        cancellation.cancel_event_for_organisation
+    ).parameters["refund_gate"]
+    assert parameter.kind is inspect.Parameter.KEYWORD_ONLY
+    assert parameter.default is inspect.Parameter.empty
+
+
+@pytest.mark.asyncio
+async def test_cancel_for_organisation_without_the_gate_is_a_type_error(
+    db_async: AsyncSession,
+) -> None:
+    call: Any = cancellation.cancel_event_for_organisation
+    with pytest.raises(TypeError):
+        await call(db_async, None, "org", uuid.uuid4(), "none")
+
+
+@pytest.mark.asyncio
+async def test_refused_refund_gate_logs_a_denial_without_personal_data(
+    db_async: AsyncSession,
+    events_db: SessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    _bundles(monkeypatch)
+    shop = await _shop_with_events(db_async, events_db, allocation=10)
+    await _paid(db_async, shop)
+    cancel_only = await _member(db_async, shop, "test-event-cancel-only")
+    caplog.set_level(logging.WARNING)
+    async with await _desk() as client:
+        refused = await client.post(
+            f"{ORG}/events/{shop.listing_id}/cancel",
+            headers=headers_for(cancel_only, shop.organisation_id),
+            json={"confirm": True, "refund": "full"},
+        )
+    assert refused.status_code == 403, refused.text
+    records = [
+        r
+        for r in caplog.records
+        if r.getMessage() == "Organisation permission denied"
+        and getattr(r, "event_id", None) == str(shop.listing_id)
+    ]
+    assert len(records) == 1
+    record = records[0]
+    assert record.levelno == logging.WARNING
+    assert record.user_id == str(cancel_only.id)
+    assert record.organisation_id == shop.organisation_id
+    assert record.permission_key == "events.listings.cancel_refund"
+    assert cancel_only.email not in caplog.text
