@@ -1,6 +1,6 @@
 # Cloudflare storm cache runbook (GMS public site)
 
-**Status:** Active runbook — rules scripted, not yet applied  
+**Status:** Active runbook. The rules are scripted in `scripts/production/cloudflare-cache-rules.py` and were applied with the other cache rules (see the [proxy runbook](cloudflare-proxy.md) status); differences between the live zone and the script are tracked in #2941  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-11-15
 
