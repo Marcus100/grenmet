@@ -232,8 +232,9 @@ async def clock_in(
             return _clock_in(keyed, True)
     found = (
         await session.execute(
-            select(ShiftAssignment, ShiftPattern)
+            select(ShiftAssignment, ShiftPattern, Zone.active)
             .join(ShiftPattern, ShiftPattern.id == ShiftAssignment.shift_pattern_id)
+            .join(Zone, Zone.id == ShiftAssignment.zone_id)
             .where(
                 ShiftAssignment.id == assignment_id,
                 ShiftAssignment.staff_id == staff.id,
@@ -244,13 +245,14 @@ async def clock_in(
     ).first()
     if found is None:
         raise NotFoundError("Shift not found")
-    assignment, pattern = found
+    assignment, pattern, zone_active = found
     existing = await session.scalar(
         select(ShiftClockIn).where(ShiftClockIn.shift_assignment_id == assignment.id)
     )
     if existing is not None:
         return _clock_in(existing, True)
-    if not _shift_is_on(assignment, pattern, _now()):
+    # As for visits, a deactivated zone is no longer worked: refuse a new clock-in.
+    if not zone_active or not _shift_is_on(assignment, pattern, _now()):
         logger.warning(
             "Refused a clock-in outside the shift window",
             extra={"user_id": str(user.id)},
