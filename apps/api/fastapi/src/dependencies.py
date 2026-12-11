@@ -464,13 +464,29 @@ def require_global_permission(permission_key: str) -> Callable[..., Awaitable[Us
     """Route dependency: the caller holds one global key (a superuser holds every one).
 
     For platform-wide routes that were superuser-only: the key lets an administrator be
-    given a single action through a role (#3424). Declare the key ``risk="elevated"`` so
-    its holders sign in with two-step verification."""
+    given a single action through a role (#3424). The key must be declared and
+    ``risk="elevated"`` or above (checked here, at definition), and a holder who is not
+    a superuser must have an enrolled second factor and a session that passed it, in
+    every environment and whatever ``AUTH_PRIVILEGED_MFA_MODE`` says (the same rule as
+    ADR-0050 staff keys). A superuser is unchanged: these routes never asked for more."""
+    from src.auth.permissions import ALL_PERMISSION_KEYS, TWO_STEP_PERMISSION_KEYS
 
-    async def dependency(current_user: CurrentUser) -> User:
+    if permission_key not in ALL_PERMISSION_KEYS:
+        raise ValueError(f"Not a declared permission key: {permission_key}")
+    if permission_key not in TWO_STEP_PERMISSION_KEYS:
+        raise ValueError(
+            f"Key must be declared risk='elevated' or above: {permission_key}"
+        )
+
+    async def dependency(
+        current_user: CurrentUser, session: SessionDep, token: TokenDep
+    ) -> User:
+        from src.auth import privileged_mfa
         from src.auth.policy import require_permission
 
         require_permission(current_user=current_user, permission_key=permission_key)
+        if not current_user.is_superuser:
+            await privileged_mfa.require_mfa_session(session, current_user, token=token)
         return current_user
 
     return dependency
