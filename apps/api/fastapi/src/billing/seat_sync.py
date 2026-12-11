@@ -9,8 +9,8 @@ repeat run, or a run racing another, changes nothing once the quantity is right.
 
 Logins are active memberships of active users (as the team roster counts). Only live paying subscriptions (``active`` or ``past_due``) with a Stripe subscription
 id are touched. A subscription whose extra-login Stripe price id is not configured is
-left alone. Proration is Stripe's default (the runbook only says proration is off for
-the one-off move of old subscriptions). The database is not held while Stripe answers
+left alone. Every write states ``proration_behavior=create_prorations`` (the runbook only
+says proration is off for the one-off move of old subscriptions). The database is not held while Stripe answers
 (#2596). Logs carry the organisation and subscription ids and counts, never names or
 email addresses.
 """
@@ -129,19 +129,22 @@ async def sync_target(gateway: SeatGateway, target: SeatTarget) -> bool | None:
     """Bring one subscription to its seat count. True when Stripe was changed, False
     when it was already right, None when the extra-login price is not configured.
     A Stripe failure raises ``BillingProviderError``."""
-    price_id = billing_settings.STRIPE_PRICES.get(
-        price_key(bookings_pricing.EXTRA_LOGIN_PRICE_PLAN_KEY, target.currency)
-    )
+    extra_key = price_key(bookings_pricing.EXTRA_LOGIN_PRICE_PLAN_KEY, target.currency)
+    price_id = billing_settings.STRIPE_PRICES.get(extra_key)
     base_price_id = billing_settings.STRIPE_PRICES.get(
         price_key(bookings_pricing.PLAN_KEY, target.currency)
     )
     if not price_id or not base_price_id:
         return None
-    if price_id == base_price_id:
-        # The per-login item would be the base item: writing it would set the base
-        # quantity to the seat count.
+    if any(
+        key != extra_key and value == price_id
+        for key, value in billing_settings.STRIPE_PRICES.items()
+    ):
+        # The per-login item would be another plan's item (the base or Premium one):
+        # writing it would set that item's quantity to the seat count.
         logger.error(
-            "Seat sync misconfigured: the extra-login price id equals the base price id",
+            "Seat sync misconfigured: the extra-login price id equals another"
+            " configured price id",
             extra={"target_id": target.stripe_subscription_id},
         )
         return None

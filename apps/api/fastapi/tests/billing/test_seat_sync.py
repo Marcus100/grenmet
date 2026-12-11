@@ -524,16 +524,24 @@ def test_adapter_states_proration_on_create_update_and_delete(
     assert _write(calls)[2] == {"proration_behavior": "create_prorations"}
 
 
-async def test_an_extra_login_price_equal_to_the_base_price_is_refused(
+@pytest.mark.parametrize(
+    "prices",
+    [
+        {f"{PLAN}-extra-login:XCD": BASE_PRICE, f"{PLAN}:XCD": BASE_PRICE},
+        {
+            f"{PLAN}-extra-login:XCD": "price_test_same_xcd",
+            f"{PLAN}:XCD": BASE_PRICE,
+            f"{PLAN}-premium:XCD": "price_test_same_xcd",
+        },
+    ],
+)
+async def test_an_extra_login_price_equal_to_any_other_price_is_refused(
     db_async: AsyncSession,
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
+    prices: dict[str, str],
 ) -> None:
-    monkeypatch.setattr(
-        billing_settings,
-        "STRIPE_PRICES",
-        {f"{PLAN}-extra-login:XCD": BASE_PRICE, f"{PLAN}:XCD": BASE_PRICE},
-    )
+    monkeypatch.setattr(billing_settings, "STRIPE_PRICES", prices)
     await _business(db_async, logins=3)
     gateway = FakeSeatGateway()
 

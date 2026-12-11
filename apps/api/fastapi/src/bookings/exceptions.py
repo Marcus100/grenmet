@@ -85,3 +85,16 @@ class ExternalCalendarLimitError(AppException):
             status.HTTP_409_CONFLICT,
         )
         self.extra["code"] = "EXTERNAL_CALENDAR_LIMIT"
+
+
+class PremiumRequiredError(AppException):
+    """402 when a Premium-only feature (#2898) is used without the Premium add-on.
+    ``code`` is ``PREMIUM_REQUIRED`` and ``feature`` names the feature key."""
+
+    def __init__(self, feature: str) -> None:
+        super().__init__(
+            "This feature is part of Bookings Premium.",
+            status.HTTP_402_PAYMENT_REQUIRED,
+        )
+        self.extra["code"] = "PREMIUM_REQUIRED"
+        self.extra["feature"] = feature

@@ -54,7 +54,17 @@ or Jinja fallback yet, by design: a send is a decision, not a job. To send:
 
 ## Not built yet
 
-The Premium entitlement on the new features.
+Nothing in slices 2 and 3 remains except the owner steps above.
+
+## Premium entitlement (built, nothing gated yet)
+
+`app_subscription.premium` is set from Stripe's subscription events: true when the
+subscription has the Premium price (`bookings-monthly-premium:XCD`) as an item and is not trialing (a trial has the base plan, not Premium, because Premium includes paid messages). Only `customer.subscription.*` events with items change it; an event without items, an older one, or a same-second tie keeps the stored flag. The
+new features (text and WhatsApp reminders, full branding, locations, marketing) do
+not exist yet; each must call `src.bookings.premium.require_premium` (402
+`PREMIUM_REQUIRED`) when built. Email reminders, brand colour and the waitlist stay
+in the base plan. When the owner moves old subscriptions to the new items, the next
+subscription event sets the flag correctly.
 
 ## Seats follow logins (built)
 
@@ -62,7 +72,8 @@ Worker job `sync_bookings_seats` (every 10 minutes, `src/billing/seat_sync.py`) 
 the extra-login item quantity of each active or past-due Bookings subscription to its
 active staff logins minus one (never below 0; zero removes the item). It reads the
 item from Stripe first, so a repeat run changes nothing, and a Stripe failure is logged
-and retried on the next run. **Proration is Stripe's default** (a change mid-period is
-prorated onto the next invoice); the runbook only said proration is off for the
-one-off move of old subscriptions, so this is an owner-visible choice. It acts in
+and retried on the next run. **Proration is stated, not left to Stripe's default**: every seat change is sent with
+`proration_behavior=create_prorations` (a change mid-period is prorated onto the next
+invoice). The runbook only said proration is off for the one-off move of old
+subscriptions, so this is an owner-visible choice. It acts in
 whichever Stripe mode the configured key is in; agents only ever test it in test mode.

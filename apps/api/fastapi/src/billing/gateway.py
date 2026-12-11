@@ -311,7 +311,8 @@ class StripeSdkGateway:
         Reads the subscription, finds the item with ``price_id`` and: does nothing when
         it already has that quantity (returns False), deletes it for 0 (Stripe refuses
         a zero quantity at checkout, so the item is absent then), creates it when
-        missing, otherwise updates it. Stripe's default proration applies. The
+        missing, otherwise updates it. Every write states
+        ``proration_behavior=create_prorations``. The
         idempotency key names the subscription, the quantity before and after and a
         10-minute window, so an SDK retry of one write is replayed, while the same
         change made again later (seats going 1, 2, 1, 2) is applied afresh. Test mode
