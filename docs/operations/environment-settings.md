@@ -71,9 +71,12 @@ token without Environments read makes the job exit 2 ("could not run"), not 1.
 settings are in `shared`: secret `CLOUDFLARE_API_TOKEN` and variable
 `CLOUDFLARE_ACCOUNT_ID`, read from `staging` and `production` by
 `deploy-{gmsdash,gms,bookings,account,events}-workers.yml` (ADR-0073).
-`SENTRY_DSN_EVENTS` (variable) is also in `shared`: the Events app's Sentry DSN, read by
-`deploy-events-workers.yml` and `infra/docker/docker-compose.deploy.yml` (see
-`docs/operations/events-on-workers.md`, step 4).
+`SENTRY_DSN_EVENTS` (variable) is also in `shared`: the Events app's Sentry DSN.
+Its only reader is `deploy-events-workers.yml` (see
+`docs/operations/events-on-workers.md`, step 4). The Docker Events service in
+`infra/docker/docker-compose.deploy.yml` does not read it: it gets its DSN from
+the environment secret that `render-env.py` renders from `SENTRY_DSN_STAGING` or
+`SENTRY_DSN_PRODUCTION`.
 
 Any name that is in an environment but not in the manifest fails as
 `UNEXPECTED`. A name listed twice for the same environment, an invalid name,
