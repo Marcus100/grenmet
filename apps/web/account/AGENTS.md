@@ -12,8 +12,8 @@ and the organisation rewards admin. Sign-in stays on `auth.barrels.gd`
 - Single sign-on (ADR-0017): `/auth/start` hands off to `auth.barrels.gd`,
   `/auth/callback` redeems the one-use code with `ACCOUNT_SSO_CLIENT_SECRET`,
   `/auth/logout` ends this app's session only. Registry key `account`
-  (`apps/api/fastapi/src/auth/apps.py`). Production sign-in was reported live in a
-  2 Dec 2026 audit (not re-verified; no record of it is kept in the repository).
+  (`apps/api/fastapi/src/auth/apps.py`). Live status: `https://account.barrels.gd/api/health`
+  (Better Stack monitor, below).
   `ACCOUNT_SSO_CLIENT_SECRET` exists in the staging and production GitHub
   environments (checked by name, 8 Dec 2026; agents cannot read the value). The
   callback returns 503 while the secret is empty. The account app asks no "Join" question: its default role is granted on
@@ -148,15 +148,12 @@ src/app/
 - Everything on the #2272 move list is built and `auth` redirects its old paths.
   Delete my account and notification preferences shipped in slice 4.
 - Content-Security-Policy: this app enforces a nonce-based policy (`ENFORCED_APPS` and `NONCE_APPS` in `packages/ui/src/lib/content-security-policy.ts`, set per request in `src/proxy.ts`; `script-src` has `'nonce-<n>' 'strict-dynamic'`, no `'unsafe-inline'`, so every page renders dynamically; `style-src` keeps `'unsafe-inline'`; #2348), with the Report-Only header kept for reports. The root layout passes the nonce (`scriptNonceFromHeaders`) to `ThemeProvider`; never add an inline `<script>` without it. The proxy adds `no-transform` to `Cache-Control` so Cloudflare injects no un-nonced script (Email Obfuscation). `img-src` and `connect-src` list the API origins and the Spaces origin (`UPLOADED_IMAGES` and `OBJECT_STORE`, #1622). The enforcement depends on the deployed `STORAGE_ENDPOINT_URL` being `https://nyc3.digitaloceanspaces.com` (owner: the secret is not readable by agents). Do not add a third-party origin without listing it there; see `docs/security.md`.
-- Go-live leftovers (#1335, ADR-0057 step 5): sign-in was reported live on
-  production (2 Dec 2026 audit, not re-verified). The audit did not confirm these,
-  so check before relying on them: the Cloudflare origin-secret rule for the
-  `account` host (`scripts/production/cloudflare-origin-header.py --environment
-  production --apply`, `docs/operations/cloudflare-proxy.md` step 3), and the Better
-  Stack monitor for `account.barrels.gd/api/health`, which is not in
-  `scripts/monitoring/betterstack.json` (owner-only path; the file records a limit
-  of 10 monitors and already lists 14 URLs, so adding one is an owner plan decision
-  first).
+- Go-live check (ADR-0057 step 5): the Better Stack monitor for
+  `account.barrels.gd/api/health` is in `scripts/monitoring/betterstack.json`.
+  The Cloudflare origin-secret rule for the `account` host
+  (`scripts/production/cloudflare-origin-header.py --environment production
+  --apply`, `docs/operations/cloudflare-proxy.md` step 3) is applied outside the
+  repository; check it before relying on it.
 - No "Join" prompt for this app: `join_prompt=False` in the API registry (#1335).
 
 ## Tests

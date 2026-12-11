@@ -252,7 +252,7 @@ Related scripts:
 
 - `scripts/seed_data.py`
 - `scripts/clear_seed_data.py`
-- `scripts/SEED_DATA.md`
+- `scripts/README.md` (seeding options and the other scripts)
 
 ## OpenAPI Export
 
