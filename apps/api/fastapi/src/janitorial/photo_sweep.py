@@ -22,6 +22,10 @@ Decisions (engineering, #3590):
 * The row is deleted and committed first, then the object, as in the booking sweep: a
   failed delete leaves an object nothing serves. Failures are logged as counts only,
   never as keys or ids.
+* **Empty-table guard.** When old candidates exist but ``proof_photos`` has no row at
+  all, the run does nothing and logs why (no ids): an empty or wrong janitorial database
+  would otherwise make every old upload look unattached. If the janitorial database is
+  unreachable the read raises and nothing is deleted.
 * The scan covers uploads from ``LOOKBACK`` to ``MIN_AGE`` old, oldest first, so the
   attached photos (which stay forever) cannot crowd out new candidates. An outage of
   more than ``LOOKBACK`` minus ``MIN_AGE`` leaves older strays for a manual clean-up.
@@ -33,7 +37,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import and_, delete, select, tuple_
+from sqlalchemy import ColumnElement, and_, delete, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.storage import service as storage
@@ -61,6 +65,8 @@ class SweepResult:
     batches: int = 0
     #: Rows deleted whose object the storage call could not delete (left unserved).
     objects_failed: int = 0
+    #: Why the run did nothing, when it refused to start (see ``_proof_table_is_empty``).
+    skipped: str | None = None
 
 
 async def _attached(janitor: AsyncSession, ids: list[uuid.UUID]) -> set[uuid.UUID]:
@@ -69,6 +75,38 @@ async def _attached(janitor: AsyncSession, ids: list[uuid.UUID]) -> set[uuid.UUI
             select(ProofPhoto.file_id).where(ProofPhoto.file_id.in_(ids))
         )
     )
+
+
+async def _proof_table_is_empty(janitor: AsyncSession) -> bool:
+    """True when no ``proof_photos`` row exists at all.
+
+    The sweep deletes what no proof row names, so an empty table (a wrong or freshly
+    restored janitorial database) would make every old upload look unattached, the same
+    danger as the booking sweep's empty reference list. An unreachable database raises,
+    so the run stops with nothing deleted."""
+    first = await janitor.execute(select(ProofPhoto.id).limit(1))
+    return first.first() is None
+
+
+async def _old_candidate_exists(
+    main: AsyncSession, *, cutoff: datetime, floor: datetime
+) -> bool:
+    found = await main.scalar(
+        select(OrgUpload.id).where(*_candidate_conditions(cutoff, floor)).limit(1)
+    )
+    return found is not None
+
+
+def _candidate_conditions(
+    cutoff: datetime, floor: datetime
+) -> list[ColumnElement[bool]]:
+    return [
+        OrgUpload.purpose == PURPOSE,
+        OrgUpload.status == "complete",
+        OrgUpload.created_at < cutoff,
+        OrgUpload.created_at >= floor,
+        and_(OrgUpload.completed_at.is_not(None), OrgUpload.completed_at < cutoff),
+    ]
 
 
 async def _sweep_batch(
@@ -83,13 +121,7 @@ async def _sweep_batch(
     """Scan one batch past ``after``; delete the unattached rows and commit.
 
     Returns the scanned (created_at, id) keys and the object keys of deleted rows."""
-    conditions = [
-        OrgUpload.purpose == PURPOSE,
-        OrgUpload.status == "complete",
-        OrgUpload.created_at < cutoff,
-        OrgUpload.created_at >= floor,
-        and_(OrgUpload.completed_at.is_not(None), OrgUpload.completed_at < cutoff),
-    ]
+    conditions = _candidate_conditions(cutoff, floor)
     if after is not None:
         conditions.append(tuple_(OrgUpload.created_at, OrgUpload.id) > after)
     rows = (
@@ -133,6 +165,15 @@ async def sweep_unattached_photos(
         return SweepResult()
     now = utc_now()
     cutoff, floor = now - MIN_AGE, now - LOOKBACK
+    if await _old_candidate_exists(
+        main, cutoff=cutoff, floor=floor
+    ) and await _proof_table_is_empty(janitor):
+        await main.rollback()
+        logger.warning(
+            "Janitor photo sweep skipped: old uploads exist but no proof photo does",
+            extra={"area": "janitorial"},
+        )
+        return SweepResult(skipped="proof_photos is empty")
     swept = batches = failed = 0
     after: tuple[datetime, uuid.UUID] | None = None
     for _ in range(max_batches):

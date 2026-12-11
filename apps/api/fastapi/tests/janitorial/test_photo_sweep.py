@@ -130,6 +130,28 @@ async def _upload(
     return row
 
 
+@pytest.fixture
+async def some_photo_is_attached(
+    api: Callable[..., httpx.AsyncClient],
+    accounts: Accounts,
+    orgs: dict[str, str],
+    db_async: AsyncSession,
+    every_file_is_a_finished_upload: None,
+) -> None:
+    """One old photo attached to a visit, so ``proof_photos`` is not empty (the sweep
+    refuses to run against an empty proof table)."""
+    _ = every_file_is_a_finished_upload
+    ids = await _roster(api, accounts)
+    await _own(api, "CleanCo", "cleanco")
+    kept = await _upload(db_async, orgs["cleanco"])
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        visit = await _visit(client, qr.sign_area("GND-A0010"))
+        attached = await client.post(
+            f"{BASE}/me/visits/{visit}/photos", json={"fileId": str(kept.id)}
+        )
+    assert attached.status_code == 201, attached.text
+
+
 async def _row_exists(upload_id: uuid.UUID) -> bool:
     """Read the row from the database, not this session's identity map."""
     async with async_session_factory() as fresh:
@@ -155,7 +177,7 @@ async def _sweep(janitor_session: AsyncSession) -> photo_sweep.SweepResult:
 # --- what gets swept -------------------------------------------------------------------
 
 
-@pytest.mark.usefixtures("orgs")
+@pytest.mark.usefixtures("orgs", "some_photo_is_attached")
 async def test_an_old_unattached_photo_is_deleted_from_storage_and_its_row_removed(
     db_async: AsyncSession,
     orgs: dict[str, str],
@@ -193,7 +215,7 @@ async def test_an_old_unattached_photo_is_deleted_from_storage_and_its_row_remov
         "pending-kept",
     ],
 )
-@pytest.mark.usefixtures("orgs")
+@pytest.mark.usefixtures("orgs", "some_photo_is_attached")
 async def test_only_an_old_complete_unattached_photo_is_swept(
     db_async: AsyncSession,
     orgs: dict[str, str],
@@ -289,7 +311,7 @@ async def test_another_organisations_uploads_are_untouched(
 # --- idempotence, logging and failure -----------------------------------------------------
 
 
-@pytest.mark.usefixtures("orgs")
+@pytest.mark.usefixtures("orgs", "some_photo_is_attached")
 async def test_a_second_sweep_finds_nothing_and_deletes_nothing_again(
     db_async: AsyncSession,
     orgs: dict[str, str],
@@ -306,7 +328,7 @@ async def test_a_second_sweep_finds_nothing_and_deletes_nothing_again(
     assert store.deleted == [row.object_key]
 
 
-@pytest.mark.usefixtures("orgs")
+@pytest.mark.usefixtures("orgs", "some_photo_is_attached")
 async def test_the_sweep_logs_a_count_and_no_file_identity(
     db_async: AsyncSession,
     orgs: dict[str, str],
@@ -329,7 +351,7 @@ async def test_the_sweep_logs_a_count_and_no_file_identity(
     assert str(row.id) not in joined
 
 
-@pytest.mark.usefixtures("orgs")
+@pytest.mark.usefixtures("orgs", "some_photo_is_attached")
 async def test_a_failed_object_delete_is_counted_and_does_not_abort_the_sweep(
     db_async: AsyncSession,
     orgs: dict[str, str],
@@ -404,7 +426,7 @@ async def test_an_empty_proof_table_with_old_candidates_skips_the_run(
     assert store.deleted == []
 
 
-@pytest.mark.usefixtures("orgs")
+@pytest.mark.usefixtures("orgs", "some_photo_is_attached")
 async def test_a_second_contractors_unattached_old_photo_is_swept(
     db_async: AsyncSession,
     orgs: dict[str, str],
@@ -444,7 +466,7 @@ async def test_a_near_miss_purpose_is_never_swept(
     ],
     ids=["just-under-24h-kept", "just-over-24h-swept"],
 )
-@pytest.mark.usefixtures("orgs")
+@pytest.mark.usefixtures("orgs", "some_photo_is_attached")
 async def test_the_grace_period_boundary_is_exactly_24_hours(
     db_async: AsyncSession,
     orgs: dict[str, str],
