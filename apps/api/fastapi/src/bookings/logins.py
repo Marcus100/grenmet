@@ -15,8 +15,9 @@ the first), so a paying business is never capped. A new invitation is refused (4
 Grandfathered: only a business whose ``bookings`` grant source is ``trial`` or
 ``subscription`` is checked; ``manual`` grants (staff-set, every business that existed
 before sign-up) and non-Bookings organisations are never refused, and nobody already a
-member is removed. An invitation for the ``owner`` role is never refused (a replacement
-owner). The check runs from ``organisations.members.invite`` through
+member is removed. An invitation for the ``owner`` role is exempt only while the business has no
+active owner (a replacement after the last one left); with an owner it is counted
+like any other login. The check runs from ``organisations.members.invite`` through
 ``product_hooks.guard_invitations`` (organisations imports no Bookings code), and
 again from ``accept_invitation``, so an invitation issued while paying cannot be
 redeemed after a cancel or past_due. Read-only.
@@ -62,12 +63,31 @@ def refusal_reason(*, statuses: set[str], logins: int) -> str | None:
     return None
 
 
+async def _has_active_owner(session: AsyncSession, organisation_id: str) -> bool:
+    found = await session.scalar(
+        select(Membership.id)
+        .join(User, User.id == Membership.user_id)
+        .where(
+            Membership.organisation_id == organisation_id,
+            Membership.role == MembershipRole.OWNER.value,
+            Membership.status == MembershipStatus.ACTIVE.value,
+            User.is_active.is_(True),
+        )
+        .limit(1)
+    )
+    return found is not None
+
+
 async def require_login_slot(
     session: AsyncSession, organisation_id: str, role: str
 ) -> None:
     """Raise ``LoginsRequiredError`` when a new invitation (or its acceptance) is not
-    allowed. An owner is always allowed, so a replacement owner is never locked out."""
-    if role == MembershipRole.OWNER.value:
+    allowed. An owner-role invitation is exempt only while the business has no active
+    owner (a replacement after the last owner left); otherwise it is counted like any
+    other login."""
+    if role == MembershipRole.OWNER.value and not await _has_active_owner(
+        session, organisation_id
+    ):
         return
     source = await session.scalar(
         select(OrganisationApp.source).where(

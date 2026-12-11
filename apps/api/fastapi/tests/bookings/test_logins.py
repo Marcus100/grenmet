@@ -20,7 +20,9 @@ from src.notifications.models import OutboundEmail
 from src.organisations import service
 from src.organisations.models import (
     EntitlementSource,
+    Membership,
     MembershipRole,
+    MembershipStatus,
     PlatformOrganisation,
 )
 from tests.factories import make_user
@@ -202,19 +204,58 @@ def test_a_stripe_trial_is_stored_as_active_and_so_counts_as_paying() -> None:
     assert logins.refusal_reason(statuses={"active"}, logins=5) is None
 
 
+async def _remove_owner(db: AsyncSession, org: PlatformOrganisation) -> None:
+    rows = await db.scalars(
+        select(Membership).where(
+            Membership.organisation_id == org.id,
+            Membership.role == MembershipRole.OWNER.value,
+        )
+    )
+    for row in rows.all():
+        row.status = MembershipStatus.REMOVED.value
+    await db.commit()
+
+
 @pytest.mark.parametrize("status", [None, "past_due", "canceled"])
-async def test_a_replacement_owner_is_never_locked_out(
+async def test_a_replacement_owner_is_allowed_when_there_is_no_active_owner(
+    db_async: AsyncSession, status: str | None
+) -> None:
+    # Only an owner may issue an owner invitation (staff tools do it with no owner
+    # left), so the guard is called directly with the owner gone.
+    _owner, org = await _business(
+        db_async, source=EntitlementSource.SUBSCRIPTION, status=status
+    )
+    await _remove_owner(db_async, org)
+
+    await logins.require_login_slot(db_async, org.id, "owner")
+
+
+@pytest.mark.parametrize("status", [None, "past_due", "canceled"])
+async def test_an_owner_role_invite_from_an_owner_of_a_lapsed_business_is_refused(
     async_client: httpx.AsyncClient, db_async: AsyncSession, status: str | None
 ) -> None:
     owner, org = await _business(
         db_async, source=EntitlementSource.SUBSCRIPTION, status=status
     )
 
-    response = await _invite(
-        async_client, owner, org, "newowner@example.com", role="owner"
+    response = await _invite(async_client, owner, org, "free@example.com", role="owner")
+
+    assert response.status_code == 402
+    assert response.json()["code"] == "LOGINS_REQUIRED"
+
+
+async def test_an_active_subscription_allows_owner_invites_without_a_cap(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    owner, org = await _business(
+        db_async, source=EntitlementSource.SUBSCRIPTION, status="active"
     )
 
-    assert response.status_code == 201
+    for n in range(3):
+        sent = await _invite(
+            async_client, owner, org, f"co{n}@example.com", role="owner"
+        )
+        assert sent.status_code == 201
 
 
 async def test_another_product_is_not_checked_even_on_a_trial_grant(
@@ -310,13 +351,14 @@ async def test_an_invitation_cannot_be_accepted_after_the_business_stopped_payin
         assert response.json()["code"] == "LOGINS_REQUIRED"
 
 
-async def test_an_owner_invitation_is_acceptable_while_past_due(
+async def test_an_owner_invitation_is_acceptable_while_past_due_only_without_an_owner(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     owner, org = await _business(
         db_async, source=EntitlementSource.SUBSCRIPTION, status="active"
     )
     await _invite(async_client, owner, org, "heir@example.com", role="owner")
+    await _invite(async_client, owner, org, "extra@example.com", role="owner")
     row = await db_async.scalar(
         select(AppSubscription).where(AppSubscription.organisation_id == org.id)
     )
@@ -324,6 +366,14 @@ async def test_an_owner_invitation_is_acceptable_while_past_due(
     row.status = "past_due"
     await db_async.commit()
 
+    # An owner still exists: counted like any login, so refused.
     assert (
         await _accept(async_client, db_async, "heir@example.com")
+    ).status_code == 402
+
+    await _remove_owner(db_async, org)
+
+    # The last owner left: a replacement is let in.
+    assert (
+        await _accept(async_client, db_async, "extra@example.com")
     ).status_code == 200
