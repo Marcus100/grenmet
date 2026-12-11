@@ -169,9 +169,8 @@ async def test_secret_set_closes_the_retired_signup_route(
 
 
 @pytest.mark.asyncio
-async def test_app_scoped_start_is_not_affected(
-    async_client, db_async, monkeypatch, mailed_codes
-):
+@pytest.mark.usefixtures("mailed_codes")
+async def test_app_scoped_start_is_not_affected(async_client, db_async, monkeypatch):
     """Per-app sign-in (Events) keeps its own flow; the check is the account's."""
     _ = db_async
     _enable(monkeypatch)

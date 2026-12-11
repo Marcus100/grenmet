@@ -5,7 +5,7 @@ says whether a change to the terms is stricter than what buyers already agreed t
 once a paid order exists. Schema tests cover the listing fields.
 """
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -14,8 +14,9 @@ from pydantic import ValidationError
 from src.events import refund_policy as rp
 from src.events import schemas
 from src.events.config import events_settings
+from tests.naive_time import naive_utc
 
-NOW = datetime(2026, 11, 21, 12, 0)
+NOW = naive_utc(2026, 11, 21, 12, 0)
 
 
 def _due(
