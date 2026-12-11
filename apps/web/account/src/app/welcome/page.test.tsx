@@ -140,6 +140,17 @@ describe("WelcomePage", () => {
     expect(screen.queryByRole("link", { name: "Skip this step" })).toBeNull();
   });
 
+  it("never offers Remove on the onboarding date step, even with a date set", async () => {
+    getMyProfile.mockResolvedValue({ ...NEW, date_of_birth: "1990-05-17" });
+
+    render(await open("dob"));
+
+    expect(screen.getByLabelText("Date of birth")).toHaveValue("1990-05-17");
+    expect(
+      screen.queryByRole("button", { name: "Remove date of birth" })
+    ).toBeNull();
+  });
+
   it("does not offer the date field to a person who removed their date", async () => {
     getMyProfile.mockResolvedValue({
       ...NEW,

@@ -93,7 +93,7 @@ export function DateOfBirthForm({
         <Button disabled={pending} type="submit">
           {pending ? "Saving…" : "Save date of birth"}
         </Button>
-        {dateOfBirth ? (
+        {dateOfBirth && !onboarding ? (
           <Button
             disabled={pending}
             name="intent"
