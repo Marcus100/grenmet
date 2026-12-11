@@ -548,8 +548,10 @@ def _setup_key(key: str) -> Any:
 async def _require_payment_key_for_deposit(
     session: SessionDep, org: OrgContext, *, changes_deposit: bool
 ) -> None:
-    """A service's own ``deposit_minor`` overrides the business deposit rule, so
-    setting or changing it needs ``bookings.payment_settings.update`` too (#3424)."""
+    """A service's own ``deposit_minor`` overrides the business deposit rule, and
+    ``new_clients_only`` turns a booking into an unpaid request
+    (``needs_acceptance``), so setting or changing either needs
+    ``bookings.payment_settings.update`` too (#3424)."""
     if changes_deposit and not await grants.has_org_permission(
         session,
         membership=org.membership,
@@ -801,7 +803,7 @@ async def list_services(*, session: SessionDep, org: BookingsOrgRead) -> Any:
     response_model=BookingServicePublic,
     status_code=status.HTTP_201_CREATED,
     summary="Add a service",
-    description="A bookable service with its duration, buffers, price and deposit. A member needs `bookings.services.create` (owners and admins hold it), and also `bookings.payment_settings.update` to set a deposit (`deposit_minor` other than 0), which overrides the business deposit rule.",
+    description="A bookable service with its duration, buffers, price and deposit. A member needs `bookings.services.create` (owners and admins hold it), and also `bookings.payment_settings.update` to set a deposit (`deposit_minor` other than 0), which overrides the business deposit rule, or to turn on `new_clients_only`, which makes a booking an unpaid request.",
     operation_id="bookingsCreateService",
     responses=WRITE_ERRORS,
 )
@@ -812,7 +814,9 @@ async def create_service(
     payload: BookingServiceCreate,
 ) -> Any:
     await _require_payment_key_for_deposit(
-        session, org, changes_deposit=payload.deposit_minor != 0
+        session,
+        org,
+        changes_deposit=payload.deposit_minor != 0 or payload.new_clients_only,
     )
     row = await service.create_service(
         session, organisation_id=org.organisation_id, payload=payload
@@ -825,7 +829,7 @@ async def create_service(
     "/org/services/{service_id}",
     response_model=BookingServicePublic,
     summary="Update a service",
-    description="Change a service, or set `active` to false to stop new bookings. A member needs `bookings.services.update` (owners and admins hold it), and also `bookings.payment_settings.update` to change `deposit_minor`; the price (`price_minor`) stays with the services key.",
+    description="Change a service, or set `active` to false to stop new bookings. A member needs `bookings.services.update` (owners and admins hold it), and also `bookings.payment_settings.update` to change `deposit_minor` or `new_clients_only`; the price (`price_minor`) stays with the services key.",
     operation_id="bookingsUpdateService",
     responses=WRITE_ERRORS,
 )
@@ -842,8 +846,14 @@ async def update_service(
     await _require_payment_key_for_deposit(
         session,
         org,
-        changes_deposit="deposit_minor" in payload.model_fields_set
-        and payload.deposit_minor != row.deposit_minor,
+        changes_deposit=(
+            "deposit_minor" in payload.model_fields_set
+            and payload.deposit_minor != row.deposit_minor
+        )
+        or (
+            "new_clients_only" in payload.model_fields_set
+            and payload.new_clients_only != row.new_clients_only
+        ),
     )
     await service.update_service(session, row, payload)
     await session.commit()

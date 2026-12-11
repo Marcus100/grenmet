@@ -470,7 +470,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Stop a provider offering a service"
+      "description": "Clear a provider's own price and length for a service, so the service price applies again"
     },
     "bookings.provider_offers.set": {
       "binding": "organisation",
@@ -510,7 +510,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Add a service, with its price (setting a deposit also needs payment settings)"
+      "description": "Add a service, with its price (setting a deposit or new-clients-only also needs payment settings)"
     },
     "bookings.services.update": {
       "binding": "organisation",
@@ -518,7 +518,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Edit, hide or retire a service, including its price (changing its deposit also needs payment settings)"
+      "description": "Edit, hide or retire a service, including its price (changing its deposit or new-clients-only also needs payment settings)"
     },
     "bookings.settings.manage": {
       "binding": "organisation",
@@ -2368,13 +2368,29 @@
       "audit_reads": false,
       "description": "Download published weather products as CSV or JSON for a date range (names the forecasters)"
     },
+    "wxproducts.systems.close": {
+      "binding": "global",
+      "entitlement": "wxproducts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Close or reopen a tracked tropical system"
+    },
     "wxproducts.systems.manage": {
       "binding": "global",
       "entitlement": "wxproducts",
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Rename, link NHC identifiers, merge, close or reopen a tracked tropical system (outlook access alone does not allow it)"
+      "description": "Rename a tracked tropical system or link its NHC identifiers (outlook access alone does not allow it)"
+    },
+    "wxproducts.systems.merge": {
+      "binding": "global",
+      "entitlement": "wxproducts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Merge a tracked tropical system into another (it is closed as merged)"
     }
   },
   "roles": {
@@ -2651,7 +2667,9 @@
         "cap.library.manage",
         "eregister.observations.export",
         "wxproducts.products.export",
-        "wxproducts.systems.manage"
+        "wxproducts.systems.close",
+        "wxproducts.systems.manage",
+        "wxproducts.systems.merge"
       ]
     },
     "gmsdash-member": {

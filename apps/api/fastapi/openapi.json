@@ -15698,7 +15698,7 @@
           "bookings"
         ],
         "summary": "Add a service",
-        "description": "A bookable service with its duration, buffers, price and deposit. A member needs `bookings.services.create` (owners and admins hold it), and also `bookings.payment_settings.update` to set a deposit (`deposit_minor` other than 0), which overrides the business deposit rule.",
+        "description": "A bookable service with its duration, buffers, price and deposit. A member needs `bookings.services.create` (owners and admins hold it), and also `bookings.payment_settings.update` to set a deposit (`deposit_minor` other than 0), which overrides the business deposit rule, or to turn on `new_clients_only`, which makes a booking an unpaid request.",
         "operationId": "bookingsCreateService",
         "security": [
           {
@@ -15815,7 +15815,7 @@
           "bookings"
         ],
         "summary": "Update a service",
-        "description": "Change a service, or set `active` to false to stop new bookings. A member needs `bookings.services.update` (owners and admins hold it), and also `bookings.payment_settings.update` to change `deposit_minor`; the price (`price_minor`) stays with the services key.",
+        "description": "Change a service, or set `active` to false to stop new bookings. A member needs `bookings.services.update` (owners and admins hold it), and also `bookings.payment_settings.update` to change `deposit_minor` or `new_clients_only`; the price (`price_minor`) stays with the services key.",
         "operationId": "bookingsUpdateService",
         "security": [
           {
