@@ -221,7 +221,8 @@ Check first whether the airport-ops session is still building these. The last la
 - [ ] #1437 toolchain upgrades in three groups, with #1427 folded in for the Debian 13 and Docker cache work. **(owner: remote branch deletion; `turbo.json` is Ask first)**
 - [x] #1416 tiered backup retention, with the WAL-G work (PR #2128).
 - [x] #2073 later half: per-history lineage. Issue closed 30 Nov (as done).
-- [x] #2003 hook-enforced agent-rules lane; #2001 and #2018 heavy wrapper; #2022 review dispatch; #2025 tracked release notes; #1944 CodeRabbit decision (about 10 Dec); #1617 factory hook gaps. **(owner: hooks and home scripts)** Issue closed 3 Dec (as not planned).
+- [x] #2003 hook-enforced agent-rules lane (closed 3 Dec, not planned); #2001 and #2018 heavy wrapper; #2022 review dispatch; #1944 CodeRabbit decision. **(owner: hooks and home scripts)**
+- [ ] #2025 tracked release notes; #1617 factory hook gaps. **(owner: hooks and home scripts)** Both still open.
 - [x] #1839 move to the barrelsgd organisation. **(owner, after 5 Dec)** Issue closed 9 Dec (as not planned).
 
 ## Wave 9: large refactors
