@@ -15,9 +15,15 @@
 // Exit codes: 0 done, 1 a step failed, 2 bad arguments.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, lstatSync, rmSync, symlinkSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const EXIT_FAIL = 1;
@@ -71,8 +77,12 @@ function checkNames(options) {
     options.branch.endsWith(".lock")
   )
     return `branch "${options.branch}" is not a safe branch name`;
-  if (!BASE.test(options.base) || options.base.includes(".."))
-    return `base "${options.base}" is not a safe ref`;
+  if (
+    !BASE.test(options.base) ||
+    options.base.includes("..") ||
+    !options.base.startsWith("origin/")
+  )
+    return `base "${options.base}" must be an origin/* ref (a local branch is not trusted)`;
   return null;
 }
 
@@ -154,18 +164,39 @@ export function buildPlan({ home, mainRoot, options }) {
   return { path, steps };
 }
 
-/** Husky binary to use: the worktree's own, else the main checkout's. */
-export function huskyBin({ exists, mainRoot, path }) {
-  for (const root of [path, mainRoot]) {
-    const bin = join(root, "node_modules", ".bin", "husky");
-    if (exists(bin)) return bin;
-  }
-  return null;
+/**
+ * Husky binary to use: the main checkout's only. The worktree's tree comes from
+ * the base ref, so a tracked node_modules/.bin/husky there is not trusted (#3338).
+ */
+export function huskyBin({ exists, mainRoot }) {
+  const bin = join(mainRoot, "node_modules", ".bin", "husky");
+  return exists(bin) ? bin : null;
+}
+
+/**
+ * Husky 9 rewrites core.hooksPath in the shared .git/config to the relative
+ * `.husky/_`. When it was absolute before, put the absolute value back (#3338).
+ * `git` runs git with the given arguments in the main checkout and returns its
+ * trimmed stdout ("" when the key is unset or the call fails).
+ */
+export function restoreHooksPath({ before, git }) {
+  if (!(before && isAbsolute(before))) return false;
+  if (git(["config", "--get", "core.hooksPath"]) === before) return false;
+  git(["config", "core.hooksPath", before]);
+  return true;
 }
 
 /** Make `.agents/skills` the symlink to `../.claude/skills`. True if changed. */
 export function ensureSkillsLink(path) {
-  const link = join(path, ".agents", "skills");
+  // A symlinked .agents that points outside the worktree would make the rmSync
+  // below delete files elsewhere: refuse it (#3338).
+  const agents = join(path, ".agents");
+  const inside = realpathSync(path) + sep;
+  if (!(realpathSync(agents) + sep).startsWith(inside))
+    throw new Error(
+      `${agents} points outside the worktree; refusing to touch it`
+    );
+  const link = join(agents, "skills");
   let isLink = false;
   try {
     isLink = lstatSync(link).isSymbolicLink();
@@ -202,14 +233,31 @@ function fail(message, code) {
   return code;
 }
 
+function mainGit(mainRoot) {
+  return (args) =>
+    (
+      spawnSync("git", ["-C", mainRoot, ...args], { encoding: "utf8" })
+        .stdout ?? ""
+    ).trim();
+}
+
 function afterCreate({ mainRoot, path }) {
-  if (ensureSkillsLink(path))
-    process.stdout.write("==> restored the .agents/skills symlink\n");
-  const bin = huskyBin({ exists: existsSync, mainRoot, path });
+  try {
+    if (ensureSkillsLink(path))
+      process.stdout.write("==> restored the .agents/skills symlink\n");
+  } catch (error) {
+    return error.message;
+  }
+  const bin = huskyBin({ exists: existsSync, mainRoot });
   if (bin === null)
-    return "no husky binary found; run pnpm install --frozen-lockfile in the worktree, then pnpm exec husky";
+    return "no husky binary found in the main checkout; run pnpm install --frozen-lockfile there";
+  const git = mainGit(mainRoot);
+  const before = git(["config", "--get", "core.hooksPath"]);
   process.stdout.write("==> install the Husky wrappers\n");
-  return exec({ args: [], cmd: bin, cwd: path }) === 0 ? null : "husky failed";
+  const status = exec({ args: [], cmd: bin, cwd: path });
+  if (restoreHooksPath({ before, git }))
+    process.stdout.write(`==> kept the absolute core.hooksPath ${before}\n`);
+  return status === 0 ? null : "husky failed";
 }
 
 function runPlan({ mainRoot, options, path, steps }) {
