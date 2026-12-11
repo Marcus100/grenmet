@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-05
+**Last updated:** 2026-12-11
 
 This document is the human-readable reference for supported environment variables
 in the Grenmet monorepo: what each variable does, where it is supplied, and which
@@ -86,9 +86,10 @@ text are never sent.
   send nothing even with a key set.
 - Browsers with Do Not Track (`1` or `yes`) or Global Privacy Control send nothing.
 - The three settings are read at run time through `/runtime-env.js` like the
-  other public settings. Deployment wiring (passing them to the web containers
-  in `infra/docker/docker-compose.deploy.yml` and the GitHub environment) is a
-  separate change; until it lands they are unset and nothing is sent.
+  other public settings. `infra/docker/docker-compose.deploy.yml` does not pass
+  the `FUNNEL_ANALYTICS` names; deployed apps get the key and host through the
+  `NEXT_PUBLIC_POSTHOG_*` names above (`deploy.yml` reads the secret
+  `NEXT_PUBLIC_POSTHOG_KEY` and the variable `NEXT_PUBLIC_POSTHOG_HOST`).
 - GA4 and the consent-gated PostHog provider on public sites are separate. The
   provider reads `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST` at run
   time and starts only after a visitor accepts, on production hosts (#2637). Set the key only in production. Staging and previews must stay
@@ -118,6 +119,12 @@ cp apps/web/signal/.env.local.example       apps/web/signal/.env.local
 cp apps/web/account/.env.local.example      apps/web/account/.env.local
 cp apps/web/admin/.env.local.example        apps/web/admin/.env.local
 cp apps/web/gmsdash/.env.local.example      apps/web/gmsdash/.env.local
+cp apps/web/bookings/.env.local.example     apps/web/bookings/.env.local
+cp apps/web/cap/.env.local.example          apps/web/cap/.env.local
+cp apps/web/commit/.env.local.example       apps/web/commit/.env.local
+cp apps/web/events/.env.local.example       apps/web/events/.env.local
+cp apps/web/hr/.env.local.example           apps/web/hr/.env.local
+cp apps/web/mbia/.env.local.example         apps/web/mbia/.env.local
 
 # 4. Printix scanner PWA (Vite; the API address is baked in at build time)
 cp apps/pwa/printix/.env.local.example      apps/pwa/printix/.env.local
@@ -130,9 +137,8 @@ Then fill in real secret values where the examples say `changethis` or leave a
 value empty. Values in the examples are placeholders; never commit a populated
 copy (every real `.env.local` is git-ignored).
 
-The other web apps (bookings, cap, events, mbia, elections, babydoll, barrels,
-commit) have no committed example because every setting has a working local
-default; each one's section below lists the optional overrides, for example the
+The other web apps (elections, babydoll, barrels) have no committed example
+because every setting has a working local default; each app's section below lists the optional overrides, for example the
 `*_SSO_CLIENT_SECRET` that turns its sign-in on. Empty values in a FastAPI
 `.env.local` count as unset (`env_ignore_empty`), so a blank placeholder is safe.
 
@@ -476,14 +482,15 @@ For staging/production, replace with the actual subdomain hosts (no port needed)
 **Production** (exact hosts; list every app that sends users back to auth):
 
 ```text
-AUTH_ALLOWED_RETURN_HOSTS=auth.barrels.gd,account.barrels.gd,admin.barrels.gd,gms.barrels.gd,bookings.barrels.gd,cap.barrels.gd,cms.barrels.gd,events.barrels.gd,docs.barrels.gd,weather.barrels.gd,signal.barrels.gd,mbia.barrels.gd,gmsdash.barrels.gd,babydoll.barrels.gd
+AUTH_ALLOWED_RETURN_HOSTS=https://account.barrels.gd,https://admin.barrels.gd,https://bookings.barrels.gd,https://cap.barrels.gd,https://cms.barrels.gd,https://gmsdash.barrels.gd,https://scan.barrels.gd,https://shopkeeper.barrels.gd,https://salesbus.barrels.gd,https://janitor.barrels.gd
 ```
 
 Staging uses the same labels under `staging.barrels.gd`. The shared Compose file
 gives the `web-auth` service the app-URL variables the code honours as they are
-(auth, gms, docs, weather, signal, mbia, events) and one exact `https://` entry in
-`AUTH_ALLOWED_RETURN_HOSTS` for each other app that signs in through it (admin,
-bookings, cap, cms, gmsdash), all built from `${BASE_DOMAIN}`. A leading-dot
+(auth, gms portal, admin, docs, weather, signal, mbia, events, account) and one exact
+`https://` entry in `AUTH_ALLOWED_RETURN_HOSTS` for each other app that signs in
+through it (account, admin, bookings, cap, cms, gmsdash, and the phone apps scan,
+shopkeeper, salesbus and janitor), all built from `${BASE_DOMAIN}`. A leading-dot
 entry such as `.${BASE_DOMAIN}` is ignored by the code and reaches no app.
 `EXTRA_RETURN_HOSTS`, if set, is appended as it is and must start with a comma.
 `scripts/production/auth-return-origins.test.mjs` fails when an app in the API
@@ -803,10 +810,11 @@ example files.
 
 Turbo hashes env var **values** (not just names) when deciding whether to use a cached build. Only variables declared in `turbo.json` participate in this hash.
 
-Current `turbo.json` declares only global env values:
+Current `turbo.json` declares global env values and one pass-through for `build`:
 
 ```json
-"globalEnv": ["NODE_ENV", "NEXT_PUBLIC_*"]
+"globalEnv": ["NODE_ENV", "NEXT_PUBLIC_*", "SENTRY_PROJECT"],
+"build": { "passThroughEnv": ["SENTRY_AUTH_TOKEN"] }
 ```
 
 Server-side env vars such as `AUTH_API_URL`, `AUTH_APP_URL`,
@@ -890,17 +898,15 @@ configuration, not provider-side connectivity or successful delivery.
 
 `NEXT_PUBLIC_*` variables are public: Next.js compiles most of them into browser
 bundles, so configure them in the build's GitHub environment and rebuild the image
-after changes. The exception is the eight settings listed in "Public settings at
+after changes. The exception is the settings listed in "Public settings at
 run time": the container supplies those, and a redeploy is
 enough. The PostHog key and host are among them (#2637). Never put Stripe secret keys, webhook secrets,
 Sentry upload tokens, or storage credentials in public variables.
 
-The September 2026 release audit found Sentry and Resend secret names in both
-GitHub environments, but no PostHog, Stripe, Google OAuth, CAP signing, Resend
-webhook or email-render credentials. Production also lacked the new CMS and
-FastAPI runtime database credentials and core infrastructure variables. Supply
-these through GitHub environment settings before claiming those integrations
-are connected. There is no APM agent: ddtrace was removed on 2026-10-20.
+Which secrets and variables are set in each GitHub environment is not visible
+in the repository; check the environment settings (the daily
+`environment-settings-drift.yml` compares names) before claiming an integration
+is connected. There is no APM agent: ddtrace was removed on 2026-10-20.
 
 GMS reads forecasts, observations and published products from FastAPI via
 `AUTH_API_URL`; it never calls gaa-admin. Publication authorization is configured through the
@@ -1073,11 +1079,13 @@ but they are not all deployment prerequisites:
   `EMAIL_RENDER_SECRET`, `EMAIL_RENDER_URL`.
 - CAP XML signing: `CAP_SIGNING_CERT`, `CAP_SIGNING_KEY`,
   `CAP_SIGNING_KEY_REF`.
-- CAP MQTT, outbound webhooks, WIS2Box, static maps, and social-image
-  publication consumers; these are currently dormant and have no required
-  runtime credentials.
-- Republic ePay for Events payments; the provider contract, webhook protocol,
-  and environment variables have not yet been selected.
+- CAP MQTT and WIS2 publishing: not queued (`NOT_CONFIGURED_CHANNELS` in
+  `src/cap`); MQTT is not planned and WIS2 waits for the local wis2box. The CAP
+  PDF, static map, social image and webhook publishers run in the worker and need
+  no extra credentials beyond storage. Organisation webhooks (`src/webhooks_out`)
+  use `ORG_SECRET_ENCRYPTION_KEYS`.
+- Card payments use the Stripe and WiPay providers (`src/payments/providers`);
+  Republic ePay has no provider in the code.
 - External uptime uses Better Stack (ADR-0037, `scripts/monitoring/betterstack.json`). Alerts go by email and the Better Stack phone app (`docs/operations/analytics-monitoring.md`); no on-call paging service is set up.
 
 Do not invent credentials for dormant or unselected integrations. Add their
@@ -1221,7 +1229,7 @@ The payments core (`src/payments`, ADR-0027) is built. Its Stripe adapter runs i
 | `PAYMENTS_REFUND_RECONCILE_BUDGET_SECONDS`, `PAYMENTS_REFUND_RECONCILE_PAGE_MARGIN_SECONDS` | The run stops cleanly after this long (default 240, under the worker's 300-second job limit); a payment's listing stops paging once less than the margin (default 20) of the budget is left. |
 | `PAYMENTS_STRIPE_CONNECT_WEBHOOK_SECRET` | Signing secret of the Stripe Connect webhook endpoint (`POST /api/v1/payments/public/webhooks/stripe-connect`, events from connected accounts). Separate from `PAYMENTS_STRIPE_WEBHOOK_SECRET`; 503 when unset. Test mode only (`whsec_`). |
 | `PAYMENTS_WIPAY_RESPONSE_URL` | HTTPS address WiPay sends the customer back to: `https://<api host>/api/v1/payments/public/returns/wipay`. The deploy compose file sets it on the API to `https://api.${BASE_DOMAIN}/api/v1/payments/public/returns/wipay`, so staging and production never leave it unset and a checkout cannot answer 503 for want of it. Elsewhere, unset: WiPay checkouts answer 503 and the rail is not ready. Any other scheme or a host-less value stops the app at start. Go-live (#2124): a payment made under an older merchant configuration (the environment or a credential changed since) answers 409 and is never checked with the new secrets; reconcile it by hand. |
-| `PAYMENTS_WIPAY_FEE_STRUCTURE` | Who pays WiPay's fee: `merchant_absorb` (default), `customer_pay` or `split`. Deployed: API only, from the compose default until the deploy wiring passes the GitHub variable of the same name. |
+| `PAYMENTS_WIPAY_FEE_STRUCTURE` | Who pays WiPay's fee: `merchant_absorb` (default), `customer_pay` or `split`. Deployed: API only; `deploy.yml` passes the GitHub variable of the same name and an unset one takes the compose default. |
 | `PAYMENTS_WIPAY_METHOD` | WiPay checkout page: `credit_card_co` (default, full page) or `3co_simple`. Deployed: as `PAYMENTS_WIPAY_FEE_STRUCTURE`. |
 | `PAYMENTS_WIPAY_COUNTRY_CODE`, `PAYMENTS_WIPAY_ORIGIN` | WiPay platform country (`GD`) and the `origin` label sent (`BarrelsBookings`). Deployed: as `PAYMENTS_WIPAY_FEE_STRUCTURE`. |
 | `PAYMENTS_GRENADA_PLATFORM_FEE_ENABLED` | Barrels' platform fee on Grenada payments. Must stay `false` (default): the app refuses to start when it is true, until the legal reading of the Payment System and Services Act 2025 is done. |
