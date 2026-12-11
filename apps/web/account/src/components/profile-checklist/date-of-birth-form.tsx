@@ -22,13 +22,19 @@ interface DateOfBirthFormProps {
   dateOfBirth: string;
   /** True once a date was set and then removed: the person cannot add one again. */
   locked: boolean;
+  /** Inside the first-sign-in flow: a save goes on to the next step, and "Cancel" is "Skip". */
+  onboarding?: boolean;
 }
 
 /**
  * One date field, saved by a server action. A person who removed their date
  * sees why they cannot add one, and the form is not offered.
  */
-export function DateOfBirthForm({ dateOfBirth, locked }: DateOfBirthFormProps) {
+export function DateOfBirthForm({
+  dateOfBirth,
+  locked,
+  onboarding,
+}: DateOfBirthFormProps) {
   const initial: DateOfBirthFormState = {
     fieldErrors: {},
     formError: null,
@@ -61,6 +67,7 @@ export function DateOfBirthForm({ dateOfBirth, locked }: DateOfBirthFormProps) {
 
   return (
     <form action={action} className="flex max-w-sm flex-col gap-4" noValidate>
+      {onboarding ? <input name="onboarding" type="hidden" value="1" /> : null}
       <Field data-invalid={error ? true : undefined}>
         <FieldLabel htmlFor={id}>Date of birth</FieldLabel>
         <FieldDescription id={`${id}-help`}>
@@ -99,9 +106,9 @@ export function DateOfBirthForm({ dateOfBirth, locked }: DateOfBirthFormProps) {
         ) : null}
         <Link
           className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline"
-          href="/profile"
+          href={onboarding ? "/welcome?step=photo" : "/profile"}
         >
-          Cancel
+          {onboarding ? "Skip" : "Cancel"}
         </Link>
       </div>
     </form>
