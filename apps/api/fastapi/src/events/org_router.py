@@ -57,8 +57,8 @@ ROUTE_KEYS: dict[str, tuple[str, str]] = {
     "eventsOrgListAttendees": ("events.door.scan", "events.ops.door"),
     "eventsOrgRecordManualPayment": ("events.tickets.sell", "events.ops.till"),
     "eventsOrgRefundOrder": ("events.refunds.issue", "events.ops.refunds"),
-    "eventsOrgCancelOrder": ("events.refunds.issue", "events.ops.refunds"),
-    "eventsOrgCancelEvent": ("events.listings.manage", "events.ops.listings"),
+    "eventsOrgCancelOrder": ("events.orders.cancel", "events.ops.refunds"),
+    "eventsOrgCancelEvent": ("events.listings.cancel", "events.ops.listings"),
 }
 
 
@@ -105,8 +105,11 @@ OrgCanTakePayment = Annotated[
 OrgCanRefund = Annotated[
     EventsActor, _key("events.refunds.issue", staff_limit=STAFF_WRITE_LIMIT_MONEY)
 ]
-OrgCanManageEvents = Annotated[
-    EventsActor, _key("events.listings.manage", staff_limit=STAFF_WRITE_LIMIT_MONEY)
+OrgCanCancelOrders = Annotated[
+    EventsActor, _key("events.orders.cancel", staff_limit=STAFF_WRITE_LIMIT_MONEY)
+]
+OrgCanCancelEvents = Annotated[
+    EventsActor, _key("events.listings.cancel", staff_limit=STAFF_WRITE_LIMIT_MONEY)
 ]
 
 READ_ERRORS = {**AUTHENTICATED, **NOT_FOUND}
@@ -191,7 +194,7 @@ async def list_attendees(
 async def cancel_event(
     *,
     session: SessionDep,
-    org: OrgCanManageEvents,
+    org: OrgCanCancelEvents,
     listing_id: uuid.UUID,
     body: schemas.OrgEventCancel,
 ) -> Any:
@@ -319,7 +322,7 @@ async def refund_order(
 async def cancel_order(
     *,
     session: SessionDep,
-    org: OrgCanRefund,
+    org: OrgCanCancelOrders,
     order_id: uuid.UUID,
     body: schemas.OrgOrderCancel,
 ) -> Any:

@@ -92084,7 +92084,7 @@
           "incidents"
         ],
         "summary": "Close an incident",
-        "description": "Needs `incidents.incidents.manage`. Refused with 409 while a required checklist item is not done. Closing locks the incident.",
+        "description": "Needs `incidents.incidents.close`. Refused with 409 while a required checklist item is not done. Closing locks the incident.",
         "operationId": "incidentsCloseIncident",
         "security": [
           {
@@ -92200,7 +92200,7 @@
           "incidents"
         ],
         "summary": "Reopen a closed incident",
-        "description": "Needs `incidents.incidents.manage` and a reason, which goes on the timeline and the operations log.",
+        "description": "Needs `incidents.incidents.reopen` and a reason, which goes on the timeline and the operations log.",
         "operationId": "incidentsReopenIncident",
         "security": [
           {
@@ -94271,7 +94271,7 @@
           "cases"
         ],
         "summary": "Move a case to another stage",
-        "description": "Reported, assessing, investigating, actions, monitoring, closed. Closing and reopening need the approve key. A case closes only when every corrective action is verified and its latest residual risk is acceptable, or tolerable and accepted; an intolerable risk blocks closing. `no_risk` with a `reason` closes a report in which no hazard was found.",
+        "description": "Reported, assessing, investigating, actions, monitoring, closed. Closing and reopening need the close key. A case closes only when every corrective action is verified and its latest residual risk is acceptable, or tolerable and accepted; an intolerable risk blocks closing. `no_risk` with a `reason` closes a report in which no hazard was found.",
         "operationId": "casesChangeCaseStatus",
         "security": [
           {
@@ -94984,7 +94984,7 @@
           "cases"
         ],
         "summary": "Mark a corrective action done, verified or open again",
-        "description": "Open, done, verified. Verifying needs the approve key and is done by someone other than the action's owner.",
+        "description": "Open, done, verified. Verifying needs the verify key and is done by someone other than the action's owner.",
         "operationId": "casesChangeActionStatus",
         "security": [
           {
@@ -95902,7 +95902,7 @@
           "cases"
         ],
         "summary": "Approve the investigation",
-        "description": "Needs the approve key. Refused to anyone who created, last edited or submitted the investigation. An approved investigation is read-only until the case is reopened.",
+        "description": "Needs the investigation approval key. Refused to anyone who created, last edited or submitted the investigation. An approved investigation is read-only until the case is reopened.",
         "operationId": "casesApproveInvestigation",
         "security": [
           {
@@ -96031,7 +96031,7 @@
           "cases"
         ],
         "summary": "Return the investigation to draft, with a reason",
-        "description": "Needs the approve key, and the same separation as approval. The reason is kept on the investigation and in its audit history.",
+        "description": "Needs the investigation approval key, and the same separation as approval. The reason is kept on the investigation and in its audit history.",
         "operationId": "casesReturnInvestigation",
         "security": [
           {
@@ -96170,7 +96170,7 @@
           "cases"
         ],
         "summary": "Record that no investigation is needed (waiver)",
-        "description": "Needs the approve key and a reason, and a case assessing or investigating. Refused when the caller created, edited or submitted the investigation, or when the draft already has content: it is for a case that needs none. Lets the case move on to actions, as an approved investigation does.",
+        "description": "Needs the investigation approval key and a reason, and a case assessing or investigating. Refused when the caller created, edited or submitted the investigation, or when the draft already has content: it is for a case that needs none. Lets the case move on to actions, as an approved investigation does.",
         "operationId": "casesWaiveInvestigation",
         "security": [
           {
