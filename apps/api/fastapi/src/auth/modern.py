@@ -166,7 +166,7 @@ async def read_account_security(
     response_model=RecoveryCodesPublic,
     status_code=200,
     summary="Replace MFA recovery codes",
-    description='Returns eight recovery codes once. Needs a recent sign-in or "Confirm it\'s you" from the last 10 minutes (403 `recent_sign_in_required`), which already proved the password and authenticator code. A code sent in the body is still checked (an authenticator code or an unused recovery code, and the password when the account has one). Only hashes are stored.',
+    description='Returns eight recovery codes once. Needs "Confirm it\'s you" (POST /auth/users/me/confirm) from the last 10 minutes (403 `recent_sign_in_required`; a recent sign-in alone is not enough), or the proof in the body instead: an authenticator code or an unused recovery code, and the password when the account has one, so a lost authenticator can be replaced. Only hashes are stored.',
     responses={
         403: {
             "model": ApiError,
@@ -190,7 +190,10 @@ async def replace_recovery_codes(
     body: SecurityProof,
 ) -> RecoveryCodesPublic:
     _ = request
-    await require_confirmation(session, current_user, token)
+    if body.code is None:
+        await require_confirmation(session, current_user, token)
+    # Else the password and an authenticator or recovery code in the body stand in for
+    # the confirm stamp (a lost authenticator, #3083) and are checked below.
     return RecoveryCodesPublic(
         codes=await new_recovery_codes(session, current_user, body.password, body.code)
     )

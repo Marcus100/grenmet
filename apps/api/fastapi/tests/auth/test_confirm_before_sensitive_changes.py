@@ -17,7 +17,7 @@ from fakeredis import FakeAsyncRedis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth import app_service, service
+from src.auth import account_security, app_service, service
 from src.auth.lockout import factor_lockout, login_address_lockout, login_lockout
 from src.auth.models import Session as AuthSession
 from src.auth.models import User
@@ -231,16 +231,11 @@ async def test_two_step_changes_are_refused_without_a_fresh_confirmation(
 ):
     user = await _two_step_user(db_async)
     _, headers = await _session(db_async, user)
-    code = pyotp.TOTP(user.totp_secret).now()
 
     for method, url, body in (
         ("POST", f"{TWOFA}/setup", None),
-        (
-            "POST",
-            f"{TWOFA}/disable",
-            {"password": PASSWORD, "code": code},
-        ),
-        ("POST", RECOVERY, {"password": PASSWORD, "code": code}),
+        ("POST", f"{TWOFA}/disable", {}),
+        ("POST", RECOVERY, {}),
     ):
         refused = await async_client.request(method, url, headers=headers, json=body)
         assert refused.status_code == 403, url
@@ -336,3 +331,53 @@ async def test_enrolling_starts_only_after_confirming(async_client, db_async):
     started = await async_client.post(f"{TWOFA}/setup", headers=headers)
     # Past the gate: 200, or 503 where no authenticator storage is set up (CI).
     assert started.status_code in (200, 503), started.text
+
+
+async def test_a_recovery_code_sign_in_can_turn_two_step_off_and_mint_codes(
+    async_client, db_async
+):
+    """The authenticator is lost: someone who signs in with a recovery code has no
+    confirm stamp (it refuses recovery codes) but the password plus a recovery code in
+    the body proves it, as before this change."""
+    user = await _two_step_user(db_async)
+    user.mfa_recovery_hashes = [
+        account_security.recovery_hash(code)
+        for code in ("RECOVERYCODE1", "RECOVERYCODE2", "RECOVERYCODE3")
+    ]
+    db_async.add(user)
+    await db_async.commit()
+
+    signed_in = await async_client.post(
+        "/api/v1/auth/sessions",
+        json={"email": user.email, "password": PASSWORD, "totp_code": "RECOVERYCODE1"},
+    )
+    assert signed_in.status_code == 200, signed_in.text
+    headers = {"Authorization": f"Bearer {signed_in.json()['access_token']}"}
+    # No proof and no stamp: still refused.
+    assert (
+        await async_client.post(f"{TWOFA}/disable", headers=headers, json={})
+    ).status_code == 403
+
+    fresh = await async_client.post(
+        RECOVERY,
+        headers=headers,
+        json={"password": PASSWORD, "code": "RECOVERYCODE2"},
+    )
+    assert fresh.status_code == 200, fresh.text
+    assert len(fresh.json()["codes"]) == 8
+    new_code = fresh.json()["codes"][0]
+
+    wrong = await async_client.post(
+        f"{TWOFA}/disable",
+        headers=headers,
+        json={"password": "not-the-password", "code": new_code},
+    )
+    assert wrong.status_code == 400
+    off = await async_client.post(
+        f"{TWOFA}/disable",
+        headers=headers,
+        json={"password": PASSWORD, "code": new_code},
+    )
+    assert off.status_code == 200, off.text
+    await db_async.refresh(user)
+    assert user.totp_enabled is False

@@ -134,11 +134,11 @@ async def twofa_activate(
     "/disable",
     response_model=TwoFactorStatusPublic,
     summary="Disable 2FA",
-    description='Disable 2FA. Needs a recent sign-in or "Confirm it\'s you" from the last '
-    "10 minutes (403 `recent_sign_in_required`), which already proved the password and "
-    "authenticator code. A code sent in the body is still checked, with the account "
-    "password, or for an account with no password email_code from POST "
-    "/auth/users/me/security/2fa/code.",
+    description='Disable 2FA. Needs "Confirm it\'s you" (POST /auth/users/me/confirm) from the last '
+    "10 minutes (403 `recent_sign_in_required`; a recent sign-in alone is not enough), or "
+    "the full proof in the body instead: the account password and an authenticator or "
+    "recovery code (for an account with no password, email_code from POST "
+    "/auth/users/me/security/2fa/code), so a lost authenticator can be removed.",
     responses={
         status.HTTP_403_FORBIDDEN: {
             "model": ApiError,
@@ -164,14 +164,18 @@ async def twofa_disable(
     payload: TwoFactorDisableRequest,
 ) -> TwoFactorStatusPublic:
     _ = request  # the rate limiter reads it
-    await require_confirmation(session, current_user, token)
-    # A proof sent in the body is still checked, with its lockouts (#1533), in the service.
     if payload.code is None and (payload.password or payload.email_code):
         raise AppException(
             "Send the authenticator code with the password or emailed code.",
             status.HTTP_422_UNPROCESSABLE_CONTENT,
         )
-    if payload.code is not None:
+    if payload.code is None:
+        await require_confirmation(session, current_user, token)
+    else:
+        # The full proof in the body (the password and an authenticator or recovery
+        # code) stands in for the confirm stamp, so someone who signed in with a
+        # recovery code after losing the app can still turn two-step off. It is checked
+        # with its lockouts (#1533) in the service.
         await service.verify_disable_proof(
             session=session,
             user=current_user,

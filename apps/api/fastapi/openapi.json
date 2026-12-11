@@ -2534,7 +2534,7 @@
           "2fa"
         ],
         "summary": "Disable 2FA",
-        "description": "Disable 2FA. Needs a recent sign-in or \"Confirm it's you\" from the last 10 minutes (403 `recent_sign_in_required`), which already proved the password and authenticator code. A code sent in the body is still checked, with the account password, or for an account with no password email_code from POST /auth/users/me/security/2fa/code.",
+        "description": "Disable 2FA. Needs \"Confirm it's you\" (POST /auth/users/me/confirm) from the last 10 minutes (403 `recent_sign_in_required`; a recent sign-in alone is not enough), or the full proof in the body instead: the account password and an authenticator or recovery code (for an account with no password, email_code from POST /auth/users/me/security/2fa/code), so a lost authenticator can be removed.",
         "operationId": "authTwofaDisable",
         "requestBody": {
           "content": {
@@ -78030,7 +78030,7 @@
           "modern-auth"
         ],
         "summary": "Replace MFA recovery codes",
-        "description": "Returns eight recovery codes once. Needs a recent sign-in or \"Confirm it's you\" from the last 10 minutes (403 `recent_sign_in_required`), which already proved the password and authenticator code. A code sent in the body is still checked (an authenticator code or an unused recovery code, and the password when the account has one). Only hashes are stored.",
+        "description": "Returns eight recovery codes once. Needs \"Confirm it's you\" (POST /auth/users/me/confirm) from the last 10 minutes (403 `recent_sign_in_required`; a recent sign-in alone is not enough), or the proof in the body instead: an authenticator code or an unused recovery code, and the password when the account has one, so a lost authenticator can be replaced. Only hashes are stored.",
         "operationId": "authReplaceRecoveryCodes",
         "requestBody": {
           "content": {
