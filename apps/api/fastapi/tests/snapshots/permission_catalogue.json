@@ -1272,6 +1272,22 @@
       "audit_reads": false,
       "description": "API key: change Barrels Operations Log data"
     },
+    "opspicture.read": {
+      "binding": "organisation",
+      "entitlement": "opspicture",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Ops picture: read the organisation's current operations picture"
+    },
+    "opspicture.team.manage": {
+      "binding": "organisation",
+      "entitlement": "opspicture",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Give organisation members ops picture roles you hold yourself"
+    },
     "organisations.api_keys.read": {
       "binding": "global",
       "entitlement": "organisations",

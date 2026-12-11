@@ -10331,6 +10331,18 @@ export type {
   OpslogUpdateLogStatus409,
   OpslogUpdateLogStatus422,
 } from "./OpslogUpdateLog.js";
+export type { OpsPicture } from "./OpsPicture.js";
+export type {
+  OpspictureGetPictureHeaders,
+  OpspictureGetPictureOptions,
+  OpspictureGetPictureResponse,
+  OpspictureGetPictureResponses,
+  OpspictureGetPictureStatus200,
+  OpspictureGetPictureStatus400,
+  OpspictureGetPictureStatus401,
+  OpspictureGetPictureStatus403,
+  OpspictureGetPictureStatus422,
+} from "./OpspictureGetPicture.js";
 export type { OrderCreate } from "./OrderCreate.js";
 export type { OrderItemInput } from "./OrderItemInput.js";
 export type { OrderPublic } from "./OrderPublic.js";
@@ -11271,6 +11283,8 @@ export { phenomenon } from "./Phenomenon.js";
 export type { PhotoAttach } from "./PhotoAttach.js";
 export type { PhotoLink } from "./PhotoLink.js";
 export type { PhotoUploadSetup } from "./PhotoUploadSetup.js";
+export type { PictureItemPublic } from "./PictureItemPublic.js";
+export type { PictureSection } from "./PictureSection.js";
 export type { PlansPublic } from "./PlansPublic.js";
 export type { PlatformMemberAdd } from "./PlatformMemberAdd.js";
 export type { PlatformMemberRemove } from "./PlatformMemberRemove.js";

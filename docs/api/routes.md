@@ -913,6 +913,12 @@ Totals: 858 paths and 1040 operations.
 | GET | `/api/v1/opslog/org/logs/{log_id}/summary-subscription` | org | yes | Whether I get this log's daily summary | `opslogGetSummarySubscription` |
 | PUT | `/api/v1/opslog/org/logs/{log_id}/summary-subscription` | org | yes | Start or stop my daily summary of this log | `opslogSetSummarySubscription` |
 
+## opspicture
+
+| Method | Path | Zone | Auth | Summary | Operation ID |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/v1/opspicture/org/picture` | org | yes | Current operations picture | `opspictureGetPicture` |
+
 ## organisations
 
 | Method | Path | Zone | Auth | Summary | Operation ID |

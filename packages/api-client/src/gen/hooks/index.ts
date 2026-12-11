@@ -3874,6 +3874,11 @@ export {
   useOpslogUpdateLog,
 } from "./useOpslogUpdateLog.js";
 export {
+  opspictureGetPictureQueryKey,
+  opspictureGetPictureQueryOptions,
+  useOpspictureGetPicture,
+} from "./useOpspictureGetPicture.js";
+export {
   organisationsAcceptInvitationMutationKey,
   organisationsAcceptInvitationMutationOptions,
   useOrganisationsAcceptInvitation,
