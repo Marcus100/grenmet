@@ -302,7 +302,8 @@ async def test_department_hr_admin_pauses_but_does_not_end_organisation_wide_rol
     assert wide.effective_to is None  # paused, not ended
     assert local.effective_to is not None
     live = await _live_ids(db_async, user.id)
-    assert wide.id not in live and local.id not in live
+    assert wide.id not in live
+    assert local.id not in live
 
 
 async def test_organisation_wide_hr_admin_ends_organisation_wide_roles(

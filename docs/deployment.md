@@ -1089,7 +1089,10 @@ issue #1657) a second Cloudflare Single Redirect rule in the `barrels.gd` zone,
 `*.barrels.gd` and `*.staging.barrels.gd` name that is not a live host to
 `https://barrels.gd/` with a **302** (temporary, so a host can leave the rule
 when its app ships). It runs at the edge, so these names never reach Traefik.
-Like the `www` rule above, it is not in the repository; this is its record.
+Since #2941 it is written by `scripts/production/cloudflare-redirect-rules.py`, with its
+allowlist generated from `cloudflare_rulesets.py` and `cloudflare-hosts.json`; until the
+owner's first `--apply` this is the record of the dashboard rule. Add a launching host to
+those files (the test pins the list), then re-run the script.
 
 - **Matches:** `ends_with(http.host, ".barrels.gd")` (the apex `barrels.gd`
   does not match), except paths under `/.well-known/`, which still reach the
