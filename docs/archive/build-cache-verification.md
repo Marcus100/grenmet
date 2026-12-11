@@ -1,5 +1,7 @@
 # Core build inputs and cache verification
 
+> Archived 2026-12-11: historical record of 9 Sep 2026; no measurement was ever taken; current source: none.
+
 **Status:** Historical record  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-09-09

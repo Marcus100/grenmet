@@ -112,7 +112,7 @@ async def test_issue_creates_hashed_immutable_payslips(
 async def test_staff_read_only_their_own_payslips(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
-    headers, period_id, employee = await _issued_period(async_client, db_async)
+    _headers, _period_id, employee = await _issued_period(async_client, db_async)
     own = await headers_for(db_async, employee, mfa=True)
     denied = await async_client.get(f"{API}/me/payslips", headers=own)
     assert denied.status_code == 403  # read.self is granted to no role
@@ -170,7 +170,7 @@ async def test_contractor_cleaner_never_reads_payslips(
 async def test_bank_and_gl_files(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
-    headers, period_id, employee = await _issued_period(async_client, db_async)
+    headers, period_id, _employee = await _issued_period(async_client, db_async)
     no_mfa = await async_client.post(
         f"{API}/periods/{period_id}/bank-transfer.csv",
         headers=await headers_for(db_async, await make_user(db_async, superuser=True)),
@@ -319,7 +319,7 @@ async def test_issue_fails_closed_without_a_signing_key(
 ) -> None:
     from src.hr.payroll.models import PayPeriod, Payslip
 
-    headers, period_id, _, issuer = await _ready_period(async_client, db_async)
+    _headers, period_id, _, issuer = await _ready_period(async_client, db_async)
     with monkeypatch.context() as scoped:
         scoped.setattr(config.payslip_settings, "PAYSLIP_HMAC_KEYS", SecretStr(""))
         refused = await async_client.post(

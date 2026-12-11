@@ -43,6 +43,7 @@ async def real_auth(
     api: Callable[..., httpx.AsyncClient], db_async: AsyncSession
 ) -> AsyncGenerator[httpx.AsyncClient]:
     """The janitorial database from ``api`` with the real auth dependencies."""
+    _ = db_async
     api()
     for dependency in (get_browser_or_token_user, get_cleaner_user, get_db):
         app.dependency_overrides.pop(dependency, None)

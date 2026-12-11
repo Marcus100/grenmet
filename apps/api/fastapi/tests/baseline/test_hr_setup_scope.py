@@ -83,7 +83,14 @@ async def _setup_admin(
     if scope != RoleAssignmentScope.ALL:
         await make_employee(db, user=admin, department_id=OWN_DEPT)
         employee_dept = OWN_DEPT
-    role, _ = await make_role_with_permission(db, KEY)
+    # The split keys travel with the broad key (migration hrsetupsplits20261211).
+    role, _ = await make_role_with_permission(
+        db,
+        KEY,
+        "hr.staff.offboard",
+        "hr.staff.approve_registration",
+        "hr.catalogue.apply",
+    )
     await assign_role(
         db,
         user=admin,
