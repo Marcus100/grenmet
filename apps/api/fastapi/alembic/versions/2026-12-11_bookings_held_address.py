@@ -33,7 +33,7 @@ def upgrade() -> None:
         schema="bookings",
     )
     op.create_index(
-        "ix_held_address_organisation_id",
+        "bookings_held_address_organisation_id_idx",
         "held_address",
         ["organisation_id"],
         schema="bookings",
@@ -42,7 +42,7 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_index(
-        "ix_held_address_organisation_id",
+        "bookings_held_address_organisation_id_idx",
         table_name="held_address",
         schema="bookings",
     )

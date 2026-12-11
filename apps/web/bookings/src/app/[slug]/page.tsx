@@ -7,7 +7,7 @@ import { AccountMenu } from "@barrelsgd/ui/components/account-menu";
 import { FunnelEvent } from "@barrelsgd/ui/components/funnel-event";
 import { JsonLd } from "@barrelsgd/ui/components/json-ld";
 import { cn } from "@barrelsgd/ui/lib/utils";
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { BookingLink } from "@/components/booking-link";
@@ -67,7 +67,7 @@ function redirectIfMoved(
   }
   // Temporary (307), not 308: the hold ends and the address can be reclaimed or
   // taken, so a browser or CDN must not remember where it led.
-  redirect(movedPath(current, query));
+  redirect(movedPath(current, query) as Route);
 }
 
 /** `/<new slug>` with the query the visitor arrived with (`?service=`, `?day=`). */
