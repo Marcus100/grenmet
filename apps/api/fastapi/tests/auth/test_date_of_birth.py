@@ -434,3 +434,76 @@ async def test_the_staff_limit_counts_each_account_not_the_address(
     assert results[:20] == [200] * 20
     assert results[20] == 429
     assert await view(second) == 200
+
+
+async def test_a_deletion_between_the_read_and_the_write_is_refused(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The target is read, then deleted by another session before the write. The write
+    must see the deletion under the lock, answer 404 and leave no date (#3485)."""
+    from src.database import async_session_factory
+
+    target = await make_user(db_async)
+    agent = await _staff(db_async, OVERRIDE)
+    target_id = target.id
+    real_get = AsyncSession.get
+    deleted = False
+
+    async def get_then_delete(self, entity, ident, *args, **kwargs):
+        nonlocal deleted
+        row = await real_get(self, entity, ident, *args, **kwargs)
+        if entity is User and ident == target_id and not deleted:
+            deleted = True
+            async with async_session_factory() as other:
+                gone = await other.get(User, target_id)
+                assert gone is not None
+                await service.delete_user(session=other, user=gone)
+        return row
+
+    monkeypatch.setattr(AsyncSession, "get", get_then_delete)
+    response = await async_client.put(
+        _admin(target),
+        headers=headers_for(agent),
+        json={"date_of_birth": "1990-01-01", "reason": "Checked"},
+    )
+
+    assert deleted
+    assert response.status_code == 404, response.text
+    await db_async.refresh(target)
+    assert target.date_of_birth is None
+    assert not target.date_of_birth_ever_set
+    assert await _audit_rows(db_async, target) == []
+
+
+async def test_the_staff_write_locks_the_account_before_it_writes(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = await make_user(db_async)
+    agent = await _staff(db_async, OVERRIDE)
+    events: list[str] = []
+    real_refresh = AsyncSession.refresh
+    real_staff_set = dob.staff_set
+
+    async def spy_refresh(self, instance, *args, **kwargs):
+        if isinstance(instance, User) and instance.id == target.id:
+            events.append("lock" if kwargs.get("with_for_update") else "refresh")
+        return await real_refresh(self, instance, *args, **kwargs)
+
+    async def spy_staff_set(**kwargs):
+        events.append("write")
+        return await real_staff_set(**kwargs)
+
+    monkeypatch.setattr(AsyncSession, "refresh", spy_refresh)
+    monkeypatch.setattr(dob, "staff_set", spy_staff_set)
+    done = await async_client.put(
+        _admin(target),
+        headers=headers_for(agent),
+        json={"date_of_birth": "1990-01-01", "reason": "Checked"},
+    )
+
+    assert done.status_code == 200, done.text
+    assert events.index("lock") < events.index("write")
