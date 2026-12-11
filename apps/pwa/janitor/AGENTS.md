@@ -7,9 +7,10 @@ its first customer is a janitorial contractor that serves several client sites,
 `packages/pwa-kit`: read `packages/pwa-kit/AGENTS.md` before changing a shared
 part. Public address: `https://janitor.barrels.gd/<org>` (the organisation's
 slug as a path, ADR-0079 decision 3), staging `https://janitor.staging.barrels.gd`
-(Cloudflare Pages, one project per environment, ADR-0073). Ready, not live: the
-Pages projects, custom domains and redirect allowlist entries are owner steps
-(`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)").
+(Cloudflare Pages, one project per environment, ADR-0073). Nothing in the
+repository deploys it; the Pages projects, custom domains and redirect allowlist
+entries are owner steps, and their status is kept in `docs/deployment.md`,
+"Shop Keeper and Salesbus (Cloudflare Pages)".
 Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
 `apps/api/fastapi/src/auth/apps.py`; janitorial data in
 `apps/api/fastapi/src/janitorial/AGENTS.md`.

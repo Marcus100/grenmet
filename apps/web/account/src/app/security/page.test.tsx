@@ -214,4 +214,11 @@ describe("security page", () => {
     await renderSecurity("constructor");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
+
+  it("says what changed after an email change, without asking to verify again", async () => {
+    await renderSecurity("email-changed");
+    const notice = screen.getByRole("status");
+    expect(notice).toHaveTextContent("Your email was changed");
+    expect(notice).not.toHaveTextContent("Verify");
+  });
 });

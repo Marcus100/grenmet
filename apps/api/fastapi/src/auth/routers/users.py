@@ -25,6 +25,7 @@ from src.auth import (
     password_add,
     service,
     step_up,
+    totp_enrolment,
     usernames,
 )
 from src.auth import superuser_invitation as invitations
@@ -40,11 +41,14 @@ from src.auth.constants import (
     SUCCESS_USER_DELETED,
 )
 from src.auth.exceptions import SuperuserByInvitationError
-from src.auth.models import User
+from src.auth.models import AddressParish, User
+from src.auth.privileged_mfa import session_id_from_token
 from src.auth.schemas import (
     AccountProfilePublic,
     AccountProfileUpdate,
     AddPassword,
+    EmailChangeCodeRequest,
+    GrenadaAddress,
     UpdatePassword,
     UserCreate,
     UserDeleteMe,
@@ -195,13 +199,21 @@ async def read_user_me(current_user: OwnAccountAnyUser) -> Any:
     "/me",
     response_model=UserPublic,
     summary="Update current user",
-    description="Update profile fields for the currently authenticated user.",
+    description=(
+        "Update profile fields for the currently authenticated user. Changing the "
+        'email needs a recent sign-in or "Confirm it\'s you" from the last 10 minutes '
+        "(403 `recent_sign_in_required`); this session stays signed in, every other "
+        "session ends, and the new address must be confirmed."
+    ),
     responses={
         status.HTTP_200_OK: {"description": "User updated"},
+        status.HTTP_403_FORBIDDEN: {
+            "model": ApiError,
+            "description": "Changing the email needs a sign-in or confirmation from the last 10 minutes (`code: recent_sign_in_required`)",
+        },
         status.HTTP_400_BAD_REQUEST: {
             "model": ApiError,
-            "description": "Changing the email needs the current password or emailed "
-            "code (detail starts email_change_proof_required), or the proof is wrong",
+            "description": "Changing the email needs the code sent to the new address (detail starts email_change_proof_required), or the code is wrong or expired",
         },
         status.HTTP_409_CONFLICT: {
             "model": ApiError,
@@ -214,10 +226,32 @@ async def read_user_me(current_user: OwnAccountAnyUser) -> Any:
     },
 )
 async def update_user_me(
-    *, session: SessionDep, user_in: UserUpdateMe, current_user: OwnAccountUser
+    *,
+    session: SessionDep,
+    user_in: UserUpdateMe,
+    current_user: OwnAccountUser,
+    token: TokenDep,
 ) -> Any:
+    changes_email = bool(user_in.email) and user_in.email != current_user.email
+    if changes_email:
+        # "Confirm it's you" or a recent sign-in (#3083); this session stays signed in.
+        await require_recent_sign_in(session, current_user, token)
     return await service.update_user_me(
-        session=session, current_user=current_user, user_in=user_in
+        session=session,
+        current_user=current_user,
+        user_in=user_in,
+        keep_session_id=session_id_from_token(token),
+    )
+
+
+def _own_address(user: User) -> GrenadaAddress | None:
+    if not (user.address_line_1 and user.address_town and user.address_parish):
+        return None
+    return GrenadaAddress(
+        line_1=user.address_line_1,
+        line_2=user.address_line_2,
+        town=user.address_town,
+        parish=AddressParish(user.address_parish),
     )
 
 
@@ -233,6 +267,7 @@ def _account_profile(user: User) -> AccountProfilePublic:
         date_of_birth=user.date_of_birth,
         kid_safe_defaults=dob.kid_safe_defaults(user),
         date_of_birth_ever_set=user.date_of_birth_ever_set,
+        address=_own_address(user),
     )
 
 
@@ -260,14 +295,15 @@ async def read_my_profile(*, current_user: OwnAccountUser) -> Any:
     summary="Update my profile",
     description=(
         "Save the signed-in person's own title, first name, middle name, last name and "
-        "phone number and optional date of birth. A field left out is not changed. The title is one of the HR "
+        "phone number, optional date of birth and optional postal address in Grenada. A field left out is not changed. The title is one of the HR "
         "profile's honorifics (MR, MRS, MS, MISS, DR); the middle name is at most 100 "
         "characters. The phone number is a contact detail: it is "
         "normalised to E.164, nothing is sent, and it is not a sign-in factor; a "
         "blank or null phone removes it. The date of birth is optional: once set it "
         "can only be moved later or removed; an earlier date, or adding one again "
         "after removal, is refused with 403 (Barrels support can do both). Null "
-        "removes it. "
+        "removes it. The address (line 1, optional line 2, town or village, parish) "
+        "is saved as a whole; null removes it. "
         "Accepts an account token or the account app's session."
     ),
     responses={
@@ -389,14 +425,17 @@ async def choose_my_username(
     response_model=Message,
     summary="Send a code to change the email address",
     description=(
-        "For an account with no password: email a six-digit code to the current "
-        "address. Send it back as email_code with PATCH /auth/users/me."
+        "Email a six-digit code to the NEW address (`email`). Needs a recent sign-in or "
+        '"Confirm it\'s you" (403 `recent_sign_in_required`). Send the code back as '
+        "email_code with PATCH /auth/users/me; the address changes only then. The reply "
+        "is the same for an address another account uses or a mailbox that was just sent "
+        "a code (nothing is sent). Counts toward 10 email-change attempts an hour (429)."
     ),
     responses={
-        status.HTTP_200_OK: {"description": "Code sent to the current address"},
-        status.HTTP_400_BAD_REQUEST: {
+        status.HTTP_200_OK: {"description": "Code sent, if the address can be used"},
+        status.HTTP_403_FORBIDDEN: {
             "model": ApiError,
-            "description": "The account signs in with a password",
+            "description": "Sign-in or confirmation older than 10 minutes (`code: recent_sign_in_required`), or a privileged account without two-step",
         },
         status.HTTP_429_TOO_MANY_REQUESTS: {
             "model": ApiError,
@@ -405,9 +444,17 @@ async def choose_my_username(
     },
 )
 async def send_email_change_code(
-    *, session: SessionDep, current_user: OwnAccountUser
+    *,
+    session: SessionDep,
+    body: EmailChangeCodeRequest,
+    current_user: OwnAccountUser,
+    token: TokenDep,
 ) -> Any:
-    await email_change.start_code(session=session, user=current_user)
+    await require_recent_sign_in(session, current_user, token)
+    await totp_enrolment.ensure_email_change_allowed(session=session, user=current_user)
+    await email_change.start_code(
+        session=session, user=current_user, new_email=str(body.email)
+    )
     return Message(message=email_change.CODE_SENT_MESSAGE)
 
 
@@ -518,7 +565,7 @@ async def confirm_identity_me(
     description=(
         "Add a password to an account that has none (it signs in with emailed "
         "codes). No current password is needed, only fresh proof of the mailbox: the "
-        "session was opened by an emailed code or stepped up within "
+        "session was opened by an emailed code or the person confirmed their identity within "
         "AUTH_STEP_UP_MAX_AGE_MINUTES (default 10), or `email_code` is the 6-digit "
         "code from `/me/password/code`. An older session without a code gets 403 with "
         "`code: password_proof_required`. An account with an authenticator also needs "
@@ -573,9 +620,18 @@ async def add_password_me(
     "/me/password",
     response_model=Message,
     summary="Change current user password",
-    description="Change password for the currently authenticated user.",
+    description=(
+        "Change password for the currently authenticated user. Needs a recent sign-in "
+        'or "Confirm it\'s you" from the last 10 minutes (403 `recent_sign_in_required`). '
+        "This session stays signed in; every other session ends. A current_password "
+        "sent is still checked."
+    ),
     responses={
         status.HTTP_200_OK: {"description": "Password updated"},
+        status.HTTP_403_FORBIDDEN: {
+            "model": ApiError,
+            "description": "Sign-in or confirmation older than 10 minutes (`code: recent_sign_in_required`)",
+        },
         status.HTTP_400_BAD_REQUEST: {
             "model": ApiError,
             "description": "Current password incorrect or new password unchanged",
@@ -594,13 +650,16 @@ async def update_password_me(
     session: SessionDep,
     body: UpdatePassword,
     current_user: RateLimitedOwnAccountAnyUser,
+    token: TokenDep,
 ) -> Any:
     _ = request  # the rate limiter reads it
+    await require_recent_sign_in(session, current_user, token)
     await service.update_password(
         session=session,
         user=current_user,
         current_password=body.current_password,
         new_password=body.new_password,
+        keep_session_id=session_id_from_token(token),
     )
     return Message(message=SUCCESS_PASSWORD_UPDATED)
 
@@ -746,7 +805,7 @@ _GMS_PORTAL_USER_FIELDS = frozenset(
     "/{user_id}",
     response_model=UserPublic,
     summary="Update user by ID",
-    description="Update a user within active management scope. Scoped managers may correct names and titles; global account security, activation and platform/app privileges are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. The GMS portal's own session is exempt only for is_active, cms_access and names. Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
+    description="Update a user within active management scope. Scoped managers may correct names and titles; global account security, activation and platform/app privileges are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. The GMS portal's own session is exempt only for is_active, cms_access and names, except that reactivating an account that holds a console role or is a superuser needs a real step-up too. Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
     responses={
         status.HTTP_200_OK: {"description": "User updated"},
         status.HTTP_403_FORBIDDEN: {
@@ -790,6 +849,12 @@ async def update_user(
     if not db_user:
         raise NotFoundError(ERROR_USER_NOT_FOUND)
     await service.require_user_management(session, current_user, db_user)
+    if user_in.is_active is True:
+        # Reactivation revives the console roles a deactivation left in place (#3453).
+        # Read-only, before any lock or write, so a refusal changes nothing.
+        await step_up.require_step_up_to_reactivate(
+            session, current_user, token, db_user
+        )
     if not current_user.is_superuser and (
         db_user.is_superuser
         or current_user.id == db_user.id

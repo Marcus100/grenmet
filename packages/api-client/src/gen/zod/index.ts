@@ -24,6 +24,7 @@ export { activationLinkSchema } from "./activationLinkSchema.js";
 export { activityEntryPropertiesActorCapacityEnumSchema } from "./activityEntryPropertiesActorCapacityEnumSchema.js";
 export { activityEntrySchema } from "./activityEntrySchema.js";
 export { addPasswordSchema } from "./addPasswordSchema.js";
+export { addressParishSchema } from "./addressParishSchema.js";
 export { addressPublicSchema } from "./addressPublicSchema.js";
 export { addressUpdateSchema } from "./addressUpdateSchema.js";
 export { adjustmentCreateSchema } from "./adjustmentCreateSchema.js";
@@ -1351,10 +1352,10 @@ export {
   authSendConfirmIdentityCodeStatus429Schema,
 } from "./authSendConfirmIdentityCodeSchema.js";
 export {
+  authSendEmailChangeCodeBodySchema,
   authSendEmailChangeCodeErrorSchema,
   authSendEmailChangeCodeResponseSchema,
   authSendEmailChangeCodeStatus200Schema,
-  authSendEmailChangeCodeStatus400Schema,
   authSendEmailChangeCodeStatus401Schema,
   authSendEmailChangeCodeStatus403Schema,
   authSendEmailChangeCodeStatus422Schema,
@@ -4887,6 +4888,7 @@ export { documentEmployeePublicSchema } from "./documentEmployeePublicSchema.js"
 export { documentSensitivitySchema } from "./documentSensitivitySchema.js";
 export { editionAssetSchema } from "./editionAssetSchema.js";
 export { effectiveAccessSchema } from "./effectiveAccessSchema.js";
+export { emailChangeCodeRequestSchema } from "./emailChangeCodeRequestSchema.js";
 export { emailConfirmSchema } from "./emailConfirmSchema.js";
 export { emailOutboxBacklogSchema } from "./emailOutboxBacklogSchema.js";
 export { emailRequestSchema } from "./emailRequestSchema.js";
@@ -6330,6 +6332,7 @@ export { gradeSetupSchema } from "./gradeSetupSchema.js";
 export { grantCreateSchema } from "./grantCreateSchema.js";
 export { grantInactiveReasonSchema } from "./grantInactiveReasonSchema.js";
 export { grantRevokePublicSchema } from "./grantRevokePublicSchema.js";
+export { grenadaAddressSchema } from "./grenadaAddressSchema.js";
 export { groupDetailPropertiesCategoryEnumSchema } from "./groupDetailPropertiesCategoryEnumSchema.js";
 export { groupDetailPropertiesJoinPolicyEnumSchema } from "./groupDetailPropertiesJoinPolicyEnumSchema.js";
 export { groupDetailPropertiesParishEnumSchema } from "./groupDetailPropertiesParishEnumSchema.js";

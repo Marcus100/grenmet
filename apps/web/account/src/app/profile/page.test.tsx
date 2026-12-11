@@ -157,6 +157,7 @@ describe("PersonalInfoPage", () => {
       "Name",
       "Email",
       "Phone number",
+      "Address",
       "Date of birth",
       "Username",
       "Member since",
@@ -176,6 +177,10 @@ describe("PersonalInfoPage", () => {
         name: "Change phone number",
       })
     ).toHaveAttribute("href", "/profile/phone");
+    expect(detail("Address")).toHaveTextContent("Not set");
+    expect(
+      within(detail("Address")).getByRole("link", { name: "Add your address" })
+    ).toHaveAttribute("href", "/profile/address");
     expect(detail("Username")).toHaveTextContent("@kezia");
     expect(within(detail("Username")).queryByRole("link")).toBeNull();
     expect(detail("Member since")).toHaveTextContent("2026");
@@ -184,6 +189,30 @@ describe("PersonalInfoPage", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByRole("status")).toBeNull();
     expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("shows a stored address on one line with a change link", async () => {
+    serve({
+      profile: HttpResponse.json({
+        ...PROFILE,
+        address: {
+          line_1: "12 Grand Anse Road",
+          line_2: "Flat 2",
+          parish: "CARRIACOU",
+          town: "Hillsborough",
+        },
+      }),
+      user: HttpResponse.json(USER),
+    });
+
+    render(await PersonalInfoPage());
+
+    expect(detail("Address")).toHaveTextContent(
+      "12 Grand Anse Road, Flat 2, Hillsborough, Carriacou, Grenada"
+    );
+    expect(
+      within(detail("Address")).getByRole("link", { name: "Change address" })
+    ).toHaveAttribute("href", "/profile/address");
   });
 
   it("offers to add a name and a phone number, and hides a made-up name", async () => {

@@ -46,6 +46,35 @@ class DeployedTagTests(unittest.TestCase):
         deployments = [{"id": 1, "ref": "v1.0.0; rm -rf /"}, {"id": 2, "ref": "../v1.0.0"}]
         self.assertEqual(contract_ref.deployed_tag(deployments, lambda _: "success"), "")
 
+    def test_a_trailing_newline_is_not_a_plain_tag(self):
+        deployments = [{"id": 1, "ref": "v1.0.0\n"}]
+        self.assertEqual(contract_ref.deployed_tag(deployments, lambda _: "success"), "")
+        self.assertEqual(contract_ref.newest_tag("abc\trefs/tags/v1.0.0\n\n"), "v1.0.0")
+
+
+class ResolveTests(unittest.TestCase):
+    LISTING = "abc\trefs/tags/v1.2.0\nabc\trefs/tags/v1.1.0"
+
+    def test_a_deployment_is_named_as_the_source(self):
+        self.assertEqual(
+            contract_ref.resolve(lambda: "v1.1.0", lambda: self.LISTING),
+            ("v1.1.0", "deployment"),
+        )
+
+    def test_no_deployment_says_so(self):
+        ref, source = contract_ref.resolve(lambda: "", lambda: self.LISTING)
+        self.assertEqual(ref, "v1.2.0")
+        self.assertIn("tag fallback", source)
+        self.assertIn("no successful production deployment", source)
+
+    def test_an_api_error_names_the_error_type(self):
+        def boom():
+            raise ValueError("x")
+
+        ref, source = contract_ref.resolve(boom, lambda: self.LISTING)
+        self.assertEqual(ref, "v1.2.0")
+        self.assertIn("deployments API failed: ValueError", source)
+
 
 if __name__ == "__main__":
     unittest.main()

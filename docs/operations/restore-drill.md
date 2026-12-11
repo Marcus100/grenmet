@@ -2,7 +2,7 @@
 
 **Status:** Passed against the production backup. Run 41789991594 (2026-11-04) succeeded: the restore step took about 1.5 minutes and the whole run 1 minute 57 seconds. Run 42679143332 (2026-11-09) passed end to end and closed [#926](https://github.com/barrels-grenada/grenmet/issues/926). Runs monthly (see Schedule below); the application check (`api_check`) has not been run.  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-29
+**Last updated:** 2026-12-10
 
 Proves that the latest off-host backups rebuild every core database and match the
 code, and once a month that the oldest backup set still kept restores too, so the whole
@@ -14,7 +14,8 @@ workflow is `.github/workflows/restore-drill.yml`; the logic is
 
 1. Downloads one backup set from Spaces with a read-only credential: the newest
    (default) or the oldest still kept (`--pick oldest`, see below). It reads the
-   scheduled backup's `production/YYYY/MM/DD/<database>_<timestamp>.dump` objects, or
+   scheduled backup's `production/YYYY/MM/DD/<database>_<timestamp>.dump.age` objects (plain
+   `.dump` ones from before encryption are still read), or
    the `backup-core.py` sets under `<environment>/core/` if
    `<environment>/core/latest-success.json` exists. For the newest set, every
    required database (`app_prod`, `wxwatch`, `wxproducts`, `janitorial`, `transport`,
@@ -32,6 +33,39 @@ workflow is `.github/workflows/restore-drill.yml`; the logic is
 4. Records time per phase and fails if the total exceeds 2 hours.
 5. Always removes the container and the downloaded dumps. The log and the result file
    hold table names, row counts and timings only, never row contents.
+
+## Encrypted backups
+
+Since [#2356](https://github.com/barrels-grenada/grenmet/issues/2356) every off-site
+dump is encrypted with age to the public recipient in `infra/backups/age-recipients.txt`
+(objects `<database>_<timestamp>.dump.age`, `<database>.dump.age` in core batches). The
+private key is held offline by the owner and is never in CI, so the drill cannot decrypt.
+
+What the scheduled drill now verifies, per database: the newest or oldest object exists and
+is fresh, was downloaded, and begins with the age header addressed to an X25519 key (a
+real age file, not a plaintext dump). It then reports "Encrypted, not restored" and starts
+no database. It does **not** prove the data restores or that the key opens it.
+
+To restore for real, or to run the full drill (owner, on a machine that holds the key):
+
+```bash
+# Decrypt one object (never leave the plaintext on a shared disk)
+age -d -i ~/path/to/age-key.txt -o app_prod.dump app_prod_20261210_020000.dump.age
+# Then restore as before (isolated host only)
+RESTORE_CONTAINER=grenmet-restore-1 scripts/production/restore-core.sh app_prod.dump
+# Or run the whole drill: it decrypts with the key file and restores in the throwaway database
+python3 scripts/production/restore-drill.py production --heads heads.json --age-identity ~/path/to/age-key.txt
+```
+
+**Monthly manual decrypt test (owner):** after the scheduled drill on the 1st, download
+the newest `.age` object of `app_prod`, decrypt it with `age -d -i`, and run
+`pg_restore --list` on the result (or the full drill command above). Delete the plaintext
+afterwards. If this ever fails, the backups are unreadable: stop and raise it at once.
+Losing the private key loses every encrypted backup, so keep two offline copies.
+
+Rotating the key: add the new recipient line to `infra/backups/age-recipients.txt`
+(age encrypts to every line), keep the old key until the last backup made only for it has
+expired (30 days), then remove the old line.
 
 ## Newest and oldest backup
 

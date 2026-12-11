@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { getMyProfile, getMyProfilePhotoOnce, getMyUsernameStatus } = vi.hoisted(
@@ -13,6 +13,8 @@ vi.mock("@/lib/profile-photo-api", () => ({ getMyProfilePhotoOnce }));
 vi.mock("@/lib/account-username-api", () => ({ getMyUsernameStatus }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("@/app/profile/actions", () => ({
+  saveAddressAction: vi.fn(),
+  saveDateOfBirthAction: vi.fn(),
   savePhoneAction: vi.fn(),
   saveNameAction: vi.fn(),
 }));
@@ -48,6 +50,8 @@ vi.mock("@/lib/session", () => ({
 
 import WelcomePage from "./page";
 
+const EARLIER = /cannot move it earlier/u;
+const ADD_AGAIN = /cannot add one again/u;
 const PURPOSE = /Businesses you book with see it/u;
 const NEW = {
   email: "kezia@example.com",
@@ -79,8 +83,8 @@ describe("WelcomePage", () => {
       })
     ).toBeInTheDocument();
     expect(screen.getByLabelText("First name")).toHaveValue("");
-    expect(screen.getByText("Profile 40% complete")).toBeInTheDocument();
-    expect(screen.getByText("Step 1 of 4")).toBeInTheDocument();
+    expect(screen.getByText("Profile 33% complete")).toBeInTheDocument();
+    expect(screen.getByText("Step 1 of 6")).toBeInTheDocument();
     expect(screen.getByText(PURPOSE)).toBeInTheDocument();
   });
 
@@ -94,6 +98,12 @@ describe("WelcomePage", () => {
       "href",
       "/welcome?step=phone"
     );
+    cleanup();
+
+    render(await open("phone"));
+    expect(
+      screen.getByRole("link", { name: "Skip this step" })
+    ).toHaveAttribute("href", "/welcome?step=address");
     expect(
       screen.getByRole("button", { name: "Skip setup, go to my account" })
     ).toBeInTheDocument();
@@ -102,6 +112,17 @@ describe("WelcomePage", () => {
   it("shows the phone, photo and preferences steps", async () => {
     render(await open("phone"));
     expect(screen.getByLabelText("Phone number")).toBeInTheDocument();
+    cleanup();
+
+    render(await open("dob"));
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Add your date of birth" })
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Date of birth")).toBeInTheDocument();
+    expect(screen.getByText(EARLIER)).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Skip this step" })
+    ).toHaveAttribute("href", "/welcome?step=photo");
     cleanup();
 
     render(await open("photo"));
@@ -118,6 +139,103 @@ describe("WelcomePage", () => {
     ).toHaveAttribute("href", "/notifications");
     expect(screen.getByRole("button", { name: "Finish" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Skip this step" })).toBeNull();
+  });
+
+  it("never offers Remove on the onboarding date step, even with a date set", async () => {
+    getMyProfile.mockResolvedValue({ ...NEW, date_of_birth: "1990-05-17" });
+
+    render(await open("dob"));
+
+    expect(screen.getByLabelText("Date of birth")).toHaveValue("1990-05-17");
+    expect(
+      screen.queryByRole("button", { name: "Remove date of birth" })
+    ).toBeNull();
+  });
+
+  it("does not offer the date field to a person who removed their date", async () => {
+    getMyProfile.mockResolvedValue({
+      ...NEW,
+      date_of_birth: null,
+      date_of_birth_ever_set: true,
+    });
+
+    render(await open("dob"));
+
+    expect(screen.queryByLabelText("Date of birth")).toBeNull();
+    expect(screen.getByText(ADD_AGAIN)).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Skip this step" })
+    ).toHaveAttribute("href", "/welcome?step=photo");
+  });
+
+  it("shows an optional address step that works without scripts", async () => {
+    render(await open("address"));
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Add your address" })
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Street and number")).toHaveValue("");
+    expect(screen.getByLabelText("Town or village")).toHaveValue("");
+    const parish = screen.getByLabelText("Parish or island");
+    expect(within(parish).getAllByRole("option")).toHaveLength(9);
+    expect(
+      within(parish).getByRole("option", { name: "Carriacou" })
+    ).toHaveValue("CARRIACOU");
+    expect(
+      screen.getByRole("button", { name: "Save address" })
+    ).toBeInTheDocument();
+    // Skipping is a plain link, and a save carries the flow marker.
+    expect(screen.getByRole("link", { name: "Skip" })).toHaveAttribute(
+      "href",
+      "/welcome?step=dob"
+    );
+    expect(
+      screen.getByRole("link", { name: "Skip this step" })
+    ).toHaveAttribute("href", "/welcome?step=dob");
+    expect(document.querySelector('input[name="onboarding"]')).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Remove address" })).toBeNull();
+  });
+
+  it("fills the address step from the stored address", async () => {
+    getMyProfile.mockResolvedValue({
+      ...NEW,
+      address: {
+        line_1: "12 Grand Anse Road",
+        line_2: null,
+        parish: "SAINT_ANDREW",
+        town: "Grenville",
+      },
+      first_name: "Kezia",
+      name_is_placeholder: false,
+      phone: "+14734401234",
+    });
+
+    render(await open("address"));
+
+    expect(screen.getByLabelText("Street and number")).toHaveValue(
+      "12 Grand Anse Road"
+    );
+    expect(screen.getByLabelText("Parish or island")).toHaveValue(
+      "SAINT_ANDREW"
+    );
+    expect(
+      screen.getByRole("button", { name: "Remove address" })
+    ).toBeInTheDocument();
+  });
+
+  it("resumes at the address once name and phone are filled", async () => {
+    getMyProfile.mockResolvedValue({
+      ...NEW,
+      first_name: "Kezia",
+      name_is_placeholder: false,
+      phone: "+14734401234",
+    });
+
+    render(await open());
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Add your address" })
+    ).toBeInTheDocument();
   });
 
   it("resumes at the first empty field and ignores an unknown step", async () => {
@@ -140,6 +258,6 @@ describe("WelcomePage", () => {
 
     render(await open("name"));
 
-    expect(screen.getByText("Profile 25% complete")).toBeInTheDocument();
+    expect(screen.getByText("Profile 20% complete")).toBeInTheDocument();
   });
 });

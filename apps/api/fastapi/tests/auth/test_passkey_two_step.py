@@ -971,6 +971,7 @@ async def test_a_code_sign_in_to_ticketing_is_sent_to_the_passkey_second_step(
 # --- Review fixes: one definition of a second factor ----------------------------------------
 
 
+@pytest.mark.usefixtures("reusable_authenticator_codes")
 async def test_disabling_the_authenticator_over_http_keeps_recovery_codes_for_a_passkey(
     async_client, db_async: AsyncSession, monkeypatch
 ) -> None:
@@ -990,10 +991,17 @@ async def test_disabling_the_authenticator_over_http_keeps_recovery_codes_for_a_
     await db_async.commit()
     session = await code_session(db_async, person.user)
     assert (await second_step(async_client, session, device)).status_code == 200
+    # Turning two-step off needs the explicit "Confirm it's you" (#3083).
+    confirmed = await async_client.post(
+        "/api/v1/auth/users/me/confirm",
+        headers=session.headers,
+        json={"password": "password123", "code": pyotp.TOTP(secret).now()},
+    )
+    assert confirmed.status_code == 200, confirmed.text
     disabled = await async_client.post(
         "/api/v1/auth/users/me/security/2fa/disable",
         headers=session.headers,
-        json={"password": "password123", "code": pyotp.TOTP(secret).now()},
+        json={},
     )
     assert disabled.status_code == 200, disabled.text
     await db_async.refresh(person.user)

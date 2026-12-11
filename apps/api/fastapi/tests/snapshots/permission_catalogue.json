@@ -328,6 +328,14 @@
       "audit_reads": false,
       "description": "Edit CAP alerts"
     },
+    "cap.alert.escalate": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Raise a saved GMS alert revision to a CAP warning draft"
+    },
     "cap.alert.expire": {
       "binding": "global",
       "entitlement": "cap",
@@ -335,6 +343,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Expire a published CAP alert by hand before its expiry time"
+    },
+    "cap.alert.import": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Import a CAP alert from XML or a URL"
     },
     "cap.alert.publish": {
       "binding": "global",
@@ -360,6 +376,14 @@
       "audit_reads": false,
       "description": "Read CAP alerts"
     },
+    "cap.alert.review": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Record a review of a CAP alert (split from cap.alert.approve, #3424)"
+    },
     "cap.alert.submit": {
       "binding": "global",
       "entitlement": "cap",
@@ -367,6 +391,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Submit CAP alerts for approval"
+    },
+    "cap.areas.manage": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Manage the saved CAP predefined areas"
+    },
+    "cap.feed.delete": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Delete an external CAP feed source"
     },
     "cap.feed.manage": {
       "binding": "global",
@@ -384,6 +424,14 @@
       "audit_reads": false,
       "description": "Manage CAP integrations"
     },
+    "cap.integrations.read": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read the CAP integrations status page"
+    },
     "cap.library.manage": {
       "binding": "global",
       "entitlement": "cap",
@@ -399,6 +447,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Manage CAP settings"
+    },
+    "cap.webhooks.manage": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Register, change and disable CAP webhooks"
     },
     "cms.article.create": {
       "binding": "global",
@@ -640,13 +696,29 @@
       "audit_reads": false,
       "description": "Admit tickets at the door and see the door manifest"
     },
+    "events.listings.cancel": {
+      "binding": "organisation",
+      "entitlement": "events",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Cancel the organisation's events"
+    },
+    "events.listings.cancel_refund": {
+      "binding": "organisation",
+      "entitlement": "events",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Cancel an event that has paid sales, which refunds its buyers (also needs events.listings.cancel)"
+    },
     "events.listings.manage": {
       "binding": "organisation",
       "entitlement": "events",
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Create, edit, publish, cancel and postpone the organisation's events"
+      "description": "Create, edit, publish and postpone the organisation's events. No route checks it now; it stays in the events-manager bundle (cancelling is events.listings.cancel)"
     },
     "events.member.write": {
       "binding": "global",
@@ -704,6 +776,14 @@
       "audit_reads": false,
       "description": "Staff: take payments at the till for any organiser's event (needs two-step sign-in)"
     },
+    "events.orders.cancel": {
+      "binding": "organisation",
+      "entitlement": "events",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Cancel the organisation's ticket orders"
+    },
     "events.organiser.manage": {
       "binding": "global",
       "entitlement": "events",
@@ -718,7 +798,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Record manual refunds of outlet tickets"
+      "description": "Record manual refunds of outlet tickets (cancelling an order is events.orders.cancel)"
     },
     "events.settlement.view": {
       "binding": "organisation",
@@ -896,13 +976,21 @@
       "audit_reads": false,
       "description": "Read training history within assigned departments"
     },
+    "incidents.incidents.close": {
+      "binding": "organisation",
+      "entitlement": "incidents",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Incidents: close incidents"
+    },
     "incidents.incidents.manage": {
       "binding": "organisation",
       "entitlement": "incidents",
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Incidents: close and reopen incidents"
+      "description": "Incidents: the former combined close and reopen key; no route checks it now, bundles still hold it"
     },
     "incidents.incidents.private": {
       "binding": "organisation",
@@ -919,6 +1007,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Incidents: read incidents, categories and checklists (not private notes)"
+    },
+    "incidents.incidents.reopen": {
+      "binding": "organisation",
+      "entitlement": "incidents",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Incidents: reopen closed incidents"
     },
     "incidents.incidents.write": {
       "binding": "organisation",
@@ -1328,13 +1424,29 @@
       "audit_reads": false,
       "description": "View rosters"
     },
+    "safety.actions.verify": {
+      "binding": "organisation",
+      "entitlement": "safety",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Safety: verify a corrective action"
+    },
     "safety.cases.approve": {
       "binding": "organisation",
       "entitlement": "safety",
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Safety: accept a tolerable risk, verify corrective actions, close and reopen cases"
+      "description": "Safety: the former combined approval key; no route checks it now, bundles still hold it"
+    },
+    "safety.cases.close": {
+      "binding": "organisation",
+      "entitlement": "safety",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Safety: close and reopen cases"
     },
     "safety.cases.read": {
       "binding": "organisation",
@@ -1352,6 +1464,14 @@
       "audit_reads": false,
       "description": "Safety: report and work cases, assess risk, set and progress corrective actions"
     },
+    "safety.investigation.approve": {
+      "binding": "organisation",
+      "entitlement": "safety",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Safety: approve or return an investigation, or record that none is needed"
+    },
     "safety.read": {
       "binding": "organisation",
       "entitlement": "safety",
@@ -1359,6 +1479,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "API key: read Barrels Safety data"
+    },
+    "safety.risk.accept": {
+      "binding": "organisation",
+      "entitlement": "safety",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Safety: accept a tolerable residual risk"
     },
     "safety.settings.manage": {
       "binding": "organisation",
@@ -1741,21 +1869,29 @@
         "cap.alert.cancel",
         "cap.alert.create",
         "cap.alert.edit",
+        "cap.alert.escalate",
         "cap.alert.expire",
+        "cap.alert.import",
         "cap.alert.publish",
         "cap.alert.read",
+        "cap.alert.review",
         "cap.alert.submit",
+        "cap.areas.manage",
+        "cap.feed.delete",
         "cap.feed.manage",
         "cap.integrations.manage",
+        "cap.integrations.read",
         "cap.library.manage",
-        "cap.settings.manage"
+        "cap.settings.manage",
+        "cap.webhooks.manage"
       ]
     },
     "cap-approver": {
       "description": "CAP approver: approve submitted alerts",
       "keys": [
         "cap.alert.approve",
-        "cap.alert.read"
+        "cap.alert.read",
+        "cap.alert.review"
       ]
     },
     "cap-author": {
@@ -1763,6 +1899,8 @@
       "keys": [
         "cap.alert.create",
         "cap.alert.edit",
+        "cap.alert.escalate",
+        "cap.alert.import",
         "cap.alert.read",
         "cap.alert.submit"
       ]
@@ -1773,7 +1911,9 @@
         "cap.alert.cancel",
         "cap.alert.create",
         "cap.alert.edit",
+        "cap.alert.escalate",
         "cap.alert.expire",
+        "cap.alert.import",
         "cap.alert.publish",
         "cap.alert.publish_emergency",
         "cap.alert.read",
@@ -1977,6 +2117,7 @@
       "keys": [
         "cap.alert.approve",
         "cap.alert.read",
+        "cap.alert.review",
         "cap.library.manage",
         "eregister.observations.export",
         "wxproducts.products.export",

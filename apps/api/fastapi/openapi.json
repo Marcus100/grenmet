@@ -1026,7 +1026,7 @@
           "users"
         ],
         "summary": "Update current user",
-        "description": "Update profile fields for the currently authenticated user.",
+        "description": "Update profile fields for the currently authenticated user. Changing the email needs a recent sign-in or \"Confirm it's you\" from the last 10 minutes (403 `recent_sign_in_required`); this session stays signed in, every other session ends, and the new address must be confirmed.",
         "operationId": "authUpdateUserMe",
         "requestBody": {
           "content": {
@@ -1059,8 +1059,18 @@
               }
             }
           },
+          "403": {
+            "description": "Changing the email needs a sign-in or confirmation from the last 10 minutes (`code: recent_sign_in_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "400": {
-            "description": "Changing the email needs the current password or emailed code (detail starts email_change_proof_required), or the proof is wrong",
+            "description": "Changing the email needs the code sent to the new address (detail starts email_change_proof_required), or the code is wrong or expired",
             "content": {
               "application/json": {
                 "schema": {
@@ -1091,16 +1101,6 @@
           },
           "401": {
             "description": "Missing or invalid credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -1178,7 +1178,7 @@
           "users"
         ],
         "summary": "Update my profile",
-        "description": "Save the signed-in person's own title, first name, middle name, last name and phone number and optional date of birth. A field left out is not changed. The title is one of the HR profile's honorifics (MR, MRS, MS, MISS, DR); the middle name is at most 100 characters. The phone number is a contact detail: it is normalised to E.164, nothing is sent, and it is not a sign-in factor; a blank or null phone removes it. The date of birth is optional: once set it can only be moved later or removed; an earlier date, or adding one again after removal, is refused with 403 (Barrels support can do both). Null removes it. Accepts an account token or the account app's session.",
+        "description": "Save the signed-in person's own title, first name, middle name, last name and phone number, optional date of birth and optional postal address in Grenada. A field left out is not changed. The title is one of the HR profile's honorifics (MR, MRS, MS, MISS, DR); the middle name is at most 100 characters. The phone number is a contact detail: it is normalised to E.164, nothing is sent, and it is not a sign-in factor; a blank or null phone removes it. The date of birth is optional: once set it can only be moved later or removed; an earlier date, or adding one again after removal, is refused with 403 (Barrels support can do both). Null removes it. The address (line 1, optional line 2, town or village, parish) is saved as a whole; null removes it. Accepts an account token or the account app's session.",
         "operationId": "authUpdateMyProfile",
         "requestBody": {
           "content": {
@@ -1423,11 +1423,21 @@
           "users"
         ],
         "summary": "Send a code to change the email address",
-        "description": "For an account with no password: email a six-digit code to the current address. Send it back as email_code with PATCH /auth/users/me.",
+        "description": "Email a six-digit code to the NEW address (`email`). Needs a recent sign-in or \"Confirm it's you\" (403 `recent_sign_in_required`). Send the code back as email_code with PATCH /auth/users/me; the address changes only then. The reply is the same for an address another account uses or a mailbox that was just sent a code (nothing is sent). Counts toward 10 email-change attempts an hour (429).",
         "operationId": "authSendEmailChangeCode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailChangeCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
-            "description": "Code sent to the current address",
+            "description": "Code sent, if the address can be used",
             "content": {
               "application/json": {
                 "schema": {
@@ -1446,8 +1456,8 @@
               }
             }
           },
-          "400": {
-            "description": "The account signs in with a password",
+          "403": {
+            "description": "Sign-in or confirmation older than 10 minutes (`code: recent_sign_in_required`), or a privileged account without two-step",
             "content": {
               "application/json": {
                 "schema": {
@@ -1468,16 +1478,6 @@
           },
           "401": {
             "description": "Missing or invalid credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -1749,7 +1749,7 @@
           "users"
         ],
         "summary": "Add a first password",
-        "description": "Add a password to an account that has none (it signs in with emailed codes). No current password is needed, only fresh proof of the mailbox: the session was opened by an emailed code or stepped up within AUTH_STEP_UP_MAX_AGE_MINUTES (default 10), or `email_code` is the 6-digit code from `/me/password/code`. An older session without a code gets 403 with `code: password_proof_required`. An account with an authenticator also needs a session that passed it. This session stays signed in; every other session ends, and the account is emailed a notice. An account that already has a password is refused (400): use change password.",
+        "description": "Add a password to an account that has none (it signs in with emailed codes). No current password is needed, only fresh proof of the mailbox: the session was opened by an emailed code or the person confirmed their identity within AUTH_STEP_UP_MAX_AGE_MINUTES (default 10), or `email_code` is the 6-digit code from `/me/password/code`. An older session without a code gets 403 with `code: password_proof_required`. An account with an authenticator also needs a session that passed it. This session stays signed in; every other session ends, and the account is emailed a notice. An account that already has a password is refused (400): use change password.",
         "operationId": "authAddPasswordMe",
         "requestBody": {
           "content": {
@@ -1842,7 +1842,7 @@
           "users"
         ],
         "summary": "Change current user password",
-        "description": "Change password for the currently authenticated user.",
+        "description": "Change password for the currently authenticated user. Needs a recent sign-in or \"Confirm it's you\" from the last 10 minutes (403 `recent_sign_in_required`). This session stays signed in; every other session ends. A current_password sent is still checked.",
         "operationId": "authUpdatePasswordMe",
         "requestBody": {
           "content": {
@@ -1871,6 +1871,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sign-in or confirmation older than 10 minutes (`code: recent_sign_in_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -1905,16 +1915,6 @@
           },
           "401": {
             "description": "Missing or invalid credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -2131,7 +2131,7 @@
           "users"
         ],
         "summary": "Update user by ID",
-        "description": "Update a user within active management scope. Scoped managers may correct names and titles; global account security, activation and platform/app privileges are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. The GMS portal's own session is exempt only for is_active, cms_access and names. Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
+        "description": "Update a user within active management scope. Scoped managers may correct names and titles; global account security, activation and platform/app privileges are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. The GMS portal's own session is exempt only for is_active, cms_access and names, except that reactivating an account that holds a console role or is a superuser needs a real step-up too. Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
         "operationId": "authUpdateUser",
         "security": [
           {
@@ -2374,7 +2374,7 @@
           "2fa"
         ],
         "summary": "Begin 2FA enrollment",
-        "description": "Generate a new TOTP secret and provisioning URI. 2FA is not active until a code is confirmed via /auth/users/me/security/2fa/activate. For a privileged account a one-time code is emailed to the account, and activation needs it as email_code (email_code_required is true).",
+        "description": "Generate a new TOTP secret and provisioning URI. 2FA is not active until a code is confirmed via /auth/users/me/security/2fa/activate. For a privileged account a one-time code is emailed to the account, and activation needs it as email_code (email_code_required is true). Needs a recent sign-in or \"Confirm it's you\" from the last 10 minutes (403 `recent_sign_in_required`).",
         "operationId": "authTwofaSetup",
         "responses": {
           "200": {
@@ -2408,7 +2408,7 @@
             }
           },
           "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "description": "Sign-in or confirmation older than 10 minutes (`code: recent_sign_in_required`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2544,7 +2544,7 @@
           "2fa"
         ],
         "summary": "Disable 2FA",
-        "description": "Disable 2FA after confirming the account password and an authenticator or recovery code. An account with no password (it signs in with email codes) sends email_code, the code emailed by POST /auth/users/me/security/2fa/code, instead.",
+        "description": "Disable 2FA. Needs \"Confirm it's you\" (POST /auth/users/me/confirm) from the last 10 minutes (403 `recent_sign_in_required`; a recent sign-in alone is not enough), or the full proof in the body instead: the account password and an authenticator or recovery code (for an account with no password, email_code from POST /auth/users/me/security/2fa/code), so a lost authenticator can be removed.",
         "operationId": "authTwofaDisable",
         "requestBody": {
           "content": {
@@ -2573,6 +2573,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sign-in or confirmation older than 10 minutes (`code: recent_sign_in_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -2607,16 +2617,6 @@
           },
           "401": {
             "description": "Missing or invalid credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -24078,7 +24078,7 @@
           "hr"
         ],
         "summary": "Update employment (admin)",
-        "description": "Update employment, approval authority and verified service/probation facts with their HR source. Scoped supervisor or admin only; no inferred eligibility. A department transfer, a status change, or setting an end date (any day) stops the person's roles; stopping a console role needs a fresh console step-up (403). Making the record live again (clearing or moving a past end date forward, or status back to ACTIVE) needs the same step-up when a console role would come back into effect.",
+        "description": "Update employment, approval authority and verified service/probation facts with their HR source. Scoped supervisor or admin only; no inferred eligibility. A department transfer, a status change, or setting an end date (any day) stops the person's roles; for a superuser, stopping a console role needs a fresh console step-up (403); a delegated HR administrator is never asked. Making the record live again (clearing or moving a past end date forward, or status back to ACTIVE) needs the same step-up from a superuser when a console role would come back into effect.",
         "operationId": "hrUpdateHrEmployment",
         "security": [
           {
@@ -49560,7 +49560,7 @@
           "cap"
         ],
         "summary": "Raise a saved GMS alert to a CAP warning draft",
-        "description": "Creates a pre-filled CAP draft from one saved GMS alert revision, linked to it through the GMS source parameters. Returns 200 with the existing warning when a draft, submitted, approved or published CAP alert already links the product; an expired or cancelled one does not block. Needs cap.alert.create and product access to the alert's kind.",
+        "description": "Creates a pre-filled CAP draft from one saved GMS alert revision, linked to it through the GMS source parameters. Returns 200 with the existing warning when a draft, submitted, approved or published CAP alert already links the product; an expired or cancelled one does not block. Needs cap.alert.escalate and product access to the alert's kind.",
         "operationId": "capCreateEscalation",
         "security": [
           {
@@ -49637,7 +49637,7 @@
           "cap"
         ],
         "summary": "Import a CAP alert from a URL or pasted XML",
-        "description": "Fetches or parses CAP XML from the supplied source and creates an alert draft. The endpoint is rate limited.",
+        "description": "Fetches or parses CAP XML from the supplied source and creates an alert draft. Needs `cap.alert.import`. The endpoint is rate limited.",
         "operationId": "capImportAlert",
         "requestBody": {
           "content": {
@@ -50284,7 +50284,7 @@
           "cap"
         ],
         "summary": "Record a review of a CAP alert",
-        "description": "Records an optional review by someone other than the author: `reviewed` or `changes_requested`, with a note. Never changes the alert's state. Requires `cap.alert.approve`. Audited.",
+        "description": "Records an optional review by someone other than the author: `reviewed` or `changes_requested`, with a note. Never changes the alert's state. Requires `cap.alert.review`. Audited.",
         "operationId": "capRecordAlertReview",
         "security": [
           {
@@ -51123,7 +51123,7 @@
           "cap"
         ],
         "summary": "Create a predefined CAP area",
-        "description": "Creates a reusable geographic area for future CAP alerts. A name already in use is refused (409).",
+        "description": "Creates a reusable geographic area for future CAP alerts. A name already in use is refused (409). Needs `cap.areas.manage`.",
         "operationId": "capCreatePredefinedArea",
         "requestBody": {
           "content": {
@@ -51200,7 +51200,7 @@
           "cap"
         ],
         "summary": "Register a CAP webhook",
-        "description": "Registers a public https receiver for CAP events. The signing secret is returned once in this response and cannot be read again.",
+        "description": "Registers a public https receiver for CAP events. The signing secret is returned once in this response and cannot be read again. Needs `cap.webhooks.manage`.",
         "operationId": "capCreateWebhook",
         "requestBody": {
           "content": {
@@ -51260,7 +51260,7 @@
           "cap"
         ],
         "summary": "Update a CAP webhook",
-        "description": "Renames or retargets a webhook, or disables it with status INACTIVE. The signing secret is never changed or returned here.",
+        "description": "Renames or retargets a webhook, or disables it with status INACTIVE. The signing secret is never changed or returned here. Needs `cap.webhooks.manage`.",
         "operationId": "capUpdateWebhook",
         "security": [
           {
@@ -51342,7 +51342,7 @@
           "cap"
         ],
         "summary": "Update a predefined CAP area",
-        "description": "Edits a saved geographic area. Alerts that already copied it keep their geometry.",
+        "description": "Edits a saved geographic area. Alerts that already copied it keep their geometry. Needs `cap.areas.manage`.",
         "operationId": "capUpdatePredefinedArea",
         "security": [
           {
@@ -51439,7 +51439,7 @@
           "cap"
         ],
         "summary": "Delete a predefined CAP area",
-        "description": "Deletes a saved geographic area. Refused (409) while a published alert uses it.",
+        "description": "Deletes a saved geographic area. Refused (409) while a published alert uses it. Needs `cap.areas.manage`.",
         "operationId": "capDeletePredefinedArea",
         "security": [
           {
@@ -51521,7 +51521,7 @@
           "cap"
         ],
         "summary": "List integrations",
-        "description": "Return configured webhooks, MQTT brokers, and recent job events.",
+        "description": "Return configured webhooks, MQTT brokers, and recent job events. Needs `cap.integrations.read`.",
         "operationId": "capGetIntegrations",
         "responses": {
           "200": {
@@ -52121,7 +52121,7 @@
           "cap"
         ],
         "summary": "Delete an external CAP feed source",
-        "description": "Deletes an external CAP feed source and stops its scheduled ingestion.",
+        "description": "Deletes an external CAP feed source and stops its scheduled ingestion. Needs `cap.feed.delete`.",
         "operationId": "capDeleteFeed",
         "security": [
           {
@@ -76654,7 +76654,7 @@
           "events"
         ],
         "summary": "Cancel an event",
-        "description": "Cancels a published event: every valid ticket is cancelled and members are notified. `refund` decides the money already paid online: `full`, `none` or `follow_policy` (default; an organiser-cancelled event is refunded in full). A refund that fails is counted in `refunds_failed` and can be retried from the order; it never undoes the cancel. An order whose earlier refund is still waiting for the payment provider is counted in `orders_pending`.",
+        "description": "Cancels a published event: every valid ticket is cancelled and members are notified. `refund` decides the money already paid online: `full`, `none` or `follow_policy` (default; an organiser-cancelled event is refunded in full). An event with paid online sales is refunded whatever `refund` says, so the caller also needs `events.listings.cancel_refund` (staff: `events.ops.refunds`). A refund that fails is counted in `refunds_failed` and can be retried from the order; it never undoes the cancel. An order whose earlier refund is still waiting for the payment provider is counted in `orders_pending`.",
         "operationId": "eventsOrgCancelEvent",
         "security": [
           {
@@ -78707,7 +78707,7 @@
           "modern-auth"
         ],
         "summary": "Replace MFA recovery codes",
-        "description": "Returns eight recovery codes once after confirming an authenticator code or an unused recovery code. The password is also required when the account has one; email-code accounts send none. Only hashes are stored.",
+        "description": "Returns eight recovery codes once. Needs \"Confirm it's you\" (POST /auth/users/me/confirm) from the last 10 minutes (403 `recent_sign_in_required`; a recent sign-in alone is not enough), or the proof in the body instead: an authenticator code or an unused recovery code, and the password when the account has one (an account with no password sends `email_code` from POST /auth/users/me/security/2fa/code), so a lost authenticator can be replaced. Only hashes are stored.",
         "operationId": "authReplaceRecoveryCodes",
         "requestBody": {
           "content": {
@@ -78736,6 +78736,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sign-in or confirmation older than 10 minutes (`code: recent_sign_in_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -78770,16 +78780,6 @@
           },
           "401": {
             "description": "Missing or invalid credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -92084,7 +92084,7 @@
           "incidents"
         ],
         "summary": "Close an incident",
-        "description": "Needs `incidents.incidents.manage`. Refused with 409 while a required checklist item is not done. Closing locks the incident.",
+        "description": "Needs `incidents.incidents.close`. Refused with 409 while a required checklist item is not done. Closing locks the incident.",
         "operationId": "incidentsCloseIncident",
         "security": [
           {
@@ -92200,7 +92200,7 @@
           "incidents"
         ],
         "summary": "Reopen a closed incident",
-        "description": "Needs `incidents.incidents.manage` and a reason, which goes on the timeline and the operations log.",
+        "description": "Needs `incidents.incidents.reopen` and a reason, which goes on the timeline and the operations log.",
         "operationId": "incidentsReopenIncident",
         "security": [
           {
@@ -94271,7 +94271,7 @@
           "cases"
         ],
         "summary": "Move a case to another stage",
-        "description": "Reported, assessing, investigating, actions, monitoring, closed. Closing and reopening need the approve key. A case closes only when every corrective action is verified and its latest residual risk is acceptable, or tolerable and accepted; an intolerable risk blocks closing. `no_risk` with a `reason` closes a report in which no hazard was found.",
+        "description": "Reported, assessing, investigating, actions, monitoring, closed. Closing and reopening need the close key. A case closes only when every corrective action is verified and its latest residual risk is acceptable, or tolerable and accepted; an intolerable risk blocks closing. `no_risk` with a `reason` closes a report in which no hazard was found.",
         "operationId": "casesChangeCaseStatus",
         "security": [
           {
@@ -94984,7 +94984,7 @@
           "cases"
         ],
         "summary": "Mark a corrective action done, verified or open again",
-        "description": "Open, done, verified. Verifying needs the approve key and is done by someone other than the action's owner.",
+        "description": "Open, done, verified. Verifying needs the verify key and is done by someone other than the action's owner.",
         "operationId": "casesChangeActionStatus",
         "security": [
           {
@@ -95902,7 +95902,7 @@
           "cases"
         ],
         "summary": "Approve the investigation",
-        "description": "Needs the approve key. Refused to anyone who created, last edited or submitted the investigation. An approved investigation is read-only until the case is reopened.",
+        "description": "Needs the investigation approval key. Refused to anyone who created, last edited or submitted the investigation. An approved investigation is read-only until the case is reopened.",
         "operationId": "casesApproveInvestigation",
         "security": [
           {
@@ -96031,7 +96031,7 @@
           "cases"
         ],
         "summary": "Return the investigation to draft, with a reason",
-        "description": "Needs the approve key, and the same separation as approval. The reason is kept on the investigation and in its audit history.",
+        "description": "Needs the investigation approval key, and the same separation as approval. The reason is kept on the investigation and in its audit history.",
         "operationId": "casesReturnInvestigation",
         "security": [
           {
@@ -96170,7 +96170,7 @@
           "cases"
         ],
         "summary": "Record that no investigation is needed (waiver)",
-        "description": "Needs the approve key and a reason, and a case assessing or investigating. Refused when the caller created, edited or submitted the investigation, or when the draft already has content: it is for a case that needs none. Lets the case move on to actions, as an approved investigation does.",
+        "description": "Needs the investigation approval key and a reason, and a case assessing or investigating. Refused when the caller created, edited or submitted the investigation, or when the draft already has content: it is for a case that needs none. Lets the case move on to actions, as an approved investigation does.",
         "operationId": "casesWaiveInvestigation",
         "security": [
           {
@@ -101391,6 +101391,16 @@
             "type": "boolean",
             "title": "Date Of Birth Ever Set",
             "default": false
+          },
+          "address": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GrenadaAddress"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -101476,6 +101486,17 @@
             ],
             "title": "Date Of Birth",
             "description": "Optional, never asked at sign-up. Once set it can only be moved later; an earlier date, or a re-add after removal, is refused (403). Null removes it and returns the account to the kid-safe defaults."
+          },
+          "address": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GrenadaAddress"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional postal address in Grenada, saved as a whole. Null removes it. Only the person reads it back; the audit log records that it changed, never what it said."
           }
         },
         "additionalProperties": false,
@@ -101765,6 +101786,21 @@
         ],
         "title": "AddPassword",
         "description": "The first password of a code-only account (#3078).\n\n``email_code`` is needed only when the session did not prove the mailbox lately."
+      },
+      "AddressParish": {
+        "type": "string",
+        "enum": [
+          "SAINT_GEORGE",
+          "SAINT_ANDREW",
+          "SAINT_DAVID",
+          "SAINT_JOHN",
+          "SAINT_MARK",
+          "SAINT_PATRICK",
+          "CARRIACOU",
+          "PETITE_MARTINIQUE"
+        ],
+        "title": "AddressParish",
+        "description": "Grenada's six parishes plus its two island dependencies, for the person's own\npostal address (#3427). Same values as the HR address parish; auth is a platform\nmodule and does not import HR."
       },
       "AddressPublic": {
         "properties": {
@@ -122096,6 +122132,21 @@
         ],
         "title": "EffectiveAccess"
       },
+      "EmailChangeCodeRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "EmailChangeCodeRequest",
+        "description": "The new address a code is sent to (#3083)."
+      },
       "EmailConfirm": {
         "properties": {
           "token": {
@@ -125570,6 +125621,49 @@
         ],
         "title": "GrantRevokePublic",
         "description": "The revoked grant and how many other grants the cascade ended (#527)."
+      },
+      "GrenadaAddress": {
+        "properties": {
+          "line_1": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Line 1",
+            "description": "Street and number"
+          },
+          "line_2": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line 2",
+            "description": "Optional: apartment, building"
+          },
+          "town": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Town",
+            "description": "Town or village"
+          },
+          "parish": {
+            "$ref": "#/components/schemas/AddressParish"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "line_1",
+          "town",
+          "parish"
+        ],
+        "title": "GrenadaAddress",
+        "description": "A postal address in Grenada. The country is always Grenada and is not sent."
       },
       "GroupDetail": {
         "properties": {
@@ -153380,16 +153474,32 @@
             "title": "Password"
           },
           "code": {
-            "type": "string",
-            "maxLength": 64,
-            "minLength": 6,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 6
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Code"
+          },
+          "email_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 16
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Code"
           }
         },
         "type": "object",
-        "required": [
-          "code"
-        ],
         "title": "SecurityProof"
       },
       "SecuritySessionPublic": {
@@ -166505,9 +166615,16 @@
       "TwoFactorDisableRequest": {
         "properties": {
           "code": {
-            "type": "string",
-            "maxLength": 64,
-            "minLength": 6,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 6
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Code"
           },
           "password": {
@@ -166537,9 +166654,6 @@
           }
         },
         "type": "object",
-        "required": [
-          "code"
-        ],
         "title": "TwoFactorDisableRequest"
       },
       "TwoFactorSetupResponse": {
@@ -166674,7 +166788,14 @@
       "UpdatePassword": {
         "properties": {
           "current_password": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Current Password"
           },
           "new_password": {
@@ -166687,7 +166808,6 @@
         },
         "type": "object",
         "required": [
-          "current_password",
           "new_password"
         ],
         "title": "UpdatePassword"
@@ -167536,18 +167656,6 @@
               }
             ],
             "title": "Last Name"
-          },
-          "current_password": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 256
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Current Password"
           },
           "email_code": {
             "anyOf": [

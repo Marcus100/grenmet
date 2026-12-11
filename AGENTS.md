@@ -54,7 +54,7 @@ FastAPI commands (pytest, alembic, `./scripts/lint.sh`, devcontainer env prefix,
 - Failure budget: if the same check fails twice on the same error, stop editing, report the raw output and your proposed fix, then wait (routines: mark the run record `blocked`).
 - Before building, state the task contract: deliverable, constraints, non-goals, acceptance check (skip for one-line fixes). New features and significant logic changes ship with tests in the same task.
 - Follow existing patterns; before a new pattern, library or abstraction state the problem, why the existing approach falls short, and the tradeoffs.
-- GAA is the client, GMS its meteorological department. Barrels Grenada owns the software; GAA and GMS own their data and Barrels processes it (ADR-0033); GAA keeps its marks and `Owner: GAA/GMS` docs. The repo is public: private and personal data go in `/private/`.
+- GAA is the client, GMS its meteorological department. Barrels Grenada owns the software; GAA and GMS own their data and Barrels processes it (ADR-0033); GAA keeps its marks and `Owner: GAA/GMS` docs. The repo is public: private and personal data go in `/private/`; business strategy, pricing and the non-engineering roadmap are not kept here (move them out of the repo; never archive them here). Docs describe `dev` as it is: fix a stale doc in the PR that changes the behaviour, and move a finished or superseded doc to `docs/archive/` (see its README) instead of deleting it.
 - Confirm the environment with a cheap check (host vs devcontainer, which Docker daemon, port or config file) before acting on a setup theory. `pnpm start` and `pnpm dev:web:*` run on the host only.
 - Lead with the answer or next step in plain language, keep responses short, teach one concept at a time with a hands-on command, apply user corrections immediately and record lasting rules in the relevant doc or `AGENTS.md`.
 
@@ -80,7 +80,7 @@ FastAPI commands (pytest, alembic, `./scripts/lint.sh`, devcontainer env prefix,
 - Never hand-merge `openapi.json` or `packages/api-client/src/gen/`; regenerate both.
 - No `Co-Authored-By` trailer on commits (owner rule).
 - Read the newest `SESSION_LOG.md` entries (the SessionStart hook shows them) before assuming a task is untouched; append one entry after meaningful work. Read-only reviewers write nothing, including session logs (this overrides `docs/agents/workflow.md`); the author records the review outcome. Run the `file-friction` skill if you worked around anything. Tools, MCP servers, plugins: `docs/agents/tool-usage.md`.
-- Skills first: `api-change` for FastAPI contract changes, `gaa-admin-change` before `apps/web/gaa-admin`, and check `.claude/skills/` before improvising CI triage, pre-merge, release or diagnosis. Skill standard: `docs/agents/skill-standard.md`.
+- Skills first: `api-change` for FastAPI contract changes, `gaa-admin-change` before `apps/web/gaa-admin`, and check `.claude/skills/` before improvising CI triage, pre-merge (`land`), release or diagnosis. Skill standard: `docs/agents/skill-standard.md`.
 - Issues: `gh` on `barrels-grenada/grenmet`; put `Fixes #N` in a commit message (it closes the issue on reaching `dev`). Labels: `docs/agents/triage-labels.md`; domain language: `docs/agents/domain.md`.
 - Sub-agents: use the `team-roles` skill for role-spanning work or a fresh-context review (`docs/agents/roles.md`); otherwise delegate only when asked, passing the relevant nested `AGENTS.md` paths.
 
