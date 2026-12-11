@@ -21,6 +21,7 @@ permissions come from the app's roles. See ADR-0016.
 from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import TYPE_CHECKING, Literal
+from urllib.parse import urlsplit
 
 from src.auth.config import auth_settings
 from src.exceptions import AppException
@@ -75,6 +76,32 @@ class AppDefinition:
     #: Off for the account app: every person belongs to it (ADR-0057), so its
     #: default role is granted on first sign-in. Access rules are unchanged.
     join_prompt: bool = True
+    #: A public client has no server to keep a secret (a phone app, ADR-0086). It
+    #: takes part in single sign-on with PKCE (S256) instead of ``client_secret``,
+    #: and only returns to one of ``redirect_uris``, compared exactly.
+    public_client: bool = False
+    #: Exact return addresses of a public client (https, no fragment).
+    redirect_uris: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if not self.public_client:
+            return
+        if self.client_secret:
+            raise ValueError("A public client has no client secret")
+        if self.scope != "app":
+            raise ValueError("A public client cannot be a staff app")
+        if not self.redirect_uris:
+            raise ValueError("A public client needs registered redirect URIs")
+        for uri in self.redirect_uris:
+            parsed = urlsplit(uri)
+            local = parsed.hostname in {"localhost", "127.0.0.1"}
+            if (
+                parsed.scheme not in ({"https", "http"} if local else {"https"})
+                or not parsed.hostname
+                or parsed.fragment
+                or parsed.query
+            ):
+                raise ValueError(f"Redirect URI must be https with no query: {uri}")
 
     async def admits(self, *, session: AsyncSession, user: User) -> bool:
         """Whether this app's own rule admits an otherwise staff-eligible user.
@@ -122,7 +149,7 @@ class AppDefinition:
 
     @property
     def sso(self) -> bool:
-        return bool(self.client_secret)
+        return bool(self.client_secret) or self.public_client
 
     @property
     def callback_url(self) -> str:
