@@ -71,6 +71,13 @@ the armed commit with `--match-head-commit` and re-arms after a refresh. The
 staging ruleset's required checks are the final gate; the script's own CI check
 is an extra, not a replacement.
 
+Only merge commits belong on `dev`. The script reads the first-parent commits in
+`origin/staging..origin/dev`; if any is not a `Merge pull request #N from`
+merge (a squash, rebase or custom subject), it names the commit, opens or
+updates nothing and never arms, because that PR's risk tier was not checked
+(#3449). The owner restricts the `dev` ruleset to merge commits so this cannot
+happen.
+
 ## Why a token, not GITHUB_TOKEN
 
 A PR created with the default `GITHUB_TOKEN` does not trigger other workflows,

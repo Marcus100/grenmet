@@ -189,6 +189,18 @@ export function recomputeTier(number, changedFiles) {
   }
 }
 
+/**
+ * Entries are "<short sha> <subject>" for each first-parent commit in the
+ * range. Returns those that are not a `Merge pull request #N from` merge: a
+ * squash, rebase or custom merge was never tier-checked (#3449).
+ */
+export function unrecognisedCommits(entries) {
+  return entries.filter((entry) => {
+    const subject = entry.slice(entry.indexOf(" ") + 1);
+    return !MERGE_SUBJECT.test(subject);
+  });
+}
+
 export function buildBody({ date, sha, pulls, migrations, unlistedCommits }) {
   const missing = missingSecurityReview(pulls);
   const described = pulls.map(describePull);
@@ -334,8 +346,17 @@ function plan({ waitForCi = false } = {}) {
     return { skip: `dev CI is not green${waited}.\n- ${ci.join("\n- ")}` };
   }
   const total = Number(git(["rev-list", "--count", range]));
+  const entries = lines(
+    git(["log", "--first-parent", "--format=%h %s", range])
+  );
+  const odd = unrecognisedCommits(entries);
+  if (odd.length > 0) {
+    return {
+      skip: `Refusing to arm: ${odd.length} first-parent commit(s) on dev are not a "Merge pull request #N from" merge, so their PR tier was not checked. Only merge commits are allowed on dev; the owner decides.\n- ${odd.join("\n- ")}`,
+    };
+  }
   const pulls = pullNumbers(
-    lines(git(["log", "--merges", "--format=%s", range]))
+    entries.map((entry) => entry.slice(entry.indexOf(" ") + 1))
   ).map((number) => {
     const pr = JSON.parse(
       gh([

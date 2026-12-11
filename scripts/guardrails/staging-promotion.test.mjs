@@ -15,6 +15,7 @@ import {
   onlyPending,
   pullNumbers,
   safeTitle,
+  unrecognisedCommits,
 } from "../ops/promote-staging.mjs";
 import {
   authHeaders,
@@ -24,6 +25,7 @@ import {
   waitForHealthy,
 } from "../ops/staging-smoke.mjs";
 
+const PR_CREATE_OR_EDIT = /^pr (create|edit)/u;
 const PR_MUTATION = /^pr (list|create|edit|merge)/u;
 
 const REVIEWED_SHA = "0123456789abcdef0123456789abcdef01234567";
@@ -510,6 +512,7 @@ function fakeGh({
   runningPolls = 0,
   labels = [{ name: "risk:high" }],
   files = [{ filename: "docs/readme.md" }],
+  logLines = ["abc1234 Merge pull request #5 from x/y"],
 } = {}) {
   const calls = [];
   let clock = 0;
@@ -525,7 +528,7 @@ function fakeGh({
     if (args[0] === "rev-list") return ahead;
     if (args[0] === "rev-parse")
       return `sha${++revParse > 1 && redAfterArm ? 2 : 1}`;
-    if (args[0] === "log") return "Merge pull request #5 from x/y";
+    if (args[0] === "log") return logLines.join("\n");
     return "";
   };
   let ciCalls = 0;
@@ -764,4 +767,36 @@ test("a red dev CI never waits", () => {
     calls.some((c) => c.includes("--auto")),
     false
   );
+});
+
+test("unrecognisedCommits names every first-parent commit that is not a PR merge (#3449)", () => {
+  assert.deepEqual(
+    unrecognisedCommits([
+      "abc1234 Merge pull request #5 from x/y",
+      "def5678 feat: squashed change (#6)",
+      "0a1b2c3 Merge branch 'staging' into dev",
+    ]),
+    [
+      "def5678 feat: squashed change (#6)",
+      "0a1b2c3 Merge branch 'staging' into dev",
+    ]
+  );
+  assert.deepEqual(unrecognisedCommits([]), []);
+});
+
+test("a squash, rebase or custom commit in the dev range refuses to arm (#3449)", () => {
+  for (const odd of [
+    "def5678 feat: squashed change (#6)",
+    "def5678 Merge branch 'x' into dev",
+  ]) {
+    const calls = fakeGh({
+      logLines: ["abc1234 Merge pull request #5 from x/y", odd],
+    });
+    withEnv(() => main());
+    assert.equal(NOT_ARMED_WITH_AUTO(calls), false);
+    assert.equal(
+      calls.some((c) => PR_CREATE_OR_EDIT.test(c)),
+      false
+    );
+  }
 });
