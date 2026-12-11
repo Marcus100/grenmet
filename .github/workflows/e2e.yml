@@ -292,6 +292,18 @@ jobs:
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: pnpm --filter @barrelsgd/pwa-printix run test:e2e
 
+      - name: Journeys - account (profile name)
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: pnpm exec playwright test -c tests/journeys/account/playwright.config.ts
+
+      - name: Journeys - janitor (Today)
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        # The app has no production preview (static export), so Playwright starts
+        # its dev server. The seeded cleaner and shift: scripts/seed_e2e_janitor.py.
+        env:
+          E2E_WEB_SERVER: dev
+        run: pnpm exec playwright test -c tests/journeys/janitor/playwright.config.ts
+
       # UI smoke (#2760): the pages a pull request touches, opened in a real
       # browser at phone and desktop width, light and dark, against the build
       # above. Plan: scripts/ci/ui-smoke/plan.mjs. Skipped when no web app changed.
