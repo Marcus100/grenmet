@@ -197,7 +197,7 @@ def address_key(address: str) -> str:
 
 async def report_public(
     session: AsyncSession, payload: schemas.PublicProblemCreate, address: str
-) -> None:
+) -> UUID:
     """Record a report from a public label scan; every bad token looks alike."""
     code = qr.verify_area(payload.qrToken)
     area = None
@@ -254,7 +254,9 @@ async def report_public(
     )
     session.add(problem)
     await session.flush()
+    problem_id = problem.id
     await session.commit()
+    return problem_id
 
 
 async def my_problems(

@@ -160,6 +160,46 @@ describe("work outbox", () => {
   });
 });
 
+describe("work outbox: skip and clear", () => {
+  it("a skipped job does not hold the jobs behind it, and is tried again next run", async () => {
+    const seen: number[] = [];
+    const { outbox } = make((job) => {
+      seen.push(job.payload.step);
+      return job.payload.step === 0
+        ? { outcome: "skip", payload: { step: 0 } }
+        : { outcome: "sent" };
+    });
+    await outbox.enqueue("photo", { step: 0 });
+    await outbox.enqueue("visit", { step: 1 });
+    expect(outbox.list().map((j) => j.payload.step)).toEqual([0]);
+    expect(seen).toEqual([0, 0, 1]);
+  });
+
+  it("a retry still holds the line", async () => {
+    const send = vi.fn(async (job: WorkJob<Payload>) =>
+      job.payload.step === 0
+        ? ({ outcome: "retry" } as const)
+        : ({ outcome: "sent" } as const)
+    );
+    const { outbox } = make(send);
+    await outbox.enqueue("visit", { step: 0 });
+    await outbox.enqueue("visit", { step: 1 });
+    expect(outbox.list()).toHaveLength(2);
+  });
+
+  it("an enqueue after clear() writes nothing and is closed", async () => {
+    const send = vi.fn(async () => ({ outcome: "sent" }) as const);
+    const { outbox, store } = make(send);
+    expect(outbox.isClosed()).toBe(false);
+    outbox.clear();
+    await outbox.enqueue("visit", { step: 0 });
+    expect(outbox.isClosed()).toBe(true);
+    expect(store.saved()).toEqual([]);
+    expect(outbox.list()).toEqual([]);
+    expect(send).not.toHaveBeenCalled();
+  });
+});
+
 describe("web storage store", () => {
   it("round-trips, ignores bad entries and falls back to memory", () => {
     const data = new Map<string, string>();

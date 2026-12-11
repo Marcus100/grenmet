@@ -486,7 +486,7 @@ class OncePerKey:
 
 
 class AlwaysAllow:
-    async def allow(self, key: str) -> bool:
+    async def allow(self, _key: str) -> bool:
         return True
 
 

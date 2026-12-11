@@ -37,12 +37,17 @@ export interface WorkJob<P> {
  * - `sent`: accepted, or already there (a repeated key).
  * - `rejected`: refused for good; kept for the person to read, not retried.
  * - `retry`: could not decide now. `payload` replaces the stored payload, so a
- *   job that finished its first step remembers it.
+ *   job that finished its first step remembers it. The run stops here, so
+ *   later jobs wait for this one.
+ * - `skip`: could not decide now, but nothing later depends on it (a photo): the
+ *   run goes on with the next job and this one is tried again on the next run.
+ *   `payload` replaces the stored one, so a job can count its own attempts.
  */
 export type WorkResult<P> =
   | { outcome: "sent" }
   | { outcome: "rejected"; code: string }
-  | { outcome: "retry"; payload?: P };
+  | { outcome: "retry"; payload?: P }
+  | { outcome: "skip"; payload?: P };
 
 export interface WorkStore<P> {
   load: () => WorkJob<P>[];
@@ -72,6 +77,8 @@ export interface WorkOutbox<P> {
   enqueue: (kind: string, payload: P, key?: string) => Promise<WorkJob<P>>;
   /** Sends every pending job in order. Concurrent calls share one run. */
   flush: () => Promise<void>;
+  /** True once `clear()` ran: nothing more is written, so a late `enqueue` is dropped. */
+  isClosed: () => boolean;
   list: () => WorkJob<P>[];
   /** Replays on the `online` event. Returns the stop function. */
   start: (
@@ -172,6 +179,7 @@ export function createWorkOutbox<P>(
   let running: Promise<void> | null = null;
   let rerun = false;
   let stopped = false;
+  let closed = false;
   let starts = 0;
 
   const expired = (job: WorkJob<P>) => isWorkJobExpired(job, now());
@@ -204,14 +212,14 @@ export function createWorkOutbox<P>(
     } catch {
       return false;
     }
-    if (result.outcome === "retry") {
+    if (result.outcome === "retry" || result.outcome === "skip") {
       const { payload } = result;
       if (payload !== undefined) {
         commit((cur) =>
           cur.map((j) => (j.key === key ? { ...j, payload } : j))
         );
       }
-      return false;
+      return result.outcome === "skip";
     }
     if (result.outcome === "rejected") {
       const { code } = result;
@@ -271,6 +279,10 @@ export function createWorkOutbox<P>(
         status: "pending",
         storedAt: now().toISOString(),
       };
+      if (closed) {
+        // Cleared while this call was in flight (sign-out): write nothing.
+        return job;
+      }
       commit((cur) => [...cur, job]);
       if (isOnline()) {
         await flush();
@@ -284,8 +296,10 @@ export function createWorkOutbox<P>(
         cur.filter((j) => !(j.key === key && j.status === "rejected"))
       );
     },
+    isClosed: () => closed,
     clear() {
       stopped = true;
+      closed = true;
       commit(() => []);
     },
     subscribe(listener) {

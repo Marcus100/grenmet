@@ -1,5 +1,7 @@
 # GMS CAP warning model — agent handoff
 
+> Archived 2026-12-11: agent handoff of 24 Sep 2026; the work it describes has landed; current source: [ADR-0051](../adr/0051-gms-product-model.md) and `apps/api/fastapi/src/cap/AGENTS.md`.
+
 **Status:** Historical handoff: a dated note from 2026-09-24, not current guidance  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-09-25

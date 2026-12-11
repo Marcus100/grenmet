@@ -59,7 +59,7 @@ async def test_transfer_sequence_of_delays_and_exhausted_transition(
 ) -> None:
     calls: list[str] = []
 
-    def sink(key: str, content: str) -> None:
+    def sink(key: str, _content: str) -> None:
         calls.append(key)
         if sink_fails:
             raise RuntimeError("wis2box unreachable")
@@ -91,7 +91,7 @@ async def test_transfer_sequence_of_delays_and_exhausted_transition(
 
 
 async def test_exhausted_row_keeps_its_last_error_for_the_operator() -> None:
-    def sink(key: str, content: str) -> None:
+    def sink(_key: str, _content: str) -> None:
         raise ValueError("bad key")
 
     row = _row()

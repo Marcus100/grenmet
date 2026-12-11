@@ -1,8 +1,8 @@
 # CI base images (GHCR mirror)
 
-**Status:** Mirror workflow and script in place; rollout in progress ([#816](https://github.com/barrels-grenada/grenmet/issues/816))  
+**Status:** Rollout in progress ([#816](https://github.com/barrels-grenada/grenmet/issues/816)). Steps 1 and 2 are done: **Mirror base images** runs green on `dev` pushes and is on `main` since 4 Dec 2026. On 11 Dec 2026 only two workflow service images (Mailpit in `e2e.yml`, PostGIS in `ci-web.yml`) pull from the mirror; the Dockerfiles still pull from Docker Hub (steps 3 and 4 open)  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-04
+**Last updated:** 2026-12-11
 
 Docker Hub limits how many images one account (or one runner address) may pull.
 About 15 open pull requests build 13 or more images at once, so CI and staging

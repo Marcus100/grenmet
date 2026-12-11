@@ -40,12 +40,14 @@ const UPLOAD_ID = "33333333-2222-4333-8444-555555555555";
 const FILE_ID = "44444444-2222-4333-8444-555555555555";
 const COMPLETE = `POST /api/v1/storage/uploads/${UPLOAD_ID}/complete`;
 const ATTACH = `POST /api/v1/janitorial/me/visits/${VISIT_ID}/photos`;
+const DONE = `POST /api/v1/janitorial/me/visits/${VISIT_ID}/complete`;
 const SHIFT_ID = "99999999-2222-4333-8444-555555555555";
 const OWNER = "7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e";
 const NOW = () => new Date("2026-12-10T16:00:00Z");
 
 const RE_KEPT = /Photo kept/u;
 const RE_FULL = /Photo storage on this phone is full/u;
+const RE_SAVING = /Saving the photo/u;
 const RE_LIMIT = /at most 5 photos/u;
 
 const shift = {
@@ -99,6 +101,7 @@ function routes(overrides: Record<string, () => Response> = {}) {
         max_bytes: 10_000_000,
       }),
     [PUT]: () => new Response(null, { status: 200 }),
+    [DONE]: () => json(200, { ...visit, completedAt: "2026-12-10T10:05:00Z" }),
     [COMPLETE]: () => json(200, stored()),
     [ATTACH]: () =>
       json(201, {
@@ -213,7 +216,16 @@ describe("photo proof", () => {
     expect(queue.list()[0]?.payload).toMatchObject({ fileId: FILE_ID });
     expect((await photos.all()).length).toBe(1);
     attachUp = true;
+    // Inside the wait nothing is tried; after it, only the attach is.
     await queue.flush();
+    expect(countCalls(spy, ATTACH)).toBe(1);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(Date.now() + 10 * 60_000));
+    try {
+      await queue.flush();
+    } finally {
+      vi.useRealTimers();
+    }
     expect(countCalls(spy, CREATE)).toBe(1);
     expect(countCalls(spy, ATTACH)).toBe(2);
     expect((await photos.all()).length).toBe(0);
@@ -287,6 +299,66 @@ describe("photo proof", () => {
     }
     pick("Add a photo, Washroom 1");
     expect(await screen.findByText(RE_LIMIT)).toBeInTheDocument();
+  });
+
+  it("a photo that cannot upload never holds a scan or Mark done, waits between tries and is given up after five", async () => {
+    let now = new Date("2026-12-10T16:00:00Z");
+    const spy = routeFetch(
+      routes({ [PUT]: () => new Response(null, { status: 500 }) })
+    );
+    const { photos, queue } = setup();
+    await screen.findByLabelText("Add a photo, Washroom 1");
+    setOnline(false);
+    pick("Add a photo, Washroom 1");
+    await screen.findByText(RE_KEPT);
+    // Behind the photo: a job that must still go out.
+    await queue.enqueue("complete", {
+      type: "complete",
+      visitId: VISIT_ID,
+      areaName: "Washroom 1",
+    });
+    setOnline(true);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      for (let i = 0; i < 5; i += 1) {
+        vi.setSystemTime(now);
+        await queue.flush();
+        now = new Date(now.getTime() + 30 * 60_000);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(countCalls(spy, DONE)).toBe(1);
+    // Five tries, each one ticket; then it is given up and the bytes are gone.
+    expect(countCalls(spy, CREATE)).toBe(5);
+    expect(queue.list().map((j) => [j.kind, j.status, j.rejectCode])).toEqual([
+      ["photo", "rejected", "photo-failed"],
+    ]);
+    expect((await photos.all()).length).toBe(0);
+  });
+
+  it("does not try a photo again before its wait is over", async () => {
+    const spy = routeFetch(
+      routes({ [PUT]: () => new Response(null, { status: 500 }) })
+    );
+    const { queue } = setup();
+    await screen.findByLabelText("Add a photo, Washroom 1");
+    pick("Add a photo, Washroom 1");
+    await screen.findByText(RE_KEPT);
+    await queue.flush();
+    await queue.flush();
+    expect(countCalls(spy, CREATE)).toBe(1);
+  });
+
+  it("keeps no photo that finishes after sign-out", async () => {
+    routeFetch(routes());
+    const { photos, queue } = setup();
+    await screen.findByLabelText("Add a photo, Washroom 1");
+    queue.clear();
+    pick("Add a photo, Washroom 1");
+    await waitFor(() => expect(screen.queryByText(RE_SAVING)).toBeNull());
+    expect(await photos.all()).toEqual([]);
+    expect(queue.list()).toEqual([]);
   });
 
   it("deletes every waiting photo with the queue on sign-out", async () => {

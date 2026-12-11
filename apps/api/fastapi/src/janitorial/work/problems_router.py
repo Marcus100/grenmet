@@ -5,6 +5,8 @@ from fastapi import APIRouter, Depends, Query, Request, status
 
 from src.auth.browser import BrowserUser
 from src.auth.models import User
+from src.dependencies import SessionDep
+from src.janitorial import events
 from src.janitorial.dependencies import CleanerUser, JanitorialSession
 from src.janitorial.responses import (
     CONFLICT,
@@ -48,9 +50,15 @@ RateLimitedBrowserUser = Annotated[User, Depends(remember_browser_account)]
     responses={**FORBIDDEN, **INVALID, **UNAVAILABLE},
 )
 async def report_problem(
-    *, user: CleanerUser, session: JanitorialSession, payload: schemas.ProblemCreate
+    *,
+    user: CleanerUser,
+    session: JanitorialSession,
+    main: SessionDep,
+    payload: schemas.ProblemCreate,
 ) -> Any:
-    return await problems.report_as_cleaner(session, user, payload)
+    problem = await problems.report_as_cleaner(session, user, payload)
+    await events.publish_problem(session, main, problem.id)
+    return problem
 
 
 @router.get(
@@ -130,10 +138,14 @@ async def report_public_problem(
     *,
     request: Request,
     session: JanitorialSession,
+    main: SessionDep,
     payload: schemas.PublicProblemCreate,
 ) -> Any:
     await require_turnstile(request, payload.turnstileToken)
-    await problems.report_public(session, payload, visitor_address(request))
+    problem_id = await problems.report_public(
+        session, payload, visitor_address(request)
+    )
+    await events.publish_problem(session, main, problem_id)
     return schemas.PublicProblemAccepted(received=True)
 
 

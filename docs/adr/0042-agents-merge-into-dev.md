@@ -28,7 +28,7 @@ The owner's human gate is the merge into `staging`, which is where real users an
 ## Enforcement and its limits
 
 - The hook is a best-effort filter, not a sandbox. A determined agent could still find a route it does not read, such as a script that merges. The real controls are the GitHub rulesets, the owner's merge into `staging`, and the deployment approval.
-- `dev` has no GitHub ruleset today, so nothing but the skill and hook makes an agent wait for CI. `docs/operations/dev-ruleset.md` (added by PR #461) proposes one that requires the same checks as `staging`; the owner applies it. Until then, `git push origin dev` is not blocked by the hook.
+- A ruleset now applies to `dev`: it is recorded in `infra/github/rulesets.json`, and the original proposal (PR #461) is archived in `docs/archive/dev-ruleset.md`. The skill and hook are no longer the only controls.
 - Four review rounds (code and security) shaped the hook; the closed bypasses have tests in `scripts/guardrails/agent-hook-behavior.test.mjs`.
 
 ## Consequences

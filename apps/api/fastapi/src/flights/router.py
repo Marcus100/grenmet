@@ -1,11 +1,15 @@
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Query, Request, Response
 
 from src.rate_limit import limiter
 
 from . import service
 from .schemas import FlightBoardResponse
+
+# The rows are batch-processed (a day old or more) and the poll runs every few
+# minutes, so a browser or the edge may keep an answer this long (#3259).
+BOARD_MAX_AGE_SECONDS = 300
 
 router = APIRouter(prefix="/flights", tags=["flights"])
 
@@ -26,8 +30,10 @@ router = APIRouter(prefix="/flights", tags=["flights"])
 async def get_flight_board(
     *,
     request: Request,
+    response: Response,
     airport: Annotated[Literal["TGPY"], Query()] = "TGPY",
     board: Annotated[Literal["arrivals", "departures"], Query()] = "arrivals",
 ) -> FlightBoardResponse:
     _ = request
+    response.headers["Cache-Control"] = f"public, max-age={BOARD_MAX_AGE_SECONDS}"
     return await service.get_board(airport=airport, board=board)
