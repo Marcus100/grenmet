@@ -45,7 +45,7 @@ Keep each skill to one job.
   and that routines or other skills must load (`commit`, `release`) stays
   model-invoked; its own steps and the hooks hold the boundaries. `land`
   stays model-invoked because "is it ready, merge it" is a plain request and
-  `land.mjs` pins the merge to the head sha; `factory-run` because scheduled
+  `land.mjs` pins the merge to the head sha. `land` also holds the attest write (`attest.md`), a second exception: it changes a PR body, so it runs only for a review this session spawned or a member's review record for that exact head, and its write keeps a permission prompt. `factory-run` because scheduled
   routines start it by name and its own steps hold the boundaries.
 - `allowed-tools` pre-approves only what the skill needs. Claude Code honours
   it; other clients may ignore it.

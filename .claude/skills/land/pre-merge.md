@@ -48,7 +48,7 @@ List the exact commands or diffs to fix each failure. Then:
 
 ---
 
-Live context (Claude Code fills these in; in Codex, run the commands):
+Context to read first (run these commands; nothing here expands automatically):
 
-Current branch: !`git branch --show-current`
-Changed files vs dev: !`git diff --name-only origin/dev...HEAD`
+- Current branch: `git branch --show-current`
+- Changed files vs dev: `git diff --name-only origin/dev...HEAD`
