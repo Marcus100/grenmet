@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readlinkSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,9 +19,11 @@ import {
   huskyBin,
   mainRootFrom,
   parseArgs,
+  restoreHooksPath,
   worktreePath,
 } from "./new-worktree.mjs";
 
+const OUTSIDE = /outside the worktree/u;
 const HOME = "/home/agent";
 const MAIN = "/home/agent/grenmet";
 
@@ -62,6 +67,12 @@ test("bad arguments are refused", () => {
     ["a", "--branch", "bad..name"],
     ["a", "--branch", "ends/"],
     ["a", "--base", "../x"],
+    // Only origin/* bases are trusted (#3338).
+    ["a", "--base", "main"],
+    ["a", "--base", "feat/x"],
+    ["a", "--base", "upstream/dev"],
+    ["a", "--base", "origin/-x"],
+    ["a", "--base", "origin/"],
   ]) {
     assert.ok(parseArgs(argv).error, JSON.stringify(argv));
   }
@@ -90,13 +101,17 @@ test("the plan fetches, adds the worktree from the base, and installs only on re
       ["worktree", "add"],
     ]
   );
-  assert.deepEqual(plain.steps[0].args.slice(-2), ["origin", "dev"]);
+  assert.deepEqual(plain.steps[0].args.slice(-3), [
+    "--end-of-options",
+    "origin",
+    "dev",
+  ]);
   assert.deepEqual(plain.steps[1].args.slice(4), [
     "--no-track",
     "-b",
     "task/t1",
     plain.path,
-    "origin/dev",
+    "refs/remotes/origin/dev",
   ]);
   const full = buildPlan({
     home: HOME,
@@ -113,21 +128,102 @@ test("the plan fetches, adds the worktree from the base, and installs only on re
   assert.equal(heavy[2].args[0], "uv");
 });
 
-test("husky comes from the worktree, else the main checkout, else nothing", () => {
-  const own = "/w/node_modules/.bin/husky";
+test("a tag or local branch named origin/dev cannot win over the remote ref", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "new-worktree-"));
+  t.after(() => rmSync(root, { force: true, recursive: true }));
+  const run = (...args) => {
+    const r = spawnSync("git", ["-C", root, ...args], { encoding: "utf8" });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout.trim();
+  };
+  run("init", "-q");
+  run("config", "user.email", "t@example.com");
+  run("config", "user.name", "t");
+  run("commit", "-q", "--allow-empty", "-m", "remote");
+  const remote = run("rev-parse", "HEAD");
+  run("update-ref", "refs/remotes/origin/dev", remote);
+  run("commit", "-q", "--allow-empty", "-m", "decoy");
+  const decoy = run("rev-parse", "HEAD");
+  run("tag", "origin/dev", decoy);
+  run("branch", "origin/dev", decoy);
+  const { path, steps } = buildPlan({
+    home: join(root, "home"),
+    mainRoot: root,
+    options: parseArgs(["t1"]).options,
+  });
+  const add = steps[1].args.slice(2);
+  run(...add);
+  assert.equal(
+    spawnSync("git", ["-C", path, "rev-parse", "HEAD"], {
+      encoding: "utf8",
+    }).stdout.trim(),
+    remote
+  );
+});
+
+test("husky comes only from the main checkout, never the worktree", () => {
   const main = "/m/node_modules/.bin/husky";
   assert.equal(
     huskyBin({ exists: () => true, mainRoot: "/m", path: "/w" }),
-    own
-  );
-  assert.equal(
-    huskyBin({ exists: (p) => p === main, mainRoot: "/m", path: "/w" }),
     main
   );
+  const seen = [];
   assert.equal(
-    huskyBin({ exists: () => false, mainRoot: "/m", path: "/w" }),
+    huskyBin({
+      exists: (p) => {
+        seen.push(p);
+        return false;
+      },
+      mainRoot: "/m",
+      path: "/w",
+    }),
     null
   );
+  assert.deepEqual(seen, [main]);
+});
+
+function fakeGit(initial) {
+  const state = { calls: [], value: initial };
+  const git = (args) => {
+    state.calls.push(args);
+    if (args[1] === "--get") return state.value;
+    state.value = args[2];
+    return "";
+  };
+  return { git, state };
+}
+
+test("an absolute hooks path that husky reset is put back", () => {
+  const { git, state } = fakeGit(".husky/_");
+  assert.equal(restoreHooksPath({ before: "/repo/.husky/_", git }), true);
+  assert.equal(state.value, "/repo/.husky/_");
+});
+
+test("an absolute hooks path husky left alone is not rewritten", () => {
+  const { git, state } = fakeGit("/repo/.husky/_");
+  assert.equal(restoreHooksPath({ before: "/repo/.husky/_", git }), false);
+  assert.equal(state.calls.length, 1);
+});
+
+test("a relative or unset hooks path is never restored", () => {
+  for (const before of ["", ".husky/_"]) {
+    const { git, state } = fakeGit("x");
+    assert.equal(restoreHooksPath({ before, git }), false);
+    assert.equal(state.calls.length, 0);
+  }
+});
+
+test("a symlinked .agents that points outside the worktree is refused", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "new-worktree-"));
+  t.after(() => rmSync(root, { force: true, recursive: true }));
+  const outside = join(root, "outside");
+  const tree = join(root, "tree");
+  mkdirSync(join(outside, "skills"), { recursive: true });
+  writeFileSync(join(outside, "skills", "keep.txt"), "x");
+  mkdirSync(tree);
+  symlinkSync(outside, join(tree, ".agents"));
+  assert.throws(() => ensureSkillsLink(tree), OUTSIDE);
+  assert.ok(existsSync(join(outside, "skills", "keep.txt")));
 });
 
 test("the skills link is restored when it is missing or a plain folder", (t) => {

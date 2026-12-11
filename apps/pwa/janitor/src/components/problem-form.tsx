@@ -26,7 +26,7 @@ const MAX_DESCRIPTION = 1000;
 const FIELD =
   "border-pwa-rule bg-pwa-background min-h-14 w-full rounded-xl border-2 px-4 text-base";
 
-/** Tell a supervisor about a problem in one of today's areas. Online only; no photo yet. */
+/** Tell a supervisor about a problem in one of today's areas. No photo yet. */
 export function ProblemForm(props: {
   readonly areas: readonly CleanerArea[];
   readonly onCancel: () => void;
