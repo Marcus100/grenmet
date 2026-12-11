@@ -25,6 +25,7 @@ from src.auth import (
     password_add,
     service,
     step_up,
+    totp_enrolment,
     usernames,
 )
 from src.auth import superuser_invitation as invitations
@@ -41,10 +42,12 @@ from src.auth.constants import (
 )
 from src.auth.exceptions import SuperuserByInvitationError
 from src.auth.models import AddressParish, User
+from src.auth.privileged_mfa import session_id_from_token
 from src.auth.schemas import (
     AccountProfilePublic,
     AccountProfileUpdate,
     AddPassword,
+    EmailChangeCodeRequest,
     GrenadaAddress,
     UpdatePassword,
     UserCreate,
@@ -196,13 +199,21 @@ async def read_user_me(current_user: OwnAccountAnyUser) -> Any:
     "/me",
     response_model=UserPublic,
     summary="Update current user",
-    description="Update profile fields for the currently authenticated user.",
+    description=(
+        "Update profile fields for the currently authenticated user. Changing the "
+        'email needs a recent sign-in or "Confirm it\'s you" from the last 10 minutes '
+        "(403 `recent_sign_in_required`); this session stays signed in, every other "
+        "session ends, and the new address must be confirmed."
+    ),
     responses={
         status.HTTP_200_OK: {"description": "User updated"},
+        status.HTTP_403_FORBIDDEN: {
+            "model": ApiError,
+            "description": "Changing the email needs a sign-in or confirmation from the last 10 minutes (`code: recent_sign_in_required`)",
+        },
         status.HTTP_400_BAD_REQUEST: {
             "model": ApiError,
-            "description": "Changing the email needs the current password or emailed "
-            "code (detail starts email_change_proof_required), or the proof is wrong",
+            "description": "Changing the email needs the code sent to the new address (detail starts email_change_proof_required), or the code is wrong or expired",
         },
         status.HTTP_409_CONFLICT: {
             "model": ApiError,
@@ -215,10 +226,21 @@ async def read_user_me(current_user: OwnAccountAnyUser) -> Any:
     },
 )
 async def update_user_me(
-    *, session: SessionDep, user_in: UserUpdateMe, current_user: OwnAccountUser
+    *,
+    session: SessionDep,
+    user_in: UserUpdateMe,
+    current_user: OwnAccountUser,
+    token: TokenDep,
 ) -> Any:
+    changes_email = bool(user_in.email) and user_in.email != current_user.email
+    if changes_email:
+        # "Confirm it's you" or a recent sign-in (#3083); this session stays signed in.
+        await require_recent_sign_in(session, current_user, token)
     return await service.update_user_me(
-        session=session, current_user=current_user, user_in=user_in
+        session=session,
+        current_user=current_user,
+        user_in=user_in,
+        keep_session_id=session_id_from_token(token),
     )
 
 
@@ -403,14 +425,17 @@ async def choose_my_username(
     response_model=Message,
     summary="Send a code to change the email address",
     description=(
-        "For an account with no password: email a six-digit code to the current "
-        "address. Send it back as email_code with PATCH /auth/users/me."
+        "Email a six-digit code to the NEW address (`email`). Needs a recent sign-in or "
+        '"Confirm it\'s you" (403 `recent_sign_in_required`). Send the code back as '
+        "email_code with PATCH /auth/users/me; the address changes only then. The reply "
+        "is the same for an address another account uses or a mailbox that was just sent "
+        "a code (nothing is sent). Counts toward 10 email-change attempts an hour (429)."
     ),
     responses={
-        status.HTTP_200_OK: {"description": "Code sent to the current address"},
-        status.HTTP_400_BAD_REQUEST: {
+        status.HTTP_200_OK: {"description": "Code sent, if the address can be used"},
+        status.HTTP_403_FORBIDDEN: {
             "model": ApiError,
-            "description": "The account signs in with a password",
+            "description": "Sign-in or confirmation older than 10 minutes (`code: recent_sign_in_required`), or a privileged account without two-step",
         },
         status.HTTP_429_TOO_MANY_REQUESTS: {
             "model": ApiError,
@@ -419,9 +444,17 @@ async def choose_my_username(
     },
 )
 async def send_email_change_code(
-    *, session: SessionDep, current_user: OwnAccountUser
+    *,
+    session: SessionDep,
+    body: EmailChangeCodeRequest,
+    current_user: OwnAccountUser,
+    token: TokenDep,
 ) -> Any:
-    await email_change.start_code(session=session, user=current_user)
+    await require_recent_sign_in(session, current_user, token)
+    await totp_enrolment.ensure_email_change_allowed(session=session, user=current_user)
+    await email_change.start_code(
+        session=session, user=current_user, new_email=str(body.email)
+    )
     return Message(message=email_change.CODE_SENT_MESSAGE)
 
 
@@ -532,7 +565,7 @@ async def confirm_identity_me(
     description=(
         "Add a password to an account that has none (it signs in with emailed "
         "codes). No current password is needed, only fresh proof of the mailbox: the "
-        "session was opened by an emailed code or stepped up within "
+        "session was opened by an emailed code or the person confirmed their identity within "
         "AUTH_STEP_UP_MAX_AGE_MINUTES (default 10), or `email_code` is the 6-digit "
         "code from `/me/password/code`. An older session without a code gets 403 with "
         "`code: password_proof_required`. An account with an authenticator also needs "
@@ -587,9 +620,18 @@ async def add_password_me(
     "/me/password",
     response_model=Message,
     summary="Change current user password",
-    description="Change password for the currently authenticated user.",
+    description=(
+        "Change password for the currently authenticated user. Needs a recent sign-in "
+        'or "Confirm it\'s you" from the last 10 minutes (403 `recent_sign_in_required`). '
+        "This session stays signed in; every other session ends. A current_password "
+        "sent is still checked."
+    ),
     responses={
         status.HTTP_200_OK: {"description": "Password updated"},
+        status.HTTP_403_FORBIDDEN: {
+            "model": ApiError,
+            "description": "Sign-in or confirmation older than 10 minutes (`code: recent_sign_in_required`)",
+        },
         status.HTTP_400_BAD_REQUEST: {
             "model": ApiError,
             "description": "Current password incorrect or new password unchanged",
@@ -608,13 +650,16 @@ async def update_password_me(
     session: SessionDep,
     body: UpdatePassword,
     current_user: RateLimitedOwnAccountAnyUser,
+    token: TokenDep,
 ) -> Any:
     _ = request  # the rate limiter reads it
+    await require_recent_sign_in(session, current_user, token)
     await service.update_password(
         session=session,
         user=current_user,
         current_password=body.current_password,
         new_password=body.new_password,
+        keep_session_id=session_id_from_token(token),
     )
     return Message(message=SUCCESS_PASSWORD_UPDATED)
 

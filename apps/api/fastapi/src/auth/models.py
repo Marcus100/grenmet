@@ -287,6 +287,12 @@ class Session(Base):
     step_up_verified_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # When the person last passed "Confirm it's you" (#3083): ``confirm_identity`` writes
+    # it, and nothing else does (not the admin step-up, not a passkey). Changing the
+    # email or password, turning two-step off and new recovery codes need it fresh.
+    identity_confirmed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     # How the two-step stamp was given ("totp" or "passkey") and which passkey gave each
     # stamp (ADR-0082 decision 7), so removing or disabling a passkey takes back exactly
     # the stamps it gave. Carried through rotation like the stamps themselves.

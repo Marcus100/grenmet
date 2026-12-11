@@ -19,6 +19,7 @@ from src.auth.schemas import AccountProfileUpdate, UserUpdate, UserUpdateMe
 from src.auth.service import update_account_profile, update_user_me
 from src.auth.utils import create_access_token
 from src.exceptions import AppException
+from tests.email_change_proof import code_for
 from tests.factories import make_user
 from tests.utils.utils import random_email
 
@@ -82,7 +83,9 @@ async def test_email_change_is_audited_and_sensitive(db_async):
     await update_user_me(
         session=db_async,
         current_user=user,
-        user_in=UserUpdateMe(email=new, current_password="password123"),
+        user_in=UserUpdateMe(
+            email=new, email_code=await code_for(db_async, user.id, new)
+        ),
     )
     rows = await _rows(db_async, user, "account_email")
     assert len(rows) == 1
@@ -131,11 +134,14 @@ async def test_title_edit_is_audited(db_async):
 
 async def test_email_and_name_edit_writes_one_row_for_each(db_async):
     user = await make_user(db_async)
+    new = random_email()
     await update_user_me(
         session=db_async,
         current_user=user,
         user_in=UserUpdateMe(
-            email=random_email(), first_name="Grace", current_password="password123"
+            email=new,
+            first_name="Grace",
+            email_code=await code_for(db_async, user.id, new),
         ),
     )
     kinds = sorted(r.record_type for r in await _all_rows(db_async, user.id))
@@ -194,11 +200,14 @@ async def test_a_failed_commit_keeps_neither_the_edit_nor_its_audit_row(
 async def test_deleting_the_account_redacts_the_edit_rows(db_async):
     user = await make_user(db_async)
     user_id = user.id
+    new = random_email()
     await update_user_me(
         session=db_async,
         current_user=user,
         user_in=UserUpdateMe(
-            email=random_email(), first_name="Grace", current_password="password123"
+            email=new,
+            first_name="Grace",
+            email_code=await code_for(db_async, user.id, new),
         ),
     )
     await service.delete_user(session=db_async, user=user)

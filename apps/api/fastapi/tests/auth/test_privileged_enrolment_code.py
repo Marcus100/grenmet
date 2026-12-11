@@ -19,6 +19,7 @@ from src.auth.config import auth_settings
 from src.auth.modern_models import AuthChallenge
 from src.exceptions import AppException
 from src.utils.datetime import utc_now
+from tests.email_change_proof import code_for
 from tests.factories import make_user
 
 SETUP = "/api/v1/auth/users/me/security/2fa/setup"
@@ -338,7 +339,7 @@ async def test_email_change_is_blocked_until_two_step_is_on(async_client, db_asy
     headers = await bearer(async_client, user)
     blocked = await async_client.patch(
         "/api/v1/auth/users/me",
-        json={"email": "moved@example.com", "current_password": "password123"},
+        json={"email": "moved@example.com", "email_code": "123456"},
         headers=headers,
     )
     assert blocked.status_code == 403
@@ -350,9 +351,10 @@ async def test_email_change_is_blocked_until_two_step_is_on(async_client, db_asy
 async def test_an_ordinary_account_can_change_its_email(async_client, db_async):
     user = await make_user(db_async)
     headers = await bearer(async_client, user)
+    code = await code_for(db_async, user.id, "moved@example.com")
     response = await async_client.patch(
         "/api/v1/auth/users/me",
-        json={"email": "moved@example.com", "current_password": "password123"},
+        json={"email": "moved@example.com", "email_code": code},
         headers=headers,
     )
     assert response.status_code == 200

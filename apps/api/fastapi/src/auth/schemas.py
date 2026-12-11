@@ -72,9 +72,8 @@ class UserUpdateMe(BaseModel):
     first_name: str | None = Field(default=None, min_length=1, max_length=100)
     middle_name: str | None = Field(default=None, max_length=100)
     last_name: str | None = Field(default=None, min_length=1, max_length=100)
-    # Proof for a changed email (#1535): the current password, or for an account with
-    # no password the code from POST /auth/users/me/email-change/code. Never stored.
-    current_password: str | None = Field(default=None, max_length=256)
+    # Proof for a changed email (#3083): the 6-digit code sent to the NEW address by
+    # POST /auth/users/me/email-change/code. Never stored.
     email_code: str | None = Field(default=None, min_length=6, max_length=6)
 
 
@@ -313,8 +312,16 @@ class AdminUsernameResult(BaseModel):
     previous_held_until: UtcDateTime
 
 
+class EmailChangeCodeRequest(BaseModel):
+    """The new address a code is sent to (#3083)."""
+
+    email: EmailStr
+
+
 class UpdatePassword(BaseModel):
-    current_password: str
+    # Optional since #3083: the route needs a fresh "Confirm it's you" instead. A value
+    # sent is still checked.
+    current_password: str | None = None
     new_password: Annotated[str, BcryptSafe] = Field(
         min_length=12, max_length=128, description=PASSWORD_DESCRIPTION
     )
@@ -522,7 +529,9 @@ class TwoFactorCodeRequest(BaseModel):
 
 
 class TwoFactorDisableRequest(BaseModel):
-    code: str = Field(min_length=6, max_length=64)
+    # All three are optional since #3083: the route needs a fresh "Confirm it's you"
+    # instead. Anything sent is still checked as before.
+    code: str | None = Field(default=None, min_length=6, max_length=64)
     # An account with a password sends it. An account that signs in with email codes
     # has none and sends email_code instead (#3080).
     password: str | None = Field(default=None, min_length=8, max_length=128)

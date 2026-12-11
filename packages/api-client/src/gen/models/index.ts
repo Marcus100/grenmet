@@ -1396,11 +1396,11 @@ export type {
   AuthSendConfirmIdentityCodeStatus429,
 } from "./AuthSendConfirmIdentityCode.js";
 export type {
+  AuthSendEmailChangeCodeBody,
   AuthSendEmailChangeCodeOptions,
   AuthSendEmailChangeCodeResponse,
   AuthSendEmailChangeCodeResponses,
   AuthSendEmailChangeCodeStatus200,
-  AuthSendEmailChangeCodeStatus400,
   AuthSendEmailChangeCodeStatus401,
   AuthSendEmailChangeCodeStatus403,
   AuthSendEmailChangeCodeStatus422,
@@ -4851,6 +4851,7 @@ export type { DocumentSensitivity } from "./DocumentSensitivity.js";
 export { documentSensitivity } from "./DocumentSensitivity.js";
 export type { EditionAsset } from "./EditionAsset.js";
 export type { EffectiveAccess } from "./EffectiveAccess.js";
+export type { EmailChangeCodeRequest } from "./EmailChangeCodeRequest.js";
 export type { EmailConfirm } from "./EmailConfirm.js";
 export type { EmailOutboxBacklog } from "./EmailOutboxBacklog.js";
 export type { EmailRequest } from "./EmailRequest.js";

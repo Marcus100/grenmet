@@ -431,29 +431,39 @@ async def redact_account_edit_audit(
 
 
 async def update_user_me(
-    *, session: AsyncSession, current_user: User, user_in: UserUpdateMe
+    *,
+    session: AsyncSession,
+    current_user: User,
+    user_in: UserUpdateMe,
+    keep_session_id: uuid.UUID | None = None,
 ) -> User:
+    """Update the person's own fields.
+
+    A changed email needs ``email_code``, the code sent to the NEW address by
+    ``email_change.start_code`` (#3083); the caller has already required a fresh
+    "Confirm it's you". The proven address is marked verified, the old address is told
+    and every session except ``keep_session_id`` ends (this device stays signed in)."""
     placeholders.require_usable_identity(email=user_in.email, username=user_in.username)
     await _lock_for_edit(session, current_user)
     changes_email = bool(user_in.email) and user_in.email != current_user.email
-    if changes_email:
-        # Proof comes first, so another address is not revealed without it (#1535).
-        # Lazy import: email_change imports app_service, which imports this module.
-        from src.auth import email_change
+    # Lazy import: email_change imports app_service, which imports this module.
+    from src.auth import email_change
 
-        await email_change.require_proof(
+    if changes_email:
+        await ensure_email_change_allowed(session=session, user=current_user)
+        # The new address must be proven before it is used (#3083); the attempt limit
+        # counts here, before the 409 below can tell a taken address.
+        await email_change.require_new_address_code(
             session=session,
             user=current_user,
-            current_password=user_in.current_password,
+            new_email=str(user_in.email),
             email_code=user_in.email_code,
         )
     if user_in.email:
         existing = await get_user_by_email(session=session, email=user_in.email)
         if existing and existing.id != current_user.id:
             raise AppException("User with this email already exists", 409)
-    user_data = user_in.model_dump(
-        exclude_unset=True, exclude={"current_password", "email_code"}
-    )
+    user_data = user_in.model_dump(exclude_unset=True, exclude={"email_code"})
     # A username is never changed here (#2680): PUT /auth/users/me/username decides
     # the choice, the 14-day fix and the lock. A save that echoes the current name is
     # ignored, so it never spends the free choice or trips the lock.
@@ -466,13 +476,15 @@ async def update_user_me(
         )
     old_email = current_user.email
     if changes_email:
-        await ensure_email_change_allowed(session=session, user=current_user)
-        current_user.email_verified_at = None
+        # The code sent to the new address proved the mailbox.
+        current_user.email_verified_at = utc_now()
         current_user.email_verification_required = True
         await _unlink_business_contacts(session, current_user.id)
-        await session.execute(
-            delete(AuthSession).where(AuthSession.user_id == current_user.id)
-        )
+        ended = delete(AuthSession).where(AuthSession.user_id == current_user.id)
+        if keep_session_id is not None:
+            ended = ended.where(AuthSession.id != keep_session_id)
+        await session.execute(ended)
+        await email_change.forget_pending_codes(session, current_user)
         email_change.notify_old_address(session, old_email=old_email)
     before = {key: getattr(current_user, key) for key in user_data}
     for key, value in user_data.items():
@@ -595,8 +607,12 @@ async def set_password(
     user: User,
     new_password: str,
     audit_action: str = PASSWORD_CHANGED,
+    keep_session_id: uuid.UUID | None = None,
 ) -> None:
     """Set the password, end every session and challenge, and audit it (#2916).
+
+    ``keep_session_id`` spares the session that made the change (#3083): the person
+    stays signed in on this device and every other one ends. Left out, all end.
 
     ``audit_action`` is ``password_changed`` (the signed-in change) or
     ``password_reset`` (the emailed link). The row holds no password or hash."""
@@ -606,7 +622,10 @@ async def set_password(
     from src.auth.modern_models import AuthChallenge
 
     await session.execute(delete(AuthChallenge).where(AuthChallenge.user_id == user.id))
-    await session.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
+    ended = delete(AuthSession).where(AuthSession.user_id == user.id)
+    if keep_session_id is not None:
+        ended = ended.where(AuthSession.id != keep_session_id)
+    await session.execute(ended)
     await record_auth_event(session, user, audit_action, method="password")
     account_notices.notify(
         session, email=user.email, change=account_notices.Change.PASSWORD_CHANGED
@@ -616,29 +635,56 @@ async def set_password(
 
 
 async def update_password(
-    *, session: AsyncSession, user: User, current_password: str, new_password: str
+    *,
+    session: AsyncSession,
+    user: User,
+    current_password: str | None,
+    new_password: str,
+    keep_session_id: uuid.UUID | None = None,
 ) -> None:
     """Change the password once the current one is checked (#1533).
 
     A wrong current password counts on the ``lockout.SIGNED_IN`` key for the account
     email and on the account-wide key password sign-in uses (as
-    ``email_change.require_proof`` does, #2342). A
+    the email-change code does, #2342). A
     locked account is refused before the hash is checked, so it learns nothing.
 
     A correct password here never clears the count, so a session holder who knows
     the password cannot reset it between guesses. A completed sign-in clears the
     account-wide count and that address's count, but not the ``SIGNED_IN`` lock: it
     expires after ``LOGIN_LOCKOUT_SECONDS``.
+
+    ``current_password=None`` means the caller already required a fresh "Confirm it's
+    you" (``account_security.require_recent_sign_in``, #3083), which proved the
+    password; a value sent is still checked. ``keep_session_id`` keeps that session.
+
+    An account with no usable password (it signs in with emailed codes) is refused:
+    it adds a first one with ``POST /auth/users/me/password`` and nothing here may
+    leave an unusable password, end sessions or send a notice for it.
     """
+    if not has_usable_password(user):
+        raise AppException(
+            "This account has no password yet. Add one instead of changing it.", 400
+        )
     if await sign_in_locked(user.email, SIGNED_IN):
         raise AccountLockedError()
-    if not await verify_password_async(current_password, user.hashed_password):
-        await record_sign_in_failure(user.email, SIGNED_IN)
-        raise AppException("Incorrect password", 400)
-    if current_password == new_password:
+    if current_password is not None:
+        if not await verify_password_async(current_password, user.hashed_password):
+            await record_sign_in_failure(user.email, SIGNED_IN)
+            raise AppException("Incorrect password", 400)
+        if current_password == new_password:
+            raise AppException(
+                "New password must be different from current password", 400
+            )
+    elif await verify_password_async(new_password, user.hashed_password):
         raise AppException("New password must be different from current password", 400)
     await breached_passwords.refuse_if_breached(new_password)
-    await set_password(session=session, user=user, new_password=new_password)
+    await set_password(
+        session=session,
+        user=user,
+        new_password=new_password,
+        keep_session_id=keep_session_id,
+    )
 
 
 async def verify_disable_proof(

@@ -1352,10 +1352,10 @@ export {
   authSendConfirmIdentityCodeStatus429Schema,
 } from "./authSendConfirmIdentityCodeSchema.js";
 export {
+  authSendEmailChangeCodeBodySchema,
   authSendEmailChangeCodeErrorSchema,
   authSendEmailChangeCodeResponseSchema,
   authSendEmailChangeCodeStatus200Schema,
-  authSendEmailChangeCodeStatus400Schema,
   authSendEmailChangeCodeStatus401Schema,
   authSendEmailChangeCodeStatus403Schema,
   authSendEmailChangeCodeStatus422Schema,
@@ -4888,6 +4888,7 @@ export { documentEmployeePublicSchema } from "./documentEmployeePublicSchema.js"
 export { documentSensitivitySchema } from "./documentSensitivitySchema.js";
 export { editionAssetSchema } from "./editionAssetSchema.js";
 export { effectiveAccessSchema } from "./effectiveAccessSchema.js";
+export { emailChangeCodeRequestSchema } from "./emailChangeCodeRequestSchema.js";
 export { emailConfirmSchema } from "./emailConfirmSchema.js";
 export { emailOutboxBacklogSchema } from "./emailOutboxBacklogSchema.js";
 export { emailRequestSchema } from "./emailRequestSchema.js";
