@@ -24,6 +24,7 @@ const PUBLIC_PREFIXES = [
   "/account-deleted",
   "/auth/",
   "/api/",
+  "/csp-report",
 ] as const;
 
 export function isPublicPath(pathname: string): boolean {

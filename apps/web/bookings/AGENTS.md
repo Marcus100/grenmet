@@ -18,7 +18,7 @@ Storefront extras (public pages only): `accepting_bookings: false` renders `Paus
 
 ## Content Security Policy (#2348)
 
-Bookings is a `NONCE_APPS` app: `src/proxy.ts` sets a per-request nonce policy (Report-Only until `bookings` joins `ENFORCED_APPS` after a clean 7-day Sentry window) and `no-transform` on `Cache-Control`; `next.config.ts` sends only `Reporting-Endpoints`. The root layout reads `headers()` so every page renders per request (a build-time page has no nonce). An inline `<script>` must take the nonce (`scriptNonceFromHeaders`), as the studio layout does for `ThemeBootScript`.
+Bookings is a `NONCE_APPS` app: `src/proxy.ts` sets a per-request nonce policy (Report-Only until `bookings` joins `ENFORCED_APPS` after a clean 7-day Sentry window) and `no-transform` on `Cache-Control`; `next.config.ts` sends only `Reporting-Endpoints`. Violation reports go to the same-origin `/csp-report` route handler (`@barrelsgd/ui/lib/csp-report`, #3462), never straight to Sentry: it keeps an allow-list of fields and cuts `document-uri`, `referrer`, `blocked-uri` and `source-file` to origin plus a path template, so a manage-link token (`/<slug>/booking/<token>`, `/reminders/stop/<token>`, `/waitlist/leave/<token>`) or a query string never reaches Sentry. The proxy leaves route handlers' own caching alone (`isDocumentPath`: `/files/<id>`, the studio manifest, `robots.txt`, the `/ics` file and `/api/*` get no `no-transform` and no cookie `no-store`). The root layout reads `headers()` so every page renders per request (a build-time page has no nonce). An inline `<script>` must take the nonce (`scriptNonceFromHeaders`), as the studio layout does for `ThemeBootScript`.
 
 ## Boundary
 

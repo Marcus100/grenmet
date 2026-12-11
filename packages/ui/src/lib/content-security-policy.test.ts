@@ -14,6 +14,7 @@ import {
 } from "./content-security-policy";
 
 const DSN = "https://abc123@o1.ingest.sentry.io/4507";
+const SAME_ORIGIN_REPORT = "/csp-report";
 const REPORT =
   "https://o1.ingest.sentry.io/api/4507/security/?sentry_key=abc123&sentry_environment=production";
 
@@ -157,7 +158,9 @@ describe("bookings policy", () => {
       "base-uri 'self'",
       "frame-ancestors 'self'",
       "worker-src 'self'",
-      ...(sentry ? [`report-uri ${REPORT}`, "report-to csp-endpoint"] : []),
+      ...(sentry
+        ? [`report-uri ${SAME_ORIGIN_REPORT}`, "report-to csp-endpoint"]
+        : []),
     ].join("; ");
   }
 
@@ -364,7 +367,11 @@ const NEW_APP_EXTRAS: Record<
 };
 
 /** Serialises the shared shape with one app's extras, the way the builder does. */
-function policyWith(extras: Extras, sentry: boolean): string {
+function policyWith(
+  extras: Extras,
+  sentry: boolean,
+  report: string = REPORT
+): string {
   const add = (base: string, extra: string) =>
     extra ? `${base} ${extra}` : base;
   return [
@@ -385,7 +392,7 @@ function policyWith(extras: Extras, sentry: boolean): string {
     "base-uri 'self'",
     "frame-ancestors 'self'",
     "worker-src 'self'",
-    ...(sentry ? SENTRY_REPORTING : []),
+    ...(sentry ? [`report-uri ${report}`, "report-to csp-endpoint"] : []),
   ].join("; ");
 }
 
@@ -395,7 +402,13 @@ describe("Report-Only policies for auth, cap, cms, events, gaa-admin, gms and gm
     (app) => {
       expect(
         buildContentSecurityPolicy({ app, dsn: DSN, environment: "production" })
-      ).toBe(policyWith(NEW_APP_EXTRAS[app], true));
+      ).toBe(
+        policyWith(
+          NEW_APP_EXTRAS[app],
+          true,
+          NONCE_APPS.has(app) ? SAME_ORIGIN_REPORT : REPORT
+        )
+      );
       expect(buildContentSecurityPolicy({ app })).toBe(
         policyWith(NEW_APP_EXTRAS[app], false)
       );
@@ -831,7 +844,8 @@ describe("the enforcing apps send an enforcing policy", () => {
     expect(enforcing?.value).toBe(withoutReporting(policy));
     expect(enforcing?.value).not.toContain("report-");
     expect(reportOnly?.value).toBe(policy);
-    expect(reportOnly?.value).toContain(`report-uri ${REPORT}`);
+    expect(reportOnly?.value).toContain(`report-uri ${SAME_ORIGIN_REPORT}`);
+    expect(reportOnly?.value).not.toContain("sentry_key");
   });
 
   it("enforces the same directives as Report-Only, minus reporting", () => {
@@ -1314,5 +1328,34 @@ describe("#2726 each app allows the hosts it uses and nothing broader", () => {
       listsSource(app, "connect-src", OBJECT_STORE)
     );
     expect(uploaders.sort()).toEqual(["account", "bookings", "events"]);
+  });
+});
+
+describe("same-origin report address for the nonce apps (#3462)", () => {
+  it.each([...NONCE_APPS])(
+    "%s sends reports to /csp-report, never straight to Sentry",
+    (app) => {
+      const endpoints = contentSecurityPolicyHeaders({
+        app,
+        dsn: DSN,
+        environment: "production",
+        isProduction: true,
+      }).find((h) => h.key === "Reporting-Endpoints");
+      expect(endpoints?.value).toBe('csp-endpoint="/csp-report"');
+      const policy = buildContentSecurityPolicy({ app, dsn: DSN, nonce: "n" });
+      expect(policy).toContain("report-uri /csp-report");
+      expect(policy).not.toContain("sentry_key");
+    }
+  );
+
+  it("leaves the static apps pointing at Sentry", () => {
+    expect(
+      contentSecurityPolicyHeaders({
+        app: "events",
+        dsn: DSN,
+        environment: "production",
+        isProduction: true,
+      }).find((h) => h.key === "Reporting-Endpoints")?.value
+    ).toBe(`csp-endpoint="${REPORT}"`);
   });
 });

@@ -390,6 +390,28 @@ describe("proxy content security policy (nonce, #2348)", () => {
     );
   });
 
+  it("leaves the caching of route handlers alone, signed in or not (#3462)", async () => {
+    for (const path of [
+      "/files/0b9f6f55",
+      "/studio-manifest.webmanifest",
+      "/robots.txt",
+      "/sitemap.xml",
+      "/llms.txt",
+      "/sea-salt/booking/tok/ics",
+      "/csp-report",
+      "/api/health",
+    ]) {
+      for (const cookie of [undefined, "bookings_session=abc"]) {
+        const response = await production(path, cookie);
+        expect(response.headers.get("cache-control"), path).toBeNull();
+        expect(
+          response.headers.get("content-security-policy-report-only"),
+          path
+        ).toBeTruthy();
+      }
+    }
+  });
+
   it("keeps a client fetch of sign-in a plain page, with the policy", async () => {
     const response = await production("/signin", undefined, { rsc: "1" });
     expect(response.headers.get("content-type")).toContain("text/plain");

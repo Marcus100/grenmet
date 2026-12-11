@@ -22,6 +22,26 @@ function isProtectedPath(pathname: string): boolean {
 /** The header for any response to a request that carries the session cookie. */
 export const PRIVATE_NO_STORE = "private, no-store";
 
+/**
+ * Whether a request is for a page (HTML) rather than a route handler that sets
+ * its own caching: `/files/<id>` logos (`public, max-age=60`), the studio
+ * manifest (`public, max-age=3600`), `robots.txt`, `sitemap.xml`, `llms.txt`,
+ * the `/ics` calendar file and `/api/*`. Headers a proxy sets on the response
+ * override the handler's, so these paths are left alone (#3462). A business
+ * slug has no dot, so a dot in the last segment marks a file.
+ */
+export function isDocumentPath(pathname: string): boolean {
+  const segments = pathname.split("/").filter(Boolean);
+  const last = segments.at(-1) ?? "";
+  return !(
+    last.includes(".") ||
+    last === "ics" ||
+    last === "csp-report" ||
+    segments[0] === "files" ||
+    segments[0] === "api"
+  );
+}
+
 /** Next's own not-found route: rendered on the server, status 404. */
 export const NOT_FOUND_PATH = "/_not-found";
 
@@ -112,10 +132,14 @@ export async function proxy(request: NextRequest) {
   }
   // A signed-in person's page holds their name, email and phone: no shared
   // cache or back-forward cache may keep it for someone else.
-  if (request.cookies.get(env.BOOKINGS_SESSION_COOKIE_NAME)?.value) {
+  const isDocument = isDocumentPath(request.nextUrl.pathname);
+  if (
+    isDocument &&
+    request.cookies.get(env.BOOKINGS_SESSION_COOKIE_NAME)?.value
+  ) {
     response.headers.set("Cache-Control", PRIVATE_NO_STORE);
   }
-  if (csp.length > 0 && !response.headers.has("location")) {
+  if (isDocument && csp.length > 0 && !response.headers.has("location")) {
     // Stop Cloudflare's HTML rewrites, whose scripts carry no nonce.
     response.headers.set(
       "Cache-Control",
