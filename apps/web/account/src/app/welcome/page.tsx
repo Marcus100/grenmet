@@ -119,7 +119,7 @@ export default async function WelcomePage({ searchParams }: WelcomePageProps) {
         </p>
         <progress
           aria-labelledby="onboarding-progress-label"
-          className="h-2 w-full"
+          className="accent-primary h-2 w-full"
           max={100}
           value={percent}
         />
