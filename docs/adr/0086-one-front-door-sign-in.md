@@ -138,6 +138,17 @@ credential (before this ADR a fresh emailed code was needed). So:
   code is issued after a fresh credential and the loop ends. With no account
   session, `/continue` goes to sign-in and drops the prompt. Any other value of
   `prompt` is ignored.
+- **Sign out also reaches the account session (round 2).** Ending only the app
+  session leaves the previous person's account session on the phone, usable
+  from auth.barrels.gd or any other Barrels app there, and removing `prompt=login`
+  from an address would sign in silently. So when the phone is online the app's
+  Sign out continues to `auth.barrels.gd/signed-out?app=<key>&device=1`
+  (ADR-0017's page for an app's Log out). It says in plain words that the phone is
+  still signed in to the Barrels account and offers a button, "Sign out of
+  Barrels on this phone", a server action that ends this browser's account
+  session only (never a bare GET); "Stay signed in" leaves it. The `prompt=login`
+  flag stays as the fallback for an offline sign-out or a person who skips the
+  button. The page only looks up the label of a registry-shaped app key.
 - **Everyday sign-ins are unchanged.** Without the flag, a signed-in person is
   handed straight back; the owner's "Continue as <name>" (build step 3) belongs
   to that path and does not apply after a sign-out.

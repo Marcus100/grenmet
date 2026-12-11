@@ -304,7 +304,42 @@ describe("Salesbus sign-in at auth.barrels.gd", () => {
     ).toBeInTheDocument();
   });
 
-  it("asks auth for a fresh credential after Sign out, then goes back to normal", async () => {
+  it("sends Sign out on to auth.barrels.gd, which can end the Barrels account session on this phone", async () => {
+    signInAlready();
+    routeFetch({
+      ...SIGNED_IN_ROUTES,
+      [RUNS]: () => json(200, page([])),
+      "POST /api/v1/auth/sessions/logout": () => json(200, {}),
+    });
+    const navigate = vi.fn();
+    render(<VanApp navigate={navigate} />);
+    await screen.findByText("North run");
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+    const url = new URL(navigate.mock.calls[0]?.[0] as string);
+    expect(url.origin).toBe("https://auth.example.test");
+    expect(url.pathname).toBe("/signed-out");
+    expect(url.searchParams.get("app")).toBe("salesbus");
+    expect(url.searchParams.get("device")).toBe("1");
+    // The app's own session is already gone, and the next sign-in is flagged.
+    expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+    expect(window.localStorage.getItem("salesbus.fresh-sign-in")).toBe("1");
+  });
+
+  it("scrubs a return from the address even when sessionStorage is unavailable", async () => {
+    comeBackWith("?code=one-use-code-0123456789&state=x");
+    const spy = routeFetch({});
+    vi.spyOn(window, "sessionStorage", "get").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    render(<VanApp />);
+    await screen.findByRole("heading", { name: "Sign in to Salesbus" });
+    expect(window.location.search).toBe("");
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("asks auth for a fresh credential after Sign out when offline, then goes back to normal", async () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     signInAlready();
     routeFetch({
       ...SIGNED_IN_ROUTES,

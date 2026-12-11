@@ -802,8 +802,10 @@ def test_salesbus_is_a_public_client_with_everyday_session_lengths():
     assert salesbus.client_secret == ""
     assert salesbus.max_session_hours is None
     assert salesbus.scope == "app"
-    assert "https://salesbus.barrels.gd/" in salesbus.redirect_uris
-    assert "http://localhost:3030/" in salesbus.redirect_uris
+    assert set(salesbus.redirect_uris) == {
+        "https://salesbus.barrels.gd/",
+        "http://localhost:3030/",
+    }
     assert session_policy("salesbus").absolute == timedelta(days=30)
     assert session_policy("salesbus").idle == timedelta(days=14)
     # The other phone apps are not switched yet.

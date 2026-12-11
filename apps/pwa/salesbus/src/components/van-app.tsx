@@ -49,6 +49,21 @@ function attemptStorage(): PendingStorage | null {
   }
 }
 
+/** auth.barrels.gd's "you signed out" page for a phone app (`device=1`). */
+export function signedOutAddress(authUrl: string): string {
+  const url = new URL("/signed-out", authUrl);
+  url.searchParams.set("app", VAN_APP);
+  url.searchParams.set("device", "1");
+  return url.toString();
+}
+
+/** A storage that holds nothing: a return is still read and its address cleaned. */
+const NO_STORAGE: PendingStorage = {
+  getItem: () => null,
+  removeItem: () => undefined,
+  setItem: () => undefined,
+};
+
 /** Whether the address carries a sign-in return (`code` or `error`). */
 function hasReturnParams(): boolean {
   const params = new URL(window.location.href).searchParams;
@@ -136,12 +151,11 @@ export function VanApp({
       void openBusinesses(next, setScreen, true);
       return stop;
     }
-    const returned =
-      !handledBefore && attempt
-        ? readCallback(window.location.href, attempt, (url) =>
-            window.history.replaceState(null, "", url)
-          )
-        : { kind: "none" as const };
+    const returned = handledBefore
+      ? { kind: "none" as const }
+      : readCallback(window.location.href, attempt ?? NO_STORAGE, (url) =>
+          window.history.replaceState(null, "", url)
+        );
     if (returned.kind !== "none") {
       returnHandled.current = true;
     }
@@ -193,6 +207,14 @@ export function VanApp({
   async function signOut() {
     if (session) {
       await session.signOut();
+    }
+    // Online, go on to auth.barrels.gd, which offers to end this browser's Barrels
+    // account session too (ADR-0086): otherwise the next person on a shared phone
+    // would still find the account signed in. Offline, the fresh-credential flag
+    // set by `signOut` makes the next sign-in ask for one.
+    if (navigator.onLine) {
+      navigate(signedOutAddress(env.AUTH_URL));
+      return;
     }
     setScreen({ name: "sign-in", notice: null });
   }
