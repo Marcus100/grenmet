@@ -33,12 +33,15 @@ export interface StagingOptions {
         secondGateBrowser: "webkit" | "chromium";
       }
     | undefined;
+  /** True when STAGING_REQUIRE_ACCOUNT=1 (the release gate): a missing account fails instead of skipping. */
+  requireAccount: boolean;
   /** "staging.barrels.gd" unless a rehearsal overrides it. */
   stagingDomain: string;
 }
 
 export const test = base.extend<StagingOptions>({
   account: [undefined, { option: true }],
+  requireAccount: [false, { option: true }],
   stagingDomain: ["staging.barrels.gd", { option: true }],
   basicAuth: [undefined, { option: true }],
   printixRehearsal: [undefined, { option: true }],
