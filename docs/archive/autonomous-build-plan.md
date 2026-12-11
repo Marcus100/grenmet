@@ -1,6 +1,8 @@
 # Autonomous build plan
 
-**Status:** Superseded by [backlog-queue.md](backlog-queue.md) (1 Dec 2026); kept as the record of the October waves  
+> Archived 2026-12-11: superseded on 1 Dec 2026 and its October waves are history; current source: [backlog-queue.md](../exec-plans/backlog-queue.md).
+
+**Status:** Archived (superseded by [backlog-queue.md](../exec-plans/backlog-queue.md) on 1 Dec 2026; kept as the record of the October waves)  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-12-01 (status only: superseded; the waves below are not re-checked)
 

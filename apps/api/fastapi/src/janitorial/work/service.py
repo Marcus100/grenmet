@@ -295,6 +295,18 @@ async def start_visit(
     )
     if area is None:
         raise AppValidationError(BAD_CODE)
+    key = payload.idempotencyKey
+    if key is not None:
+        earlier = await session.scalar(
+            select(Visit).where(
+                Visit.staff_id == staff.id, Visit.idempotency_key == key
+            )
+        )
+        if earlier is not None:
+            # A replay answers even after the shift window has closed.
+            if earlier.area_id != area.id:
+                raise JanitorialConflict("This key was used for another visit")
+            return _visit(earlier, area)
     assignment = await current_assignment(session, user, staff, area.id)
     open_visit = await session.scalar(
         select(Visit.id).where(
@@ -305,7 +317,12 @@ async def start_visit(
     )
     if open_visit is not None:
         raise JanitorialConflict("You already have an open visit at this area")
-    visit = Visit(area_id=area.id, staff_id=staff.id, shift_assignment_id=assignment.id)
+    visit = Visit(
+        area_id=area.id,
+        staff_id=staff.id,
+        shift_assignment_id=assignment.id,
+        idempotency_key=key,
+    )
     session.add(visit)
     await history.flush(session, "You already have an open visit at this area")
     await session.refresh(visit)

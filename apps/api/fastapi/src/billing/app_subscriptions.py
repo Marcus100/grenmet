@@ -129,6 +129,7 @@ def _view(subscription: AppSubscription, amount_minor: int) -> AppSubscriptionPu
         current_period_end=subscription.current_period_end,
         cancel_at_period_end=subscription.cancel_at_period_end,
         trial_end=subscription.trial_end,
+        premium=subscription.premium,
         created_at=subscription.created_at,
     )
 
@@ -714,6 +715,41 @@ async def _checkout_expired(
     return "applied"
 
 
+def _premium_after(
+    subscription: AppSubscription, obj: Mapping[str, Any], event_time: datetime
+) -> bool:
+    """The Premium flag after a ``customer.subscription.*`` event (#2898).
+
+    Only the subscription's own items decide: true when one is the configured Premium
+    price, false when items are listed without it, so removing the item always clears
+    the flag. Checkout metadata is never read (it would outlive the item). An event
+    without items keeps the stored flag. A trialing subscription has the base plan but
+    not Premium (owner decision: Premium includes paid messages, so it needs a paid
+    status); the update that ends the trial sets it. Stripe's times are whole seconds,
+    so on a same-second tie with the last applied event the order is unknowable and
+    the stored flag is kept; the next subscription event corrects it. Invoice and
+    checkout events never reach this function."""
+    items = obj.get("items")
+    data = items.get("data") if isinstance(items, Mapping) else None
+    if not isinstance(data, list) or not data:
+        return subscription.premium
+    if (
+        subscription.last_event_at is not None
+        and subscription.last_event_at == event_time
+    ):
+        return subscription.premium
+    premium_id = billing_settings.STRIPE_PRICES.get(
+        price_key(bookings_pricing.PREMIUM_PRICE_PLAN_KEY, bookings_pricing.CURRENCY)
+    )
+    has_item = any(
+        isinstance(item, Mapping)
+        and isinstance(item.get("price"), Mapping)
+        and item["price"].get("id") == premium_id
+        for item in data
+    )
+    return bool(premium_id) and has_item and obj.get("status") != "trialing"
+
+
 async def _subscription_event(
     session: AsyncSession,
     obj: Mapping[str, Any],
@@ -752,6 +788,7 @@ async def _subscription_event(
         subscription.current_period_end = period_end
     subscription.cancel_at_period_end = bool(obj.get("cancel_at_period_end"))
     subscription.trial_end = _optional_time(obj.get("trial_end"))
+    subscription.premium = _premium_after(subscription, obj, event_time)
     subscription.last_event_at = event_time
     await _tell_app(session, subscription)
     return "applied"
