@@ -77,7 +77,7 @@ request → planner (spec, slices)
         → api-engineer / web-engineer (make them pass, API first)
         → code-reviewer (+ security-reviewer for auth, access, CI, dependencies)
         → /commit (gates) → PR → CI + fresh-context review
-        → agent merges into dev (owner merges enforcement files) → phone alert → promote-staging.yml cuts dev → staging daily (09:00, 17:00) → owner approves the nightly production release
+        → agent merges into dev (owner merges enforcement files) → phone alert → promote-staging.yml cuts dev → staging daily (09:17, 17:17) → owner approves the nightly production release
 ```
 
 Use it for work that spans roles. A small fix needs one role or none. Name the

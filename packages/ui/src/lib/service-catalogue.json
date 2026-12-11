@@ -2165,7 +2165,7 @@
       "id": "janitor",
       "owner": "barrels",
       "operationalOwner": "Barrels Grenada engineering",
-      "repository": "Marcus100/grenmet",
+      "repository": "barrels-grenada/grenmet",
       "platform": "cloudflare-pages",
       "publicAnalytics": false,
       "healthPath": "/",
