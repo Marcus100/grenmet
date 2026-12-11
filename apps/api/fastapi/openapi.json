@@ -21086,7 +21086,7 @@
           "bookings"
         ],
         "summary": "Get a business's booking page",
-        "description": "Active services and providers for a public booking page. Unknown and disabled pages both answer 404. A paused business answers 200 with `accepting_bookings: false`, its contact details and nothing to book.",
+        "description": "Active services and providers for a public booking page. Unknown and disabled pages both answer 404. A business's old address, for 90 days after it moved, answers with its current page: `slug` is the new address, so redirect to it. A paused business answers 200 with `accepting_bookings: false`, its contact details and nothing to book.",
         "operationId": "bookingsGetStorefront",
         "parameters": [
           {
@@ -46952,7 +46952,7 @@
           "organisations"
         ],
         "summary": "Invite someone to the organisation",
-        "description": "Emails a single-use link, valid for 7 days. Admins invite members and admins; only owners invite owners. Inviting the same address again replaces the pending invitation. 409 when the person is already a member.",
+        "description": "Emails a single-use link, valid for 7 days. Admins invite members and admins; only owners invite owners. Inviting the same address again replaces the pending invitation. 409 when the person is already a member. 402 `LOGINS_REQUIRED` (with a `reason`) when a Bookings business has no paid login for another person (past due, or no subscription).",
         "operationId": "organisationsCreateInvitation",
         "security": [
           {
@@ -104220,6 +104220,17 @@
             "title": "Premium",
             "default": false
           },
+          "bought_logins": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bought Logins"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -111517,7 +111528,8 @@
                 "type": "null"
               }
             ],
-            "title": "Price Minor"
+            "title": "Price Minor",
+            "description": "Leave it out to keep it; null is refused (422)."
           },
           "price_varies": {
             "anyOf": [
@@ -111541,7 +111553,8 @@
                 "type": "null"
               }
             ],
-            "title": "Deposit Minor"
+            "title": "Deposit Minor",
+            "description": "Leave it out to keep it; null is refused (422)."
           },
           "active": {
             "anyOf": [
