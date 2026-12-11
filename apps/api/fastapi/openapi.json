@@ -103813,6 +103813,11 @@
             ],
             "title": "Trial End"
           },
+          "premium": {
+            "type": "boolean",
+            "title": "Premium",
+            "default": false
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
