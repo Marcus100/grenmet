@@ -453,7 +453,10 @@ async def test_a_self_edit_rereads_the_date_a_staff_correction_set_while_it_wait
         update(User)
         .where(User.id == user.id)
         .values(date_of_birth=corrected, date_of_birth_ever_set=True)
+        .execution_options(synchronize_session=False)
     )
+    # The loaded account still holds the stale date, as in the racing request.
+    assert user.date_of_birth == _years_ago(20)
     with pytest.raises(dob.LaterOnlyError):
         await service.update_account_profile(
             session=db_async,
