@@ -310,6 +310,8 @@ async def update_user(
 
 
 PROFILE_AUDIT_FIELDS = ("first_name", "middle_name", "last_name", "title")
+#: The person's own postal address columns (#3427). Audited with the profile edit.
+ADDRESS_FIELDS = ("address_line_1", "address_line_2", "address_town", "address_parish")
 
 
 async def _lock_for_edit(session: AsyncSession, user: User) -> None:
@@ -318,7 +320,7 @@ async def _lock_for_edit(session: AsyncSession, user: User) -> None:
     values after the redaction."""
     await session.refresh(
         user,
-        attribute_names=["username", "email", *PROFILE_AUDIT_FIELDS],
+        attribute_names=["username", "email", *PROFILE_AUDIT_FIELDS, *ADDRESS_FIELDS],
         with_for_update=True,
     )
     if placeholders.is_placeholder_username(user.username):
@@ -522,7 +524,8 @@ async def update_account_profile(
     """
     await _lock_for_edit(session, user)
     fields = profile_in.model_fields_set
-    before = {key: getattr(user, key) for key in PROFILE_AUDIT_FIELDS}
+    audited = (*PROFILE_AUDIT_FIELDS, *ADDRESS_FIELDS)
+    before = {key: getattr(user, key) for key in audited}
     if "date_of_birth" in fields:
         # Checked first: a refusal saves nothing else from this request.
         await dob.apply_own(session=session, user=user, new=profile_in.date_of_birth)
@@ -536,12 +539,18 @@ async def update_account_profile(
         user.middle_name = profile_in.middle_name
     if "phone" in fields:
         user.contact_phone = profile_in.phone
+    if "address" in fields:
+        address = profile_in.address
+        user.address_line_1 = address.line_1 if address else None
+        user.address_line_2 = address.line_2 if address else None
+        user.address_town = address.town if address else None
+        user.address_parish = address.parish.value if address else None
     await _audit_own_edit(
         session,
         user,
         record_type="account_profile",
         before=before,
-        after={key: getattr(user, key) for key in PROFILE_AUDIT_FIELDS},
+        after={key: getattr(user, key) for key in audited},
     )
     session.add(user)
     await session.commit()
@@ -779,6 +788,8 @@ def _anonymise_fields(user: User, token: str, now: datetime) -> None:
     user.last_name = "user"
     user.middle_name = None
     user.title = None
+    for column in ADDRESS_FIELDS:
+        setattr(user, column, None)
     user.date_of_birth = None  # the marker stays: it holds no date (#3425)
     user.phone_e164 = None
     user.phone_verified_at = None

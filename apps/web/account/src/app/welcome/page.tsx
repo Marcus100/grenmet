@@ -2,12 +2,14 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AccountPage } from "@/components/account-page";
+import { AddressForm } from "@/components/profile-checklist/address-form";
 import { NameForm } from "@/components/profile-checklist/name-form";
 import { PhoneForm } from "@/components/profile-checklist/phone-form";
 import { ProfilePhotoPanel } from "@/components/profile-photo/profile-photo-panel";
 import { getMyProfile } from "@/lib/account-profile-api";
 import { getMyUsernameStatus } from "@/lib/account-username-api";
 import {
+  addressValues,
   firstOpenStep,
   nextStep,
   ONBOARDING_STEPS,
@@ -52,6 +54,7 @@ async function readUsernameState(accessToken: string) {
 }
 
 function StepBody({
+  address,
   email,
   hasName,
   name,
@@ -61,6 +64,7 @@ function StepBody({
   profileLast,
   step,
 }: {
+  readonly address: ReturnType<typeof addressValues>;
   readonly email: string;
   readonly hasName: boolean;
   readonly name: string | null;
@@ -80,6 +84,7 @@ function StepBody({
     );
   }
   if (step === "phone") return <PhoneForm onboarding phone={phone} />;
+  if (step === "address") return <AddressForm address={address} onboarding />;
   if (step === "photo") {
     return <ProfilePhotoPanel email={email} initialPhoto={photo} name={name} />;
   }
@@ -129,6 +134,7 @@ export default async function WelcomePage({ searchParams }: WelcomePageProps) {
       </div>
 
       <StepBody
+        address={addressValues(profile)}
         email={session.email}
         hasName={!profile.name_is_placeholder}
         name={profile.name_is_placeholder ? null : fullName(profile)}

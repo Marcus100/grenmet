@@ -1178,7 +1178,7 @@
           "users"
         ],
         "summary": "Update my profile",
-        "description": "Save the signed-in person's own title, first name, middle name, last name and phone number and optional date of birth. A field left out is not changed. The title is one of the HR profile's honorifics (MR, MRS, MS, MISS, DR); the middle name is at most 100 characters. The phone number is a contact detail: it is normalised to E.164, nothing is sent, and it is not a sign-in factor; a blank or null phone removes it. The date of birth is optional: once set it can only be moved later or removed; an earlier date, or adding one again after removal, is refused with 403 (Barrels support can do both). Null removes it. Accepts an account token or the account app's session.",
+        "description": "Save the signed-in person's own title, first name, middle name, last name and phone number, optional date of birth and optional postal address in Grenada. A field left out is not changed. The title is one of the HR profile's honorifics (MR, MRS, MS, MISS, DR); the middle name is at most 100 characters. The phone number is a contact detail: it is normalised to E.164, nothing is sent, and it is not a sign-in factor; a blank or null phone removes it. The date of birth is optional: once set it can only be moved later or removed; an earlier date, or adding one again after removal, is refused with 403 (Barrels support can do both). Null removes it. The address (line 1, optional line 2, town or village, parish) is saved as a whole; null removes it. Accepts an account token or the account app's session.",
         "operationId": "authUpdateMyProfile",
         "requestBody": {
           "content": {
@@ -101304,6 +101304,16 @@
             "type": "boolean",
             "title": "Date Of Birth Ever Set",
             "default": false
+          },
+          "address": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GrenadaAddress"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -101389,6 +101399,17 @@
             ],
             "title": "Date Of Birth",
             "description": "Optional, never asked at sign-up. Once set it can only be moved later; an earlier date, or a re-add after removal, is refused (403). Null removes it and returns the account to the kid-safe defaults."
+          },
+          "address": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GrenadaAddress"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional postal address in Grenada, saved as a whole. Null removes it. Only the person ever reads it."
           }
         },
         "additionalProperties": false,
@@ -101678,6 +101699,21 @@
         ],
         "title": "AddPassword",
         "description": "The first password of a code-only account (#3078).\n\n``email_code`` is needed only when the session did not prove the mailbox lately."
+      },
+      "AddressParish": {
+        "type": "string",
+        "enum": [
+          "SAINT_GEORGE",
+          "SAINT_ANDREW",
+          "SAINT_DAVID",
+          "SAINT_JOHN",
+          "SAINT_MARK",
+          "SAINT_PATRICK",
+          "CARRIACOU",
+          "PETITE_MARTINIQUE"
+        ],
+        "title": "AddressParish",
+        "description": "Grenada's six parishes plus its two island dependencies, for the person's own\npostal address (#3427). Same values as the HR address parish; auth is a platform\nmodule and does not import HR."
       },
       "AddressPublic": {
         "properties": {
@@ -125483,6 +125519,49 @@
         ],
         "title": "GrantRevokePublic",
         "description": "The revoked grant and how many other grants the cascade ended (#527)."
+      },
+      "GrenadaAddress": {
+        "properties": {
+          "line_1": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Line 1",
+            "description": "Street and number"
+          },
+          "line_2": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line 2",
+            "description": "Optional: apartment, building"
+          },
+          "town": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Town",
+            "description": "Town or village"
+          },
+          "parish": {
+            "$ref": "#/components/schemas/AddressParish"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "line_1",
+          "town",
+          "parish"
+        ],
+        "title": "GrenadaAddress",
+        "description": "A postal address in Grenada. The country is always Grenada and is not sent."
       },
       "GroupDetail": {
         "properties": {

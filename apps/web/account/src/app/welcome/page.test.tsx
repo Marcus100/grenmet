@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { getMyProfile, getMyProfilePhotoOnce, getMyUsernameStatus } = vi.hoisted(
@@ -13,6 +13,7 @@ vi.mock("@/lib/profile-photo-api", () => ({ getMyProfilePhotoOnce }));
 vi.mock("@/lib/account-username-api", () => ({ getMyUsernameStatus }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("@/app/profile/actions", () => ({
+  saveAddressAction: vi.fn(),
   savePhoneAction: vi.fn(),
   saveNameAction: vi.fn(),
 }));
@@ -79,8 +80,8 @@ describe("WelcomePage", () => {
       })
     ).toBeInTheDocument();
     expect(screen.getByLabelText("First name")).toHaveValue("");
-    expect(screen.getByText("Profile 40% complete")).toBeInTheDocument();
-    expect(screen.getByText("Step 1 of 4")).toBeInTheDocument();
+    expect(screen.getByText("Profile 33% complete")).toBeInTheDocument();
+    expect(screen.getByText("Step 1 of 5")).toBeInTheDocument();
     expect(screen.getByText(PURPOSE)).toBeInTheDocument();
   });
 
@@ -120,6 +121,76 @@ describe("WelcomePage", () => {
     expect(screen.queryByRole("link", { name: "Skip this step" })).toBeNull();
   });
 
+  it("shows an optional address step that works without scripts", async () => {
+    render(await open("address"));
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Add your address" })
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Street and number")).toHaveValue("");
+    expect(screen.getByLabelText("Town or village")).toHaveValue("");
+    const parish = screen.getByLabelText("Parish or island");
+    expect(within(parish).getAllByRole("option")).toHaveLength(9);
+    expect(
+      within(parish).getByRole("option", { name: "Carriacou" })
+    ).toHaveValue("CARRIACOU");
+    expect(
+      screen.getByRole("button", { name: "Save address" })
+    ).toBeInTheDocument();
+    // Skipping is a plain link, and a save carries the flow marker.
+    expect(screen.getByRole("link", { name: "Skip" })).toHaveAttribute(
+      "href",
+      "/welcome?step=photo"
+    );
+    expect(
+      screen.getByRole("link", { name: "Skip this step" })
+    ).toHaveAttribute("href", "/welcome?step=photo");
+    expect(document.querySelector('input[name="onboarding"]')).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Remove address" })).toBeNull();
+  });
+
+  it("fills the address step from the stored address", async () => {
+    getMyProfile.mockResolvedValue({
+      ...NEW,
+      address: {
+        line_1: "12 Grand Anse Road",
+        line_2: null,
+        parish: "SAINT_ANDREW",
+        town: "Grenville",
+      },
+      first_name: "Kezia",
+      name_is_placeholder: false,
+      phone: "+14734401234",
+    });
+
+    render(await open("address"));
+
+    expect(screen.getByLabelText("Street and number")).toHaveValue(
+      "12 Grand Anse Road"
+    );
+    expect(screen.getByLabelText("Parish or island")).toHaveValue(
+      "SAINT_ANDREW"
+    );
+    expect(
+      screen.getByRole("button", { name: "Remove address" })
+    ).toBeInTheDocument();
+  });
+
+  it("resumes at the address once name and phone are filled", async () => {
+    getMyProfile.mockResolvedValue({
+      ...NEW,
+      first_name: "Kezia",
+      name_is_placeholder: false,
+      phone: "+14734401234",
+    });
+
+    render(await open());
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Add your address" })
+    ).toBeInTheDocument();
+  });
+
   it("resumes at the first empty field and ignores an unknown step", async () => {
     getMyProfile.mockResolvedValue({
       ...NEW,
@@ -140,6 +211,6 @@ describe("WelcomePage", () => {
 
     render(await open("name"));
 
-    expect(screen.getByText("Profile 25% complete")).toBeInTheDocument();
+    expect(screen.getByText("Profile 20% complete")).toBeInTheDocument();
   });
 });

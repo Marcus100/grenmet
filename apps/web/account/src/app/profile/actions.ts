@@ -6,6 +6,8 @@ import { redirect } from "next/navigation";
 import { updateMyProfile } from "@/lib/account-profile-api";
 import { getMyUsernameStatus, setMyUsername } from "@/lib/account-username-api";
 import {
+  ADDRESS_FIELDS,
+  type AddressFormState,
   apiFieldErrors,
   type DateOfBirthFormState,
   DOB_FIELDS,
@@ -15,6 +17,7 @@ import {
   isSignedOut,
   NAME_FIELDS,
   type NameFormState,
+  PARISH_OPTIONS,
   PHONE_FIELDS,
   PHONE_HELP,
   type PhoneFormState,
@@ -142,9 +145,94 @@ export async function savePhoneAction(
     };
   }
   revalidateProfilePages();
-  if (readField(formData, "onboarding")) redirect("/welcome?step=photo");
+  if (readField(formData, "onboarding")) redirect("/welcome?step=address");
   redirect(
     values.phone ? "/profile?saved=phone" : "/profile?saved=phone-removed"
+  );
+}
+
+const LINE_LIMIT = 255;
+const TOWN_LIMIT = 100;
+
+function addressProblems(values: AddressFormState["values"]) {
+  const problems: AddressFormState["fieldErrors"] = {};
+  if (!values.line_1) problems.line_1 = "Enter the street and number.";
+  else if (values.line_1.length > LINE_LIMIT) {
+    problems.line_1 = `Use ${LINE_LIMIT} characters or fewer.`;
+  }
+  if (values.line_2.length > LINE_LIMIT) {
+    problems.line_2 = `Use ${LINE_LIMIT} characters or fewer.`;
+  }
+  if (!values.town) problems.town = "Enter the town or village.";
+  else if (values.town.length > TOWN_LIMIT) {
+    problems.town = `Use ${TOWN_LIMIT} characters or fewer.`;
+  }
+  if (!PARISH_OPTIONS.some((option) => option.value === values.parish)) {
+    problems.parish = "Choose the parish or island.";
+  }
+  return problems;
+}
+
+/**
+ * Save or remove the person's own postal address in Grenada. The "remove"
+ * button posts `intent=remove`. The API judges the values; what was typed is
+ * never reported or logged. Inside the first-sign-in flow a save goes on to the
+ * photo step (the target is fixed).
+ */
+export async function saveAddressAction(
+  _previous: AddressFormState,
+  formData: FormData
+): Promise<AddressFormState> {
+  const removing = readField(formData, "intent") === "remove";
+  const values = {
+    line_1: readField(formData, "line_1"),
+    line_2: readField(formData, "line_2"),
+    parish: readField(formData, "parish"),
+    town: readField(formData, "town"),
+  };
+  const problems = removing ? {} : addressProblems(values);
+  if (Object.keys(problems).length > 0) {
+    return { fieldErrors: problems, formError: null, values };
+  }
+
+  const parish = PARISH_OPTIONS.find(
+    (option) => option.value === values.parish
+  )?.value;
+  const session = await requireSession("/profile/address");
+  try {
+    await updateMyProfile(session.accessToken, {
+      address:
+        removing || !parish
+          ? null
+          : {
+              line_1: values.line_1,
+              line_2: values.line_2 || null,
+              parish,
+              town: values.town,
+            },
+    });
+  } catch (error) {
+    const fieldErrors = apiFieldErrors(error, ADDRESS_FIELDS);
+    if (Object.keys(fieldErrors).length > 0) {
+      return { fieldErrors, formError: null, values };
+    }
+    if (isRateLimited(error)) {
+      return { fieldErrors: {}, formError: TOO_MANY_CHANGES, values };
+    }
+    if (isSignedOut(error)) {
+      return { fieldErrors: {}, formError: SIGN_IN_AGAIN, values };
+    }
+    reportError(error, "account-profile-address");
+    return {
+      fieldErrors: {},
+      formError: "Your address could not be saved. Try again.",
+      values,
+    };
+  }
+  revalidateProfilePages();
+  if (readField(formData, "onboarding")) redirect("/welcome?step=photo");
+  redirect(
+    removing ? "/profile?saved=address-removed" : "/profile?saved=address"
   );
 }
 

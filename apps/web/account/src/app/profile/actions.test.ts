@@ -27,11 +27,13 @@ vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("next/navigation", () => ({ redirect }));
 
 import type {
+  AddressFormState,
   DateOfBirthFormState,
   NameFormState,
   PhoneFormState,
 } from "@/lib/profile-form";
 import {
+  saveAddressAction,
   saveDateOfBirthAction,
   saveNameAction,
   savePhoneAction,
@@ -83,7 +85,7 @@ describe("onboarding steps (#3427)", () => {
         PHONE_START,
         form({ onboarding: "1", phone: "+1 473 440 1234" })
       )
-    ).rejects.toThrow("REDIRECT /welcome?step=photo");
+    ).rejects.toThrow("REDIRECT /welcome?step=address");
   });
 
   it("keeps a refused step on the form with its error", async () => {
@@ -94,6 +96,135 @@ describe("onboarding steps (#3427)", () => {
 
     expect(state.fieldErrors.phone).toBe(PHONE_SENTENCE);
     expect(redirect).not.toHaveBeenCalled();
+  });
+});
+
+const ADDRESS_START: AddressFormState = {
+  fieldErrors: {},
+  formError: null,
+  values: { line_1: "", line_2: "", parish: "", town: "" },
+};
+const ADDRESS_FORM = {
+  line_1: "12 Grand Anse Road",
+  line_2: "",
+  parish: "SAINT_GEORGE",
+  town: "St. George's",
+};
+
+describe("saveAddressAction", () => {
+  it("sends the whole address with a PATCH and returns to the profile", async () => {
+    authApiFetch.mockResolvedValue({});
+
+    await expect(
+      saveAddressAction(ADDRESS_START, form(ADDRESS_FORM))
+    ).rejects.toThrow("REDIRECT /profile?saved=address");
+
+    expect(authApiFetch).toHaveBeenCalledWith(
+      expect.anything(),
+      "/auth/users/me/profile",
+      expect.anything(),
+      expect.objectContaining({
+        body: {
+          address: {
+            line_1: "12 Grand Anse Road",
+            line_2: null,
+            parish: "SAINT_GEORGE",
+            town: "St. George's",
+          },
+        },
+        method: "PATCH",
+      })
+    );
+    expect(revalidatePath).toHaveBeenCalledWith("/profile");
+  });
+
+  it("goes on to the photo step when saved inside the flow", async () => {
+    authApiFetch.mockResolvedValue({});
+
+    await expect(
+      saveAddressAction(
+        ADDRESS_START,
+        form({ ...ADDRESS_FORM, onboarding: "1" })
+      )
+    ).rejects.toThrow("REDIRECT /welcome?step=photo");
+  });
+
+  it("removes the address when the remove button was used", async () => {
+    authApiFetch.mockResolvedValue({});
+
+    await expect(
+      saveAddressAction(ADDRESS_START, form({ intent: "remove" }))
+    ).rejects.toThrow("REDIRECT /profile?saved=address-removed");
+
+    expect(authApiFetch).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ body: { address: null } })
+    );
+  });
+
+  it("names every missing field and does not call the API", async () => {
+    const state = await saveAddressAction(ADDRESS_START, form({}));
+
+    expect(Object.keys(state.fieldErrors).sort()).toEqual([
+      "line_1",
+      "parish",
+      "town",
+    ]);
+    expect(authApiFetch).not.toHaveBeenCalled();
+  });
+
+  it("refuses a parish outside the list before calling the API", async () => {
+    const state = await saveAddressAction(
+      ADDRESS_START,
+      form({ ...ADDRESS_FORM, parish: "SAINT_LUCIA" })
+    );
+
+    expect(state.fieldErrors.parish).toBe("Choose the parish or island.");
+    expect(state.values.town).toBe("St. George's");
+    expect(authApiFetch).not.toHaveBeenCalled();
+  });
+
+  it("refuses an over-long line before calling the API", async () => {
+    const state = await saveAddressAction(
+      ADDRESS_START,
+      form({ ...ADDRESS_FORM, line_1: "x".repeat(256) })
+    );
+
+    expect(state.fieldErrors.line_1).toBe("Use 255 characters or fewer.");
+    expect(authApiFetch).not.toHaveBeenCalled();
+  });
+
+  it("says to wait on a rate limit and to sign in again on 401, without reporting", async () => {
+    authApiFetch.mockRejectedValueOnce(
+      new AuthApiError(429, "Too many requests")
+    );
+    const limited = await saveAddressAction(ADDRESS_START, form(ADDRESS_FORM));
+    expect(limited.formError).toBe(
+      "Too many changes. Wait a minute, then try again."
+    );
+
+    authApiFetch.mockRejectedValueOnce(new AuthApiError(401, "Unauthorized"));
+    const signedOut = await saveAddressAction(
+      ADDRESS_START,
+      form(ADDRESS_FORM)
+    );
+    expect(signedOut.formError).toBe(
+      "Your sign-in has ended. Sign in again, then save."
+    );
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("reports a failure without the address and keeps what was typed", async () => {
+    authApiFetch.mockRejectedValue(new Error("boom"));
+
+    const state = await saveAddressAction(ADDRESS_START, form(ADDRESS_FORM));
+
+    expect(state.formError).toBe("Your address could not be saved. Try again.");
+    expect(state.values.line_1).toBe("12 Grand Anse Road");
+    expect(reportError).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(reportError.mock.calls)).not.toContain("Grand Anse");
   });
 });
 
