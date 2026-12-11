@@ -2,7 +2,8 @@ name: Labeler
 
 # pull_request_target runs this file from the repository's default branch (main,
 # not the PR's base such as dev) with a write token, so a change to this file
-# takes effect only after a production release, and no job here may check out or run the pull request's code. The labeler
+# takes effect only after a production release. No job here may check out or
+# run the pull request's code. The labeler
 # action reads only its base-branch configuration. The risk job checks out the
 # BASE commit's scripts/guardrails and gives risk-tier.mjs the PR's file list
 # from the REST API: the PR's content never reaches the runner.
