@@ -131,6 +131,14 @@ class ProblemCreate(BaseModel):
     areaId: RowId
     category: ProblemCategory
     description: Description
+    # A retry with the same key answers with the original report (the phone's
+    # outbox sends a report once, even when the reply is lost).
+    idempotencyKey: Annotated[
+        str | None,
+        Field(
+            default=None, min_length=8, max_length=100, pattern=r"^[A-Za-z0-9._:-]+$"
+        ),
+    ]
 
 
 class PublicProblemCreate(BaseModel):

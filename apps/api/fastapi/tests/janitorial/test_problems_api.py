@@ -89,6 +89,25 @@ async def test_a_cleaner_reports_a_problem_on_their_shift_and_sees_only_their_ow
     assert theirs == []
 
 
+async def test_a_retry_with_the_same_key_returns_the_first_report_once(
+    api: Callable[..., httpx.AsyncClient],
+    accounts: Accounts,
+    fresh_weather_engine: Engine,
+) -> None:
+    ids = await _roster(api, accounts)
+    keyed = {**REPORT, "idempotencyKey": "outbox-key-0001"}
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        first = await client.post(f"{BASE}/me/problems", json=keyed)
+        again = await client.post(f"{BASE}/me/problems", json=keyed)
+        other = await client.post(
+            f"{BASE}/me/problems", json={**keyed, "description": "Something else"}
+        )
+    assert first.status_code == again.status_code == 201, again.text
+    assert again.json()["id"] == first.json()["id"]
+    assert other.status_code == 409  # the key belongs to the first report
+    assert len(_rows(fresh_weather_engine, "SELECT 1 FROM problems")) == 1
+
+
 @pytest.mark.parametrize(
     ("area_id", "expected"),
     [(11, 200), (20, 403), (10, 403)],

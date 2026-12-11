@@ -226,6 +226,7 @@ describe("Today tab", () => {
           areaId: 8,
           category: "spill",
           description: "Water on the floor",
+          idempotencyKey: expect.any(String),
         });
         return json(201, {
           id: VISIT_ID,

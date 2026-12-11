@@ -32,12 +32,20 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
   `qr_code`; token from `/a/<token>` or bare, `src/lib/label.ts`) starts a visit;
   422, 403 and 409 have their own plain wording. "Report a problem"
   (`problem-form.tsx`): area, one of 7 categories, 1-1,000 characters, no photo yet.
-  **Clock in** (per shift, shown while the API's window is open: 15 minutes
+  **No signal** (ADR-0079 offline amendment): a scan, "Mark done" and a problem report
+  that fail for want of signal (or `navigator.onLine` false) wait in the pwa-kit work
+  outbox (`src/lib/work-queue.ts`, `use-work-queue.ts`, `waiting-work.tsx`): "N waiting
+  to send", "Done, waiting to send", sent in order once on `online`. A queued report
+  keeps the `idempotencyKey` of its first try (the API files it once); a queued scan that
+  finds the visit open counts as sent; a refusal after reconnect (label, shift, report)
+  stays on screen with "Dismiss". Expiry 12 h pending, 24 h refused. A refresh that fails
+  keeps the list already on screen. Cold start with no signal still shows "Try again"
+  (Today is not cached). **Clock in** (per shift, shown while the API's window is open: 15 minutes
   before the start to 30 after the end): `POST /janitorial/me/shift-assignments/{id}/clock-in`
   with a per-shift idempotency key kept in memory only, so a retry after a lost
   answer is safe; a 200 duplicate or a 409 reads "You are clocked in"; 403 explains
   the window; no connection keeps the button. It does not use the punch outbox
-  (that carries `/hr/clock` tokens), so it is online only. **My reports** (`my-reports.tsx`, `GET /janitorial/me/problems`): area, kind, words, Sent or Sorted; "Try again" on failure. Not yet built (#2893): photo proof (`GET /me/photo-upload` first;
+  (that carries `/hr/clock` tokens), so it is online only. **My reports** (`my-reports.tsx`, `GET /janitorial/me/problems`): area, kind, words, Sent or Sorted; "Try again" on failure. Not yet built (#2893): photo proof (online `GET /me/photo-upload`, then offline blobs) (`GET /me/photo-upload` first;
   `ready: false` must still allow "Mark done") and opening a label
   with the phone's own camera (the `/a/<code>` link still lands on `/`).
 - **Me** (`me-tab.tsx`, `src/lib/me-source.ts`): name, email, Sign out, and the shared Me tab
@@ -60,8 +68,10 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
 - **Storage: only `sessionStorage`,** with one exception: the install hint's own
   record (`pwa-kit.install.janitor` in `localStorage`). Nothing else in
   `localStorage`, IndexedDB, a service-worker cache or a URL
-  (`src/components/janitor-app.test.tsx` proves it). Offline visits (#2893) go
-  through the pwa-kit outbox and need their own storage decision.
+  (`src/components/janitor-app.test.tsx` proves it). The work queue
+  (`janitor.work.<user id>`) is also in `sessionStorage`, so it survives a reload but not
+  closing the tab; it is wiped on sign-out, session end and a different person. Keeping it
+  across a closed app (and queued photos, which need blobs) needs its own storage decision.
 - Everything stays static: no server actions, no route handlers, no API logic in
   the app. Backend logic goes in FastAPI (`src/janitorial/`).
 - `src/env.ts` is the only place that reads `process.env`. `NEXT_PUBLIC_API_URL`

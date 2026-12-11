@@ -144021,6 +144021,20 @@
             "maxLength": 1000,
             "minLength": 1,
             "title": "Description"
+          },
+          "idempotencyKey": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 8,
+                "pattern": "^[A-Za-z0-9._:-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotencykey"
           }
         },
         "type": "object",

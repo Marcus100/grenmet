@@ -225,6 +225,8 @@ export async function reportProblem(
     readonly areaId: number;
     readonly category: CleanerProblemPropertiesCategoryEnum;
     readonly description: string;
+    /** The outbox job's key: a retry of the same report returns the first one. */
+    readonly idempotencyKey?: string;
   }
 ): Promise<Outcome<CleanerProblem>> {
   try {
