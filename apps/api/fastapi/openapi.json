@@ -54297,7 +54297,7 @@
           "webhooks-out"
         ],
         "summary": "List webhook endpoints across organisations",
-        "description": "Superusers only. Optionally filter by organisation.",
+        "description": "Needs `webhooks.admin.read` (superusers hold it). Optionally filter by organisation.",
         "operationId": "webhooksOutAdminListEndpoints",
         "security": [
           {
@@ -54421,7 +54421,7 @@
           "webhooks-out"
         ],
         "summary": "Disable a webhook endpoint",
-        "description": "Superusers only. Stops deliveries and emails the organisation's admins.",
+        "description": "Needs `webhooks.admin.disable` (superusers hold it). Stops deliveries and emails the organisation's admins.",
         "operationId": "webhooksOutAdminDisableEndpoint",
         "security": [
           {
@@ -55857,7 +55857,7 @@
           "subscriptions"
         ],
         "summary": "Send the now-open mail for a launched app",
-        "description": "Superuser only, with a fresh step-up (ADR-0070). For an app moved to the launched list, mails each **confirmed** address on its notify list once: pending, unsubscribed and suppressed addresses are never mailed, and a row already mailed is never mailed again. `dry_run` (the default) only reports the counts. Otherwise the run is queued on the outbox and the worker sends it in paced batches. Every call is audited. 409 when the app is not in the launched list, or a send for it is still queued.",
+        "description": "Needs `app_waitlists.app_open.send` (superusers hold it) and a fresh step-up (ADR-0070). For an app moved to the launched list, mails each **confirmed** address on its notify list once: pending, unsubscribed and suppressed addresses are never mailed, and a row already mailed is never mailed again. `dry_run` (the default) only reports the counts. Otherwise the run is queued on the outbox and the worker sends it in paced batches. Every call is audited. 409 when the app is not in the launched list, or a send for it is still queued.",
         "operationId": "subscriptionsSendAppOpen",
         "security": [
           {
@@ -76221,7 +76221,7 @@
           "events-moderation"
         ],
         "summary": "Approve an organiser",
-        "description": "MFA superuser only, with a fresh step-up (403 `step_up_required`). Verifies the organisation, so its organiser can publish, and queues `organiser.approved`. 409 when already verified.",
+        "description": "Needs `events.organisers.approve` (superusers hold it), an MFA session and a fresh step-up (403 `step_up_required`). Verifies the organisation, so its organiser can publish, and queues `organiser.approved`. 403 for a member of the organisation; 409 when already verified, or when rejected and the caller is not a superuser.",
         "operationId": "eventsApproveOrganiser",
         "security": [
           {

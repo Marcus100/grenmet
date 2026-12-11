@@ -120,6 +120,14 @@
       "audit_reads": false,
       "description": "Sign in to the Grenada Meteorological Service website"
     },
+    "app_waitlists.app_open.send": {
+      "binding": "global",
+      "entitlement": "app_waitlists",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Send the now-open mail to a launched app's notify list"
+    },
     "audit.entries.read": {
       "binding": "global",
       "entitlement": "audit",
@@ -919,6 +927,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Create and manage events as an organiser"
+    },
+    "events.organisers.approve": {
+      "binding": "global",
+      "entitlement": "events",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Approve an organiser so they can publish events"
     },
     "events.refunds.issue": {
       "binding": "organisation",
@@ -2007,6 +2023,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Change another person's username after their self-service window (audited, needs a fresh step-up sign-in)"
+    },
+    "webhooks.admin.disable": {
+      "binding": "global",
+      "entitlement": "webhooks",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Disable any organisation's webhook endpoint"
+    },
+    "webhooks.admin.read": {
+      "binding": "global",
+      "entitlement": "webhooks",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List webhook endpoints across all organisations"
     },
     "webhooks.read": {
       "binding": "organisation",

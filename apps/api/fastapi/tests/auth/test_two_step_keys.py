@@ -30,6 +30,10 @@ TWO_STEP_KEYS = {
     "app.barrels-admin.access",
     "user.date_of_birth.read",  # privileged for #3425 (ADR-0085 s8)
     "user.date_of_birth.override",
+    "webhooks.admin.read",  # elevated for #3424 (was superuser-only)
+    "webhooks.admin.disable",
+    "events.organisers.approve",  # elevated for #3424 (was superuser-only)
+    "app_waitlists.app_open.send",
 }
 
 
@@ -56,6 +60,10 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
         "janitorial.scope.manage": "elevated",
         "user.date_of_birth.read": "privileged",
         "user.date_of_birth.override": "privileged",
+        "webhooks.admin.read": "elevated",
+        "webhooks.admin.disable": "elevated",
+        "events.organisers.approve": "elevated",
+        "app_waitlists.app_open.send": "elevated",
     }
 
 
