@@ -117,7 +117,7 @@ skip.
 - Every merge into `dev` restarts dev CI and changes an open promotion PR. Land the
   last PRs back to back, open the promotion PR, and hold further merges into `dev`
   until the owner has merged staging.
-- Run the `/pre-merge` check (types, lint, Docker names, env drift, API-client
+- Run the `land` skill's pre-merge checklist (types, lint, Docker names, env drift, API-client
   sync, Actions pinning). Fix findings before promoting.
 - `git status` clean, `dev` pushed.
 - A commit that touches a FastAPI route or schema file must also stage the
@@ -1119,7 +1119,7 @@ The pending candidate removes package-manager tooling from final Node runtime
 and migration stages and adds a fail-closed filesystem check to the shared image
 smoke command. The shared Python lockfile updates only cryptography to 50.0.1
 and PyOpenSSL to 26.4.0. Isolated CAP signing tests (2) and scraper tests (38)
-passed. See [security remediation evidence](../security.md#cryptography-remediation-candidate).
+passed. See [security remediation evidence](../archive/security-image-baseline-2026-09.md#cryptography-remediation-candidate).
 
 Real image build/scan acceptance is pending; FastAPI/Starlette and CMS embedded
 tool vulnerabilities are still unresolved. Keep the security policy enforced;
@@ -1179,7 +1179,7 @@ Operator rebuild: 376.3 seconds total, dependency installation 137.5s, API-clien
 build 25.3s, production packaging 106.8s, node_modules copy 20.4s and export
 38.3s. Caches differ from the previous run, so this is not a controlled speedup.
 Extended offline migration smoke passed. Trivy policy then reported one MEDIUM
-Payload finding, zero blockers and zero exceptions. See [security review](../security.md#september-8-verification-update).
+Payload finding, zero blockers and zero exceptions. See [security review](../archive/security-image-baseline-2026-09.md#september-8-verification-update).
 Database migration execution still requires CI/staging acceptance.
 
 The [dependency audit](dependency-audit-2026-09-08.md) tracks remaining Python,

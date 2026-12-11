@@ -163,6 +163,11 @@ export function chooseRoute(
 ) {
   const routes = {};
   for (const [area, preferred] of Object.entries(preferences)) {
+    if (preferred.agent !== BUILDER_AGENT) {
+      // Codex reviews and never builds: no route, rather than the builder agent
+      // paired with another agent's model (#3443). The area then needs a human.
+      continue;
+    }
     const inArea = rows.filter(
       (row) => row.area === area && row.agent === BUILDER_AGENT
     );

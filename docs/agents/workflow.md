@@ -28,7 +28,7 @@ cross-layer change or editing agent instructions. Nothing here relaxes a root
 - A new worktree has no `node_modules` (`pnpm new:worktree --install` installs it through heavy). When the diff touches `.ts` or `.tsx`, install
   before pushing with `heavy pnpm install --offline --frozen-lockfile` (warm shared
   store; measured 9 Dec 2026 on the new laptop: 14 s, 8 cores) and run that package's
-  tests (`heavy turbo run test --filter=@barrelsgd/<package>`). A diff of only `.mjs` scripts needs no install: run its `node --test` files through `heavy`. CI finding a failure a round
+  tests (`heavy turbo run test --filter=@barrelsgd/<package>`). A diff of only `.mjs` scripts needs no install to run its `node --test` files (through `heavy`), but the push hook runs `pnpm exec biome check` on every pushed file, so install before pushing or the push is refused ("Command biome not found"). CI finding a failure a round
   later is the cost of skipping it (#3128, #3134). Drop `--offline` if the store is cold.
 - API work also needs
   `uv sync --frozen --package fast-back --package gms-ingest`, web type-checks

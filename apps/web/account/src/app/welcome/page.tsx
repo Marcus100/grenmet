@@ -2,6 +2,7 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AccountPage } from "@/components/account-page";
+import { AddressForm } from "@/components/profile-checklist/address-form";
 import { DateOfBirthForm } from "@/components/profile-checklist/date-of-birth-form";
 import { NameForm } from "@/components/profile-checklist/name-form";
 import { PhoneForm } from "@/components/profile-checklist/phone-form";
@@ -9,6 +10,7 @@ import { ProfilePhotoPanel } from "@/components/profile-photo/profile-photo-pane
 import { getMyProfile } from "@/lib/account-profile-api";
 import { getMyUsernameStatus } from "@/lib/account-username-api";
 import {
+  addressValues,
   firstOpenStep,
   nextStep,
   ONBOARDING_STEPS,
@@ -53,6 +55,7 @@ async function readUsernameState(accessToken: string) {
 }
 
 function StepBody({
+  address,
   dateOfBirth,
   dobLocked,
   email,
@@ -64,6 +67,7 @@ function StepBody({
   profileLast,
   step,
 }: {
+  readonly address: ReturnType<typeof addressValues>;
   readonly dateOfBirth: string;
   readonly dobLocked: boolean;
   readonly email: string;
@@ -85,6 +89,7 @@ function StepBody({
     );
   }
   if (step === "phone") return <PhoneForm onboarding phone={phone} />;
+  if (step === "address") return <AddressForm address={address} onboarding />;
   if (step === "dob") {
     return (
       <DateOfBirthForm
@@ -143,6 +148,7 @@ export default async function WelcomePage({ searchParams }: WelcomePageProps) {
       </div>
 
       <StepBody
+        address={addressValues(profile)}
         dateOfBirth={profile.date_of_birth ?? ""}
         dobLocked={
           !profile.date_of_birth && profile.date_of_birth_ever_set === true

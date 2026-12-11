@@ -17,7 +17,7 @@ tooling. Start with `docs/technical-overview.md`.
 | Path | Covers |
 | --- | --- |
 | `apps/api/fastapi/AGENTS.md` | FastAPI conventions, testing, OpenAPI contract |
-| `apps/api/fastapi/src/<domain>/AGENTS.md` | Owners, invariants (auth, hr, cap, wxproducts, wxwatch, nhc, audit, notifications, operations, subscriptions, contact_forms, feedback, organisations, flights, models_guidance, storage, billing, worker, eregister, janitorial, transport, events, stores, baseline, environmental, almanac, push, rewards, rewards_social, rewards_gamification, bookings, webhooks_out, contacts, payments, feature_flags, content_distribution, ticketing, commerce, staff, app_waitlists, aviationmet) |
+| `apps/api/fastapi/src/<domain>/AGENTS.md` | Owners, invariants (auth, hr, cap, wxproducts, wxwatch, nhc, audit, notifications, operations, subscriptions, contact_forms, feedback, organisations, flights, models_guidance, storage, billing, worker, eregister, janitorial, transport, events, stores, baseline, environmental, almanac, push, rewards, rewards_social, rewards_gamification, bookings, webhooks_out, contacts, payments, feature_flags, content_distribution, ticketing, commerce, staff, app_waitlists, aviationmet, opspicture) |
 | `apps/api/fastapi/src/ticketing/AGENTS.md` | Ticketing: the Barrels Events Scanner (formerly printix; ADR-0076, #2851) |
 | `apps/web/<app>/AGENTS.md` | account, admin, auth, bookings, cap, cms, docs, elections, events, gaa-admin, gms, gmsdash, hr, mbia, signal |
 | `apps/web/barrels/AGENTS.md` | barrels.gd, becoming Grenada's app store (#2475) |
@@ -80,7 +80,7 @@ FastAPI commands (pytest, alembic, `./scripts/lint.sh`, devcontainer env prefix,
 - Never hand-merge `openapi.json` or `packages/api-client/src/gen/`; regenerate both.
 - No `Co-Authored-By` trailer on commits (owner rule).
 - Read the newest `SESSION_LOG.md` entries (the SessionStart hook shows them) before assuming a task is untouched; append one entry after meaningful work. Read-only reviewers write nothing, including session logs (this overrides `docs/agents/workflow.md`); the author records the review outcome. Run the `file-friction` skill if you worked around anything. Tools, MCP servers, plugins: `docs/agents/tool-usage.md`.
-- Skills first: `api-change` for FastAPI contract changes, `gaa-admin-change` before `apps/web/gaa-admin`, and check `.claude/skills/` before improvising CI triage, pre-merge, release or diagnosis. Skill standard: `docs/agents/skill-standard.md`.
+- Skills first: `api-change` for FastAPI contract changes, `gaa-admin-change` before `apps/web/gaa-admin`, and check `.claude/skills/` before improvising CI triage, pre-merge (`land`), release or diagnosis. Skill standard: `docs/agents/skill-standard.md`.
 - Issues: `gh` on `barrels-grenada/grenmet`; put `Fixes #N` in a commit message (it closes the issue on reaching `dev`). Labels: `docs/agents/triage-labels.md`; domain language: `docs/agents/domain.md`.
 - Sub-agents: use the `team-roles` skill for role-spanning work or a fresh-context review (`docs/agents/roles.md`); otherwise delegate only when asked, passing the relevant nested `AGENTS.md` paths.
 

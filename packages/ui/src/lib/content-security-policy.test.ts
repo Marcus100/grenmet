@@ -417,7 +417,7 @@ describe("Report-Only policies for auth, cap, cms, events, gaa-admin, gms and gm
 
   it.each(
     (Object.keys(NEW_APP_EXTRAS) as (keyof typeof NEW_APP_EXTRAS)[]).filter(
-      (app) => !ENFORCED_APPS.has(app)
+      (app) => !(ENFORCED_APPS.has(app) || NONCE_APPS.has(app))
     )
   )(
     "%s sends only Report-Only in production and never an enforcing CSP",
@@ -614,13 +614,41 @@ describe("nonce apps (admin, account, auth)", () => {
   const scriptSources = (policy: string) =>
     NONCE_SCRIPT.exec(policy)?.[1]?.split(" ") ?? [];
 
-  it("lists admin, account, auth and bookings in NONCE_APPS", () => {
+  it("lists admin, account, auth, bookings and gmsdash in NONCE_APPS", () => {
     expect([...NONCE_APPS].sort()).toEqual([
       "account",
       "admin",
       "auth",
       "bookings",
+      "gmsdash",
     ]);
+  });
+
+  it("sends gmsdash a nonced Report-Only policy only, until it is enforced", () => {
+    // Slice 5 of #2348: enforcing waits for a clean 7-day report window.
+    expect(ENFORCED_APPS.has("gmsdash")).toBe(false);
+    const headers = contentSecurityPolicyNonceHeaders({
+      app: "gmsdash",
+      dsn: DSN,
+      isProduction: true,
+      nonce: "abc123==",
+    });
+    expect(headers.map((h) => h.key)).toEqual([
+      "Content-Security-Policy-Report-Only",
+    ]);
+    const policy = headers[0]?.value ?? "";
+    const sources = scriptSources(policy);
+    expect(sources).toContain("'nonce-abc123=='");
+    expect(sources).toContain("'strict-dynamic'");
+    expect(sources).not.toContain("'unsafe-inline'");
+    expect(policy).not.toContain("'unsafe-eval'");
+    expect(
+      contentSecurityPolicyHeaders({
+        app: "gmsdash",
+        dsn: DSN,
+        isProduction: true,
+      }).map((h) => h.key)
+    ).toEqual(["Reporting-Endpoints"]);
   });
 
   it("sends bookings a nonced Report-Only policy only, until it is enforced", () => {

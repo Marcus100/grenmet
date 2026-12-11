@@ -4,13 +4,14 @@ from datetime import date, timedelta
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
 from src.auth import dob, service
 from src.auth.models import User, UserRoleLink
 from src.auth.permissions import ALL_PERMISSION_KEYS
+from src.auth.schemas import AccountProfileUpdate
 from tests.factories import make_role_with_permission, make_user
 from tests.organisations.support import headers_for
 
@@ -434,6 +435,34 @@ async def test_the_staff_limit_counts_each_account_not_the_address(
     assert results[:20] == [200] * 20
     assert results[20] == 429
     assert await view(second) == 200
+
+
+async def test_a_self_edit_rereads_the_date_a_staff_correction_set_while_it_waited(
+    db_async: AsyncSession,
+) -> None:
+    """The date read before the lock is stale: the lock re-reads it (#3443)."""
+    user = await make_user(db_async)
+    await db_async.execute(
+        update(User).where(User.id == user.id).values(date_of_birth=_years_ago(20))
+    )
+    await db_async.commit()
+    await db_async.refresh(user)
+    # The staff correction lands after the person's request loaded the account.
+    corrected = _years_ago(18)
+    await db_async.execute(
+        update(User)
+        .where(User.id == user.id)
+        .values(date_of_birth=corrected, date_of_birth_ever_set=True)
+        .execution_options(synchronize_session=False)
+    )
+    # The loaded account still holds the stale date, as in the racing request.
+    assert user.date_of_birth == _years_ago(20)
+    with pytest.raises(dob.LaterOnlyError):
+        await service.update_account_profile(
+            session=db_async,
+            user=user,
+            profile_in=AccountProfileUpdate(date_of_birth=_years_ago(19)),
+        )
 
 
 async def test_a_deletion_between_the_read_and_the_write_is_refused(

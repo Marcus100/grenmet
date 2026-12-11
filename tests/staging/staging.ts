@@ -1,5 +1,11 @@
 import { test as base, expect, type Page } from "@playwright/test";
 import { claimTotp } from "../kit/totp";
+import {
+  conditionsFor,
+  type NetworkProfileName,
+  SLOW_PAINT_DEADLINE_MS,
+  scrollsSideways,
+} from "./network-profile";
 
 /**
  * Shared fixtures for the staging journeys. playwright.config.ts reads the
@@ -22,6 +28,11 @@ export interface StagingOptions {
   /** The staging basic-auth gate, for browser contexts a spec opens itself. */
   basicAuth: { username: string; password: string } | undefined;
   /**
+   * "slow" throttles the browser to the #2872 baseline (400 ms, 400 kbit/s) and
+   * records paint and load times; set per project from NETWORK_PROFILE (#2905).
+   */
+  networkProfile: NetworkProfileName;
+  /**
    * The Printix rehearsal (#2802): set only when PRINTIX_REHEARSAL=1. The files
    * hold the emailed sign-in code and the authenticator secret; never printed.
    */
@@ -39,7 +50,72 @@ export interface StagingOptions {
   stagingDomain: string;
 }
 
-export const test = base.extend<StagingOptions>({
+interface PageTimings {
+  clientWidth: number;
+  firstPaintMs: number | undefined;
+  loadMs: number | undefined;
+  scrollWidth: number;
+}
+
+/** Paint, load and width of the page as it stands now (the last navigation). */
+function readTimings(page: Page): Promise<PageTimings> {
+  return page.evaluate(() => {
+    const paint = performance
+      .getEntriesByType("paint")
+      .find((entry) => entry.name === "first-contentful-paint");
+    const [navigation] = performance.getEntriesByType(
+      "navigation"
+    ) as PerformanceNavigationTiming[];
+    const root = document.documentElement;
+    return {
+      firstPaintMs: paint ? Math.round(paint.startTime) : undefined,
+      loadMs:
+        navigation && navigation.loadEventEnd > 0
+          ? Math.round(navigation.loadEventEnd)
+          : undefined,
+      scrollWidth: root.scrollWidth,
+      clientWidth: root.clientWidth,
+    };
+  });
+}
+
+export const test = base.extend<StagingOptions & { slowNetwork: undefined }>({
+  networkProfile: ["none", { option: true }],
+  // Throttles the page and checks the hard faults only (#2905): no sideways
+  // scroll, something painted within the deadline. Times are annotations, never
+  // a budget. Chromium only (CDP); a no-op when networkProfile is "none".
+  slowNetwork: [
+    async ({ page, networkProfile }, use) => {
+      const conditions = conditionsFor(networkProfile);
+      if (!conditions) {
+        await use(undefined);
+        return;
+      }
+      const session = await page.context().newCDPSession(page);
+      await session.send("Network.enable");
+      await session.send("Network.emulateNetworkConditions", conditions);
+      await use(undefined);
+      if (page.url() === "about:blank") {
+        return;
+      }
+      const timings = await readTimings(page);
+      const info = test.info();
+      info.annotations.push(
+        { type: "first-paint-ms", description: String(timings.firstPaintMs) },
+        { type: "load-ms", description: String(timings.loadMs) }
+      );
+      expect(
+        timings.firstPaintMs !== undefined &&
+          timings.firstPaintMs < SLOW_PAINT_DEADLINE_MS,
+        `nothing painted within ${SLOW_PAINT_DEADLINE_MS} ms on the slow profile`
+      ).toBe(true);
+      expect(
+        scrollsSideways(timings),
+        "the page scrolls sideways at phone width"
+      ).toBe(false);
+    },
+    { auto: true },
+  ],
   account: [undefined, { option: true }],
   requireAccount: [false, { option: true }],
   stagingDomain: ["staging.barrels.gd", { option: true }],

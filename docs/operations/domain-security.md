@@ -23,7 +23,7 @@ in for real values.
 | `weather.gd` | **Unverified** (not recorded in this repo) | **Unverified** | Owner and GMS to confirm |
 
 `weather.gd` is a GMS public domain served by the production stack (see
-[weather.gd go-live](../weather-gd-golive.md)). Confirm who holds its registrar
+[weather.gd go-live](../archive/weather-gd-golive.md)). Confirm who holds its registrar
 account and whether GMS staff receive mail on it **before** changing its mail
 records. Test, seed, example and CI email data use reserved names
 (`example.com` addresses, `.invalid`/`.test` hosts), so tests never imply mail to

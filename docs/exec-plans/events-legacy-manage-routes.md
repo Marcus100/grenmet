@@ -1,9 +1,9 @@
 # Events legacy `/events/manage/*` routes: inventory and retirement plan
 
-**Status:** Phase 1 delivered (inventory plus entitlement kill switch); phases 2 and 3 proposed  
+**Status:** Phase 1 delivered (inventory plus entitlement kill switch); phases 2 and 3 proposed and not started (checked 11 Dec 2026: the `/manage` routes are still in `router.py` and `org_router.py` has seven routes)  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-10-22  
-**Relates to:** ADR-0044 (slice S5), ADR-0050 (staff path), ADR-0025 (org zone), issue #517 (known lows)
+**Last updated:** 2026-12-11 (status re-checked; earlier: 2026-10-22)  
+**Relates to:** ADR-0044 (slice S5), ADR-0050 (staff path), ADR-0025 (org zone), issue #517 (known lows, closed)
 
 ## Objective and boundary
 
@@ -99,11 +99,11 @@ cross-organisation 404 test, entitlement-off 403 test), then move callers, then 
 4. Screens that call those loaders: `app/dash/events/[id]/{page,door,outlet,settlement}`,
    `app/dash/events/page.tsx`, `app/dash/events/new`. Add a forbidden state for "Events switched off for this
    organisation" (see risk below).
-5. Anything in `apps/pwa/pwa-events` when it lands.
+5. Any Events phone app, when one lands (none exists today).
 
 ## Staff path on every ported route
 
-ADR-0050 (Proposed) lets Barrels staff operate any organiser's events without being members. Every route
+ADR-0050 (accepted 2026-11-15) lets Barrels staff operate any organiser's events without being members. Every route
 ported in Phase 2 therefore gets its staff-key pair from day one: it uses
 `require_org_permission_or_staff(org_key, staff_key, session_app="events")` instead of
 `require_org_permission`, never only the member dependency. Staff need MFA for every key except

@@ -30,6 +30,8 @@ export type { ActivityEntry } from "./ActivityEntry.js";
 export type { ActivityEntryPropertiesActorCapacityEnum } from "./ActivityEntryPropertiesActorCapacityEnum.js";
 export { activityEntryPropertiesActorCapacityEnum } from "./ActivityEntryPropertiesActorCapacityEnum.js";
 export type { AddPassword } from "./AddPassword.js";
+export type { AddressParish } from "./AddressParish.js";
+export { addressParish } from "./AddressParish.js";
 export type { AddressPublic } from "./AddressPublic.js";
 export type { AddressUpdate } from "./AddressUpdate.js";
 export type { AdjustmentCreate } from "./AdjustmentCreate.js";
@@ -1424,11 +1426,11 @@ export type {
   AuthSendConfirmIdentityCodeStatus429,
 } from "./AuthSendConfirmIdentityCode.js";
 export type {
+  AuthSendEmailChangeCodeBody,
   AuthSendEmailChangeCodeOptions,
   AuthSendEmailChangeCodeResponse,
   AuthSendEmailChangeCodeResponses,
   AuthSendEmailChangeCodeStatus200,
-  AuthSendEmailChangeCodeStatus400,
   AuthSendEmailChangeCodeStatus401,
   AuthSendEmailChangeCodeStatus403,
   AuthSendEmailChangeCodeStatus422,
@@ -4879,6 +4881,7 @@ export type { DocumentSensitivity } from "./DocumentSensitivity.js";
 export { documentSensitivity } from "./DocumentSensitivity.js";
 export type { EditionAsset } from "./EditionAsset.js";
 export type { EffectiveAccess } from "./EffectiveAccess.js";
+export type { EmailChangeCodeRequest } from "./EmailChangeCodeRequest.js";
 export type { EmailConfirm } from "./EmailConfirm.js";
 export type { EmailOutboxBacklog } from "./EmailOutboxBacklog.js";
 export type { EmailRequest } from "./EmailRequest.js";
@@ -6292,6 +6295,7 @@ export type { GrantCreate } from "./GrantCreate.js";
 export type { GrantInactiveReason } from "./GrantInactiveReason.js";
 export { grantInactiveReason } from "./GrantInactiveReason.js";
 export type { GrantRevokePublic } from "./GrantRevokePublic.js";
+export type { GrenadaAddress } from "./GrenadaAddress.js";
 export type { GroupDetail } from "./GroupDetail.js";
 export type { GroupDetailPropertiesCategoryEnum } from "./GroupDetailPropertiesCategoryEnum.js";
 export { groupDetailPropertiesCategoryEnum } from "./GroupDetailPropertiesCategoryEnum.js";
@@ -10347,6 +10351,18 @@ export type {
   OpslogUpdateLogStatus409,
   OpslogUpdateLogStatus422,
 } from "./OpslogUpdateLog.js";
+export type { OpsPicture } from "./OpsPicture.js";
+export type {
+  OpspictureGetPictureHeaders,
+  OpspictureGetPictureOptions,
+  OpspictureGetPictureResponse,
+  OpspictureGetPictureResponses,
+  OpspictureGetPictureStatus200,
+  OpspictureGetPictureStatus400,
+  OpspictureGetPictureStatus401,
+  OpspictureGetPictureStatus403,
+  OpspictureGetPictureStatus422,
+} from "./OpspictureGetPicture.js";
 export type { OrderCreate } from "./OrderCreate.js";
 export type { OrderItemInput } from "./OrderItemInput.js";
 export type { OrderPublic } from "./OrderPublic.js";
@@ -11287,6 +11303,8 @@ export { phenomenon } from "./Phenomenon.js";
 export type { PhotoAttach } from "./PhotoAttach.js";
 export type { PhotoLink } from "./PhotoLink.js";
 export type { PhotoUploadSetup } from "./PhotoUploadSetup.js";
+export type { PictureItemPublic } from "./PictureItemPublic.js";
+export type { PictureSection } from "./PictureSection.js";
 export type { PlansPublic } from "./PlansPublic.js";
 export type { PlatformMemberAdd } from "./PlatformMemberAdd.js";
 export type { PlatformMemberRemove } from "./PlatformMemberRemove.js";

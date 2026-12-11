@@ -1,6 +1,6 @@
 # rewards_social module: agent context
 
-**Owner:** Barrels platform (split out of `rewards`, #2995, slice of #2873). Layer: platform (`src/module_layers.py`), same as `rewards`, because it reads the check-in tables that still live in `rewards` (gamification, a later slice). `rewards` does not import this module; leave it out of `DOMAINS` and `rewards` still starts and passes its tests.
+**Owner:** Barrels platform (split out of `rewards`, #2995, slice of #2873). Layer: platform (`src/module_layers.py`), same as `rewards`. It reads the check-in tables through `rewards_gamification` (models and `local_today`) and the ledger through `rewards`. `rewards` does not import this module; leave it out of `DOMAINS` and `rewards` still starts and passes its tests.
 
 Files: `service.py` (was `rewards/social.py`), `router.py`, `schemas.py`, `models.py`, `exceptions.py`, manifest `register.py` (mount `rewards_social.social`, schema `rewards`). URLs (`/rewards/...`), tag `rewards`, table names (schema `rewards`) and permission keys (declared in `src/rewards/register.py`) are unchanged.
 

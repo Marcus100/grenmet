@@ -2,16 +2,18 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-09 (Shop Keeper and Salesbus live on Cloudflare Pages, staging and production; Janitor joins the settings and launch steps, not live yet)
+**Last updated:** 2026-12-11
 
 > Current releases use `docker-compose.deploy.yml` and the canonical domain table
 > at the end of this guide. The per-environment `docker-compose.prod.yml` and
 > `docker-compose.staging.yml` files describe the retired prototype layout.
 
-This monorepo uses GitHub Actions with self-hosted runners to deploy to staging and production.
-Each environment runs on its own dedicated Digital Ocean droplet. Elections Grenada
-is the exception: it deploys independently to Cloudflare Pages; see [its deployment guide](web/elections-deployment.md).
-The static sites (Barrels homepage, Babydoll, Elections, `commit.barrels.gd`) are all on Cloudflare Pages ([ADR-0036](adr/0036-hosting-split.md) amendment), with `main` as the production branch.
+This monorepo uses GitHub Actions with self-hosted runners to deploy the Docker stack
+(`infra/docker/docker-compose.deploy.yml`) to staging and production. Each environment
+runs on its own dedicated Digital Ocean droplet.
+The static sites (Barrels homepage, Babydoll, Elections, `commit.barrels.gd`) are on Cloudflare Pages ([ADR-0036](adr/0036-hosting-split.md) amendment), with `main` as the production branch; Elections has [its own deployment guide](web/elections-deployment.md). The phone apps on Pages are listed in the [domain table](#canonical-app-domains).
+
+Under [ADR-0073](adr/0073-web-front-ends-on-cloudflare.md) the Next.js front ends are moving to Cloudflare Workers. `deploy-<app>-workers.yml` builds and deploys `gms`, `gmsdash`, `events`, `bookings` and `account` as Workers (staging when the `staging` branch moves, production for a published release). Those workflows never switch a custom domain: that is an owner step in each app's runbook (`operations/<app>-on-workers.md`), and the Docker service keeps serving until then. Which hosts have switched is a live fact; check the runbook, not this guide.
 
 Cloudflare configuration (DNS, domains, Access, R2, zone rules) is moving to code under `infra/cloudflare/tofu`; see [ADR-0083](adr/0083-cloudflare-configuration-as-code.md). Until it lands, changes follow the current process.
 
@@ -73,9 +75,10 @@ Images are built once, when a change lands on `dev`, and promoted by digest
   Supply an explicit image tag. The **Deploy to Production** entry point requires it.
 
 Both environments use `infra/docker/docker-compose.deploy.yml`, layered with
-`staging.env` or `production.env` and a temporary `.env.secrets` generated from
-GitHub environment secrets. The workflow deletes that file during cleanup;
-containers still receive their configured runtime secrets.
+`staging.env` or `production.env` and a temporary `runtime/.env.local` that
+`scripts/production/render-env.py` renders from the GitHub environment secrets
+(`core.sh`). The deploy deletes that file during cleanup; containers still
+receive their configured runtime secrets.
 
 FastAPI publishes as `ghcr.io/barrels-grenada/grenmet:<tag>`. Web apps use
 `ghcr.io/barrels-grenada/barrelsgd-<app>:<tag>`; see the
@@ -335,7 +338,8 @@ journalctl -u actions.runner.* -n 50
 3. Wait for required checks, then merge the PR on GitHub.
 4. Watch **Staging Pipeline**. Its CI jobs gate the applicable API/web image
    builds and deployment on the self-hosted `staging` runner. The web image
-   matrix contains nine targets, including the CMS migration runner.
+   matrix has one target per entry in `webImages` (`scripts/ci/release-scope.mjs`),
+   including the CMS migration runner.
 5. Verify the [configured app domains](#canonical-app-domains). New routes are
    available only after the environment has successfully deployed this configuration.
 
@@ -365,7 +369,7 @@ Verify login, return URLs, and any data-backed pages you changed.
 
 1. Open a PR from `staging` to `main`; wait for checks and merge on GitHub.
 2. Go to **Releases → Draft a new release**.
-3. Choose a new, increasing `vX.Y.Z` tag (the latest is `v1.9.0`, published on 2026-11-24) targeting `main` and publish the release.
+3. Choose a new, increasing `vX.Y.Z` tag (`gh release list --repo barrels-grenada/grenmet --limit 1` shows the latest) targeting `main` and publish the release.
 4. Watch **Production Pipeline** promote the images staging built and tested for that tree and deploy them.
 5. Verify the production domains and API readiness as above.
 
@@ -874,10 +878,6 @@ portal (`gms.<domain>`) still serves its own `/cap/*` pages until the cutover
 switch is on. With it on, those pages answer HTTP 307 to the desk, and the
 portal's CAP links go straight to the desk.
 
-The deploy workflow passes the variable only once #2279 (owner-merge: `deploy.yml` and
-`render-env.py`) is merged; until then setting it has no effect, so set it after
-that lands.
-
 The switch is the `CAP_DESK_CUTOVER` variable (`true` or `false`). Set it under
 **Settings → Environments → \<environment\> → Environment variables**, not as a
 secret. Unset means `false`. The gaa-admin container reads it at deploy time, so
@@ -1145,91 +1145,28 @@ Traefik obtains host certificates through the existing ACME challenge. See the
 
 Roll out staging first and verify every app health endpoint, login return URLs,
 and API CORS. Promote through main and a new release after staging succeeds.
-Renamed prototype containers can remain running as Compose orphans. Current
-delivery does not automatically remove them; follow the retirement procedure
-below to remove their old host routes after verifying ownership.
+The final `up --remove-orphans` in `core.sh` removes containers of services no
+longer in the deployment file; for containers from another Compose project or
+a hand-started one, follow the retirement procedure below after verifying ownership.
 Database and uploaded-data volumes retain their existing names and contents.
 Rollback uses the previous release's committed workflow and Compose definition:
 select the previous release tag as both the workflow ref and image tag.
 
-Signal subscriptions and MBIA contact delivery remain prototypes; MBIA flights
-and Events records remain demo data. The Hono API (`hapi`) was retired on
-2026-09-23 ([ADR-0015](adr/0015-retire-hono-python-backend.md)); remove its old
-container and route with the retirement procedure below. Hosting these apps does not complete those product workflows.
+MBIA's flight board shows labelled sample rows until the API reports live ones
+(`apps/web/mbia/AGENTS.md`). The Hono API (`hapi`) was retired on
+2026-09-23 ([ADR-0015](adr/0015-retire-hono-python-backend.md)).
 
 
 ## Admin host move
 
-Owner decision 2026-10-21. `admin.*` becomes the Barrels staff / superuser
-control plane (`apps/web/admin`, ADR-0039). The GMS/GAA staff portal
-(`apps/web/gaa-admin`, Met office) moves to `gms.*`. This is the hostname only:
-`apps/web/gms` is still the public weather site at `weather.*`. Hard switch, no
-redirects (the portal is used only by the owner and internal staff in testing).
-Compose service `web-admin` is the console and `web-gmsadmin` the portal; their
-Traefik router/service labels are `web-barrels-admin` and `web-gms-portal`, names
-no earlier container defined.
-
-Staging is cut over first by the normal flow (dev, then `staging`); production
-follows only when the same change is promoted to `main`, so do the production
-checks below before promoting.
-
-**Staging (owner):**
-
-0. **Secret uniqueness pre-check.** `render-env.py` now refuses to render when two
-   apps share one single sign-on secret (it fails closed with a message that names
-   no values). Before the first deploy, and again before promoting to production,
-   confirm every secret that is set is unique per app and per environment:
-   `GAA_ADMIN`, `BARRELS_ADMIN`, `CMS`, `EVENTS`, `WEATHER`, `MBIA`, `SIGNAL`,
-   `DOCS`, `GMSDASH` and `BOOKINGS` `_SSO_CLIENT_SECRET`. Regenerate
-   any duplicates with `openssl rand -base64 32` (and update the matching app and
-   API value together).
-1. DNS: `*.staging.barrels.gd` already resolves everything to the staging VM, so
-   `admin.staging` and `gms.staging` need no new record. Check in Cloudflare that
-   the wildcard (or explicit A records) exists for both, DNS only like the other
-   staging hosts. `gmsadmin.staging` is no longer served.
-2. Create the GitHub `staging` environment secret `BARRELS_ADMIN_SSO_CLIENT_SECRET`
-   (`openssl rand -base64 32`, at least 32 characters, different from every other
-   app secret). Then, owner-only, edit `.github/workflows/deploy.yml` (this PR does
-   not change it): in the render-env `env:` block next to
-   `GAA_ADMIN_SSO_CLIENT_SECRET` (around line 117) add
-   `BARRELS_ADMIN_SSO_CLIENT_SECRET: ${{ secrets.BARRELS_ADMIN_SSO_CLIENT_SECRET }}`.
-   Console sign-in stays OFF until both the line and the secret exist.
-3. Merge to `staging`; the pipeline builds the new image `barrelsgd-web-admin`
-   and redeploys. Smoke: `https://gms.staging.barrels.gd/api/ready`,
-   `https://admin.staging.barrels.gd/api/health`; sign in to each (console:
-   superuser only). Everyone re-signs in once on `gms.staging` (session cookies
-   are host-only).
-
-**Before promoting to production:** repeat the secret uniqueness pre-check for
-the `production` environment; create the `production` secret
-`BARRELS_ADMIN_SSO_CLIENT_SECRET` and make sure the `deploy.yml` line above is
-in place (console sign-in stays OFF until both exist); the `*.barrels.gd` wildcard covers `admin` and
-`gms`, but check there is no explicit `gms.barrels.gd` or `admin.barrels.gd`
-record pointing elsewhere (the retired public `gms.*` site: old links now reach
-the portal sign-in). `gmsadmin.barrels.gd` stops being served.
-
-**Deploy impact.** The portal is listed before the console in
-`scripts/ci/release-scope.mjs`, so a rolling deploy starts the new portal
-container, waited healthy, while the old `web-admin` (the former gaa-admin) still
-serves `admin.*`, and only then replaces it with the console. With rolling on, no outage is expected. For roughly 5-35 seconds during the
-replacement two routers share `Host(admin.<domain>)` (the old portal container and
-the new console) and either app may answer; there is no security impact because
-each app has its own cookies and sign-in gate. The first request to `gms.<domain>`
-triggers certificate issuance, so the smoke check retries that host (4 attempts,
-15 s apart) on a first deploy. If rolling is off or a
-replacement fails, expect 1-3 minutes of 404s on the portal while it restarts;
-deploy in a quiet window (only the owner and internal staff use production
-today). A rollback has the same shape. `check-release-scope.mjs --compose` fails
-if the console and portal share a host, and `render-env.py` rejects two apps
-sharing one single sign-on secret. Notification emails already sent with
-`admin.staging` (and, after promotion, production `admin.barrels.gd`) links now
-land on the console sign-in page.
-
-**Rollback.** Revert the change (compose, release scope and docs) and redeploy;
-the portal returns to `admin.*`. No database or API schema change is involved, so
-rollback loses no data. The rollback deploy needs the images of the reverted
-commit to still exist: pull-verify requires each image revision to equal
-`GITHUB_SHA`, so a revert is rebuilt by the pipeline like any other change.
+Done (owner decision 2026-10-21). `admin.*` is the Barrels staff and superuser
+console (`apps/web/admin`, ADR-0039, compose service `web-admin`, Traefik labels
+`web-barrels-admin`) and `gms.*` is the GMS/GAA staff portal (`apps/web/gaa-admin`,
+compose service `web-gmsadmin`, labels `web-gms-portal`); `apps/web/gms` is still the
+public weather site at `weather.*`. `gmsadmin.*` is no longer served. The portal is
+listed before the console in `scripts/ci/release-scope.mjs`, `check-release-scope.mjs
+--compose` fails if the two share a host, and `render-env.py` refuses to render when two
+apps share one single sign-on secret.
 
 ## Legacy service retirement
 
@@ -1281,16 +1218,9 @@ Do not use blanket `--remove-orphans` as the initial cleanup: it removes service
 absent from the supplied Compose definition, including ones not reviewed for
 retirement. Historical releases retain their own committed Compose definitions.
 
-On September 8, 2026, operator-provided staging output showed both legacy
-containers running alongside healthy current applications at commit
-`979522b4e18eb8dba5b355a03d830b4d7098c677`. The operator confirmed project/service ownership, Traefik enabled and no
-mounts for either legacy container. Filesystem diffs showed changes confined to
-Next.js generated output and image caches. Both were stopped; external
-readiness/page-content smoke passed afterward and both legacy staging hosts
-returned HTTP 404 with `404 page not found`. The operator then confirmed both containers were `exited` with restart policy
-`no`. Final container removal remains pending until the next successful
-staging deployment. This is staging
-evidence, not production state.
+The two staging legacy containers (`web-hurricaneplan`, `web-spicewx`) were stopped
+this way on 8 September 2026; whether any host still holds them is a live fact, so
+run the inventory above before acting.
 
 Retained recovery images:
 

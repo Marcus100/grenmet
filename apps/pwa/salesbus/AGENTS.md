@@ -5,11 +5,13 @@ to `out/`), a Barrels product (ADR-0063, ADR-0073: a Cloudflare Pages PWA, not a
 Docker container). Built on the shared phone-app kit `packages/pwa-kit`: read
 `packages/pwa-kit/AGENTS.md` before changing a shared part. Public address:
 `https://salesbus.barrels.gd`, staging `https://salesbus.staging.barrels.gd`
-(one Pages project per environment). Ready, not live: the Pages projects, custom
-domains and redirect allowlist entries are owner steps (`docs/deployment.md`,
-"Shop Keeper and Salesbus (Cloudflare Pages)").
+(one Pages project per environment). Nothing in the repository deploys it; the
+Pages projects, custom domains and redirect allowlist entries are owner steps,
+and their status is kept in `docs/deployment.md`, "Shop Keeper and Salesbus
+(Cloudflare Pages)".
 Lane spec: `docs/design/salesbus.md` (Plain brand, van-driver ergonomics).
-API: `apps/api/fastapi/src/commerce/AGENTS.md` ("Salesbus MVP").
+API: `apps/api/fastapi/src/salesbus/AGENTS.md` (the module) and
+`apps/api/fastapi/src/commerce/AGENTS.md` ("Salesbus MVP", the rules).
 
 ## What exists (MVP, #2670): online, cash only
 
@@ -37,7 +39,7 @@ API: `apps/api/fastapi/src/commerce/AGENTS.md` ("Salesbus MVP").
 - **Storage: only `sessionStorage`.** Nothing in `localStorage`, IndexedDB, a
   service-worker cache or a URL (`src/components/van-app.test.tsx` proves it).
 - Everything stays static: no server actions, no route handlers, no API logic
-  in the app. Backend logic goes in FastAPI (`src/commerce/`).
+  in the app. Backend logic goes in FastAPI (`src/salesbus/`, shared catalogue reads in `src/commerce/`).
 - Money is whole minor units from the keystroke on (`src/lib/money.ts`).
 - `src/env.ts` is the only place that reads `process.env`. `NEXT_PUBLIC_API_URL`
   is the API origin; unset means "not connected".
