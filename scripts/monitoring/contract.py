@@ -979,6 +979,12 @@ def render_subset(results, *, environment, targets=None):
     return "\n".join(lines)
 
 
+def unconfigured_required(report, required):
+    """Roles that must hold an account for this run but do not (fail closed)."""
+    held = {entry["role"] for entry in report["roles"] if entry["configured"]}
+    return [role for role in required if role not in held]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--environment", choices=sorted(ORIGINS), required=True)
@@ -987,6 +993,11 @@ def main(argv=None):
     parser.add_argument("--checks", type=Path, default=CHECKS)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--contract-sha", default="")
+    parser.add_argument(
+        "--require-roles",
+        default="",
+        help="comma-separated roles that must have an account; an unset one fails",
+    )
     args = parser.parse_args(argv)
     spec = json.loads(args.contract.read_text())
     config = json.loads(args.checks.read_text())
@@ -1000,6 +1011,15 @@ def main(argv=None):
             run_date=datetime.now(UTC).date().isoformat(),
         )
         failed = bool(sweep_failures(report))
+        required = [r for r in args.require_roles.split(",") if r]
+        absent = unconfigured_required(report, required)
+        if absent:
+            failed = True
+            summary += (
+                "\n\nRequired role accounts are not configured (failed): "
+                + ", ".join(absent)
+                + ". Check the staging-contract environment."
+            )
     else:
         results = run_subset(spec, config, origin, transport=urllib_transport)
         summary = render_subset(

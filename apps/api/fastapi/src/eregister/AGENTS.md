@@ -21,6 +21,8 @@
 - Decoding follows B/C1: variable wind (dd 99) is direction 0 with a positive speed (B/C1.10.5.3.2); VV 89 (over 70 km) is 81 900 m (B/C1.4.2.2.2); VV 51 to 55 are unused and rejected. Wet bulb, gust, relative humidity and observer initials are optional entries. `derive.py` works out the dew point, vapour pressure and relative humidity from them, and the station, sea level, QFE and QNH pressures from the barometer reading and the station's fixed amounts (`observations.stations`: `total_correction_hpa`, `qfe_offset_hpa`, `sea_level_offset_hpa`, `qnh_offset_hpa`, read and set through `GET`/`PUT /stations/{station_id}/settings`). A keyed group 3 or 4 wins over the rule and a mismatch warns; 78958 holds the owner-confirmed 0.0, 0.3, 1.0 and 0.1 hPa, other stations start empty.
 
 
+- **Export (#2906):** `GET /eregister/export` (`export.py`, key `eregister.observations.export`, granted to `gms-lead`; 5 a minute per account): QC-accepted observations only, in a date range (at most 366 days), optional station, CSV or JSON, streamed; start and `export_done` audit rows as for wxproducts; no user ids, no `observer_initials`, no free-text entries (notes, remarks, special phenomena, national text, METAR text) and nothing email-shaped. Helpers: `src/utils/export_stream.py`. Tests `tests/test_eregister_export.py`.
+
 ## Register states (`transitions.py`)
 
 | State | Meaning | Accept / reject / reopen | Review | Correct | Sent | Public status |

@@ -362,6 +362,7 @@ export { eregisterCorrectRegisterObservation } from "./eregisterCorrectRegisterO
 export { eregisterCreateRegisterObservation } from "./eregisterCreateRegisterObservation.js";
 export { eregisterEditStation } from "./eregisterEditStation.js";
 export { eregisterEmailRegisterObservation } from "./eregisterEmailRegisterObservation.js";
+export { eregisterExportRegisterObservations } from "./eregisterExportRegisterObservations.js";
 export { eregisterGetRegistryStation } from "./eregisterGetRegistryStation.js";
 export { eregisterGetStationSettings } from "./eregisterGetStationSettings.js";
 export { eregisterListAwcCrosscheck } from "./eregisterListAwcCrosscheck.js";
@@ -986,6 +987,7 @@ export { webhooksOutRotateSecret } from "./webhooksOutRotateSecret.js";
 export { webhooksOutTestEndpoint } from "./webhooksOutTestEndpoint.js";
 export { webhooksOutUpdateEndpoint } from "./webhooksOutUpdateEndpoint.js";
 export { wxproductsCreateTropicalSystem } from "./wxproductsCreateTropicalSystem.js";
+export { wxproductsExportProducts } from "./wxproductsExportProducts.js";
 export { wxproductsGetPublicProduct } from "./wxproductsGetPublicProduct.js";
 export { wxproductsGetPublicTropicalSystem } from "./wxproductsGetPublicTropicalSystem.js";
 export { wxproductsListIssuedProducts } from "./wxproductsListIssuedProducts.js";
