@@ -285,3 +285,109 @@ async def test_an_edit_of_an_anonymised_account_is_refused(db_async):
         )
     await db_async.refresh(user)
     assert user.first_name != "Late"
+
+
+async def test_update_user_refuses_an_anonymised_account(db_async):
+    user = await make_user(db_async)
+    await service.delete_user(session=db_async, user=user)
+    with pytest.raises(AppException) as raised:
+        await service.update_user(
+            session=db_async, db_user=user, user_in=UserUpdate(first_name="Late")
+        )
+    assert raised.value.status_code == 409
+    await db_async.refresh(user)
+    assert user.first_name != "Late"
+
+
+async def test_hr_profile_save_without_a_name_refuses_an_anonymised_account(db_async):
+    # No name or title key: the save used to skip the lock and the refusal (#3457).
+    from src.hr import service as hr_service
+
+    user = await make_user(db_async)
+    await service.delete_user(session=db_async, user=user)
+    with pytest.raises(AppException) as raised:
+        await hr_service.update_profile_for_current_user(
+            session=db_async,
+            current_user=user,
+            payload={"profile": {"phone": "+14735550123"}},
+        )
+    assert raised.value.status_code == 409
+
+
+async def test_hr_profile_save_without_a_name_takes_the_account_lock(
+    db_async, monkeypatch
+):
+    from src.hr import service as hr_service
+
+    locked: list[object] = []
+    real = service._lock_for_edit
+
+    async def spy(session, user):
+        locked.append(user.id)
+        await real(session, user)
+
+    monkeypatch.setattr(service, "_lock_for_edit", spy)
+    user = await make_user(db_async)
+    await hr_service.update_profile_for_current_user(
+        session=db_async,
+        current_user=user,
+        payload={"profile": {"phone": "+14735550123"}},
+    )
+    assert locked == [user.id]
+
+
+async def test_hr_save_for_a_new_user_holds_the_lock_to_the_final_commit(
+    db_async, monkeypatch
+):
+    # A brand-new user has no profile, address or roster row; creating them used to
+    # commit and release the account lock before the save finished (#3457).
+    from src.hr import service as hr_service
+
+    user = await make_user(db_async)
+    events: list[str] = []
+    real_lock = service._lock_for_edit
+    real_commit = db_async.commit
+
+    async def lock_spy(session, target):
+        events.append("lock")
+        await real_lock(session, target)
+
+    async def commit_spy():
+        events.append("commit")
+        await real_commit()
+
+    monkeypatch.setattr(service, "_lock_for_edit", lock_spy)
+    real_read = hr_service.read_profile_for_user
+
+    async def read_spy(**kwargs):
+        events.append("read")
+        return await real_read(**kwargs)
+
+    monkeypatch.setattr(db_async, "commit", commit_spy)
+    monkeypatch.setattr(hr_service, "read_profile_for_user", read_spy)
+    await hr_service.update_profile_for_current_user(
+        session=db_async,
+        current_user=user,
+        payload={
+            "profile": {"phone": "+14735550123"},
+            "address": {"city": "St George's"},
+            "roster_preferences": {},
+        },
+    )
+    assert events.count("lock") == 1
+    assert events[events.index("lock") : events.index("read")] == ["lock", "commit"]
+
+
+def test_edit_routes_declare_the_deleted_account_409():
+    from src.main import app
+
+    spec = app.openapi()
+    for path, method in (
+        ("/api/v1/auth/users/me", "patch"),
+        ("/api/v1/auth/users/me/profile", "patch"),
+        ("/api/v1/auth/users/{user_id}", "patch"),
+        ("/api/v1/hr/profile/me", "patch"),
+    ):
+        responses = spec["paths"][path][method]["responses"]
+        assert "409" in responses, path
+        assert "deleted" in responses["409"]["description"], path
