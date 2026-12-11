@@ -8,9 +8,11 @@ import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/buttons";
 import { ProblemForm } from "@/components/problem-form";
 import { ScanPanel } from "@/components/scan-panel";
 import {
+  clockIn,
   completeVisit,
   loadToday,
   reportProblem,
+  shiftIsOn,
   startVisit,
   type TodayData,
 } from "@/lib/cleaner-api";
@@ -72,6 +74,41 @@ function reportableAreas(data: TodayData) {
   return data.shifts.flatMap((shift) => shift.areas);
 }
 
+/** A shift's clock-in: a live region that is always mounted, the button and any refusal. */
+function ClockInRow(props: {
+  readonly clockedIn: boolean;
+  readonly disabled: boolean;
+  readonly onClockIn: () => void;
+  readonly open: boolean;
+  readonly pending: boolean;
+  readonly problem: Problem | null;
+  readonly shiftName: string;
+}) {
+  return (
+    <>
+      <p className="text-lg font-semibold" role="status">
+        {props.clockedIn ? "You are clocked in." : null}
+      </p>
+      {!props.clockedIn && props.open ? (
+        <button
+          aria-label={`Clock in, ${props.shiftName}`}
+          className={PRIMARY_BUTTON}
+          disabled={props.disabled}
+          onClick={props.onClockIn}
+          type="button"
+        >
+          {props.pending ? "Clocking in…" : "Clock in"}
+        </button>
+      ) : null}
+      {props.problem ? (
+        <p className="text-pwa-bad text-lg" role="alert">
+          {problemMessage(props.problem)}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 /**
  * Today: the signed-in cleaner's shifts and areas, scanning an area's label to
  * record a visit, and reporting a problem. Online only; nothing is stored on the
@@ -90,7 +127,16 @@ export function TodayTab(props: {
   const [doneId, setDoneId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [actionProblem, setActionProblem] = useState<Problem | null>(null);
+  const [clockedIn, setClockedIn] = useState<ReadonlySet<string>>(new Set());
+  const [clockingId, setClockingId] = useState<string | null>(null);
+  const [clockProblem, setClockProblem] = useState<{
+    readonly shiftId: string;
+    readonly problem: Problem;
+  } | null>(null);
   const busy = useRef(false);
+  // One key per shift until the server has answered, so a retry after a lost
+  // answer returns the same record. Memory only: nothing is stored on the phone.
+  const clockKeys = useRef(new Map<string, string>());
 
   const refresh = useCallback(async () => {
     const outcome = await loadToday(session, clock ? clock() : new Date());
@@ -130,6 +176,39 @@ export function TodayTab(props: {
     if (outcome.problem.kind === "visit-open") {
       await refresh();
     }
+  }
+
+  async function onClockIn(shiftId: string) {
+    if (busy.current) {
+      return;
+    }
+    // The key first: if it cannot be made, nothing is left marked busy.
+    let key = clockKeys.current.get(shiftId);
+    if (key === undefined) {
+      key = crypto.randomUUID();
+      clockKeys.current.set(shiftId, key);
+    }
+    busy.current = true;
+    setClockingId(shiftId);
+    setNotice(null);
+    setClockProblem(null);
+    const outcome = await clockIn(
+      session,
+      shiftId,
+      key,
+      clock ? clock() : new Date()
+    );
+    busy.current = false;
+    setClockingId(null);
+    if (outcome.ok || outcome.problem.kind === "already-clocked-in") {
+      clockKeys.current.delete(shiftId);
+      setClockedIn((previous) => new Set(previous).add(shiftId));
+      return;
+    }
+    if (outcome.problem.kind === "clock-in-closed") {
+      clockKeys.current.delete(shiftId);
+    }
+    setClockProblem({ shiftId, problem: outcome.problem });
   }
 
   async function markDone(visit: CleanerVisit) {
@@ -255,6 +334,19 @@ export function TodayTab(props: {
                 </p>
                 {shift.note ? <p className="text-base">{shift.note}</p> : null}
               </div>
+              <ClockInRow
+                clockedIn={clockedIn.has(shift.id)}
+                disabled={clockingId !== null}
+                onClockIn={() => void onClockIn(shift.id)}
+                open={shiftIsOn(shift, clock ? clock() : new Date())}
+                pending={clockingId === shift.id}
+                problem={
+                  clockProblem?.shiftId === shift.id
+                    ? clockProblem.problem
+                    : null
+                }
+                shiftName={shift.shiftName}
+              />
               <ul className="flex flex-col gap-2">
                 {shift.areas.map((area) => {
                   const visit = visitFor(load.data.visits, shift, area.id);

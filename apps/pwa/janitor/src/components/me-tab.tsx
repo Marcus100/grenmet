@@ -51,8 +51,8 @@ export function MeTab({
           <dd className="font-semibold break-all">{person.email}</dd>
         </div>
       </dl>
-      {/* TODO(#2892): show clock-in once cleaners have a janitorial clock-in;
-          the HR clock refuses people with no HR employment and roster. */}
+      {/* No clock-in here: the HR clock refuses people with no HR employment.
+          Cleaners clock in on their shift in the Today tab. */}
       <SharedMeTab
         clock={false}
         outbox={outbox}

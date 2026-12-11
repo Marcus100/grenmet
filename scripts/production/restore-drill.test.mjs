@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -807,5 +808,48 @@ test("the workflow schedules an oldest-set drill and keeps newest as the default
   }
   if (!workflow.includes('--pick "$DRILL_PICK"')) {
     fail("the pick is not passed to the drill");
+  }
+});
+
+test("an image outside the pinned allowlist is refused before any docker command", () => {
+  const work = mkdtempSync(join(tmpdir(), "drill-image-"));
+  try {
+    const bin = join(work, "bin");
+    mkdirSync(bin);
+    writeFileSync(
+      join(bin, "docker"),
+      `#!/bin/sh\necho ran >> "${join(work, "docker.log")}"\n`
+    );
+    chmodSync(join(bin, "docker"), 0o755);
+    for (const image of [
+      "postgres:18",
+      "evil/postgres:18",
+      `postgres:18@sha256:${"0".repeat(64)}`,
+      "postgres:18 --privileged",
+    ]) {
+      const run = spawnSync(
+        "python3",
+        [
+          "scripts/production/restore-drill.py",
+          "production",
+          "--heads",
+          "x",
+          "--image",
+          image,
+        ],
+        {
+          encoding: "utf8",
+          env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+        }
+      );
+      if (run.status === 0 || !run.stderr.includes("--image")) {
+        fail(`accepted ${image}`);
+      }
+    }
+    if (existsSync(join(work, "docker.log"))) {
+      fail("docker ran for a refused image");
+    }
+  } finally {
+    rmSync(work, { recursive: true, force: true });
   }
 });

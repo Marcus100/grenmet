@@ -329,6 +329,18 @@ export type {
   AuthAdminListRolesStatus422,
 } from "./AuthAdminListRoles.js";
 export type {
+  AuthAdminReadDateOfBirthOptions,
+  AuthAdminReadDateOfBirthPath,
+  AuthAdminReadDateOfBirthResponse,
+  AuthAdminReadDateOfBirthResponses,
+  AuthAdminReadDateOfBirthStatus200,
+  AuthAdminReadDateOfBirthStatus401,
+  AuthAdminReadDateOfBirthStatus403,
+  AuthAdminReadDateOfBirthStatus404,
+  AuthAdminReadDateOfBirthStatus422,
+  AuthAdminReadDateOfBirthStatus429,
+} from "./AuthAdminReadDateOfBirth.js";
+export type {
   AuthAdminReadPersonOptions,
   AuthAdminReadPersonPath,
   AuthAdminReadPersonResponse,
@@ -385,6 +397,19 @@ export type {
   AuthAdminRevokeRoleLinkStatus404,
   AuthAdminRevokeRoleLinkStatus422,
 } from "./AuthAdminRevokeRoleLink.js";
+export type {
+  AuthAdminSetDateOfBirthBody,
+  AuthAdminSetDateOfBirthOptions,
+  AuthAdminSetDateOfBirthPath,
+  AuthAdminSetDateOfBirthResponse,
+  AuthAdminSetDateOfBirthResponses,
+  AuthAdminSetDateOfBirthStatus200,
+  AuthAdminSetDateOfBirthStatus401,
+  AuthAdminSetDateOfBirthStatus403,
+  AuthAdminSetDateOfBirthStatus404,
+  AuthAdminSetDateOfBirthStatus422,
+  AuthAdminSetDateOfBirthStatus429,
+} from "./AuthAdminSetDateOfBirth.js";
 export type {
   AuthAdminUpdateRoleBody,
   AuthAdminUpdateRoleOptions,
@@ -4783,6 +4808,8 @@ export { dataFormat } from "./DataFormat.js";
 export type { DataParameter } from "./DataParameter.js";
 export { dataParameter } from "./DataParameter.js";
 export type { DataRequestCreate } from "./DataRequestCreate.js";
+export type { DateOfBirthStaffSet } from "./DateOfBirthStaffSet.js";
+export type { DateOfBirthStaffView } from "./DateOfBirthStaffView.js";
 export type { DeductionCategory } from "./DeductionCategory.js";
 export { deductionCategory } from "./DeductionCategory.js";
 export type { DeductionKind } from "./DeductionKind.js";

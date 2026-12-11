@@ -353,6 +353,28 @@
         }
       }
     },
+    "_productionComment": "production: the only sweep production gets (#2927). A short allowlist of reviewed read-only GETs, called anonymously and as the listed roles only. Production runs no app sessions (the Events sign-in grants a role and an app connection), no staff or admin role, and never a path outside this list. Every path must also be in approved; test_contract.py checks it.",
+    "production": {
+      "roles": ["member"],
+      "paths": [
+        "/api/cap/alerts",
+        "/api/cap/latest-active",
+        "/api/v1/auth/access/me",
+        "/api/v1/auth/users/me",
+        "/api/v1/billing/public/plans/bookings",
+        "/api/v1/bookings/me/bookings",
+        "/api/v1/bookings/me/organisations",
+        "/api/v1/commerce/me/organisations",
+        "/api/v1/hr/me/organisations",
+        "/api/v1/notifications/unread-count",
+        "/api/v1/organisations/mine",
+        "/api/v1/push/vapid-public-key",
+        "/api/v1/utils/ready/",
+        "/api/v1/wxproducts/public/forecast",
+        "/api/v1/wxproducts/public/issued-products",
+        "/api/v1/wxproducts/public/products"
+      ]
+    },
     "roleScope": {
       "admin": [
         "/api/v1/auth/admin/organisations",
