@@ -26,7 +26,7 @@ vi.mock("next/navigation", () => ({
   notFound: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
   }),
-  permanentRedirect: vi.fn((path: string) => {
+  redirect: vi.fn((path: string) => {
     throw new Error(`NEXT_REDIRECT ${path}`);
   }),
 }));
@@ -80,6 +80,16 @@ beforeEach(() => {
 });
 
 describe("/[slug]", () => {
+  it("does not redirect to a value that is not a business slug", async () => {
+    vi.mocked(getStorefront).mockResolvedValue({
+      ...storefront,
+      slug: "//evil.example",
+    });
+    await expect(BusinessBookingPage(params("old-spa"))).rejects.toThrow(
+      "NEXT_NOT_FOUND"
+    );
+  });
+
   it("redirects a released address to the business's new one, keeping the query", async () => {
     vi.mocked(getStorefront).mockResolvedValue(storefront);
     await expect(

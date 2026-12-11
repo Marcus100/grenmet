@@ -8,7 +8,7 @@ import { FunnelEvent } from "@barrelsgd/ui/components/funnel-event";
 import { JsonLd } from "@barrelsgd/ui/components/json-ld";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import type { Metadata } from "next";
-import { notFound, permanentRedirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { BookingLink } from "@/components/booking-link";
 import { CoverPhoto } from "@/components/cover-photo";
@@ -58,9 +58,16 @@ function redirectIfMoved(
   requested: string,
   query: Record<string, string | string[] | undefined>
 ): void {
-  if (current !== requested) {
-    permanentRedirect(movedPath(current, query));
+  if (current === requested) {
+    return;
   }
+  // Never build a path from a value that is not a business slug.
+  if (!isBusinessSlug(current)) {
+    notFound();
+  }
+  // Temporary (307), not 308: the hold ends and the address can be reclaimed or
+  // taken, so a browser or CDN must not remember where it led.
+  redirect(movedPath(current, query));
 }
 
 /** `/<new slug>` with the query the visitor arrived with (`?service=`, `?day=`). */

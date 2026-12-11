@@ -12,7 +12,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 from sqlalchemy import ColumnElement, delete, func, null, or_, select
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -250,12 +250,51 @@ async def _require_address_not_held(
     business that released it may take it back, which ends the hold; an expired row is
     dropped."""
     held = await session.get(HeldAddress, slug)
-    if held is None:
-        return
-    if held.held_until > now and held.organisation_id != organisation_id:
-        raise BookingConflictError("That booking address is already in use")
-    await session.delete(held)
+    if held is not None:
+        if held.held_until > now and held.organisation_id != organisation_id:
+            raise BookingConflictError("That booking address is already in use")
+        await session.delete(held)
+    await _drop_expired_holds(session, organisation_id=organisation_id, now=now)
     await session.flush()
+
+
+MAX_HELD_ADDRESSES = 5
+
+
+async def _drop_expired_holds(
+    session: AsyncSession, *, organisation_id: str, now: datetime
+) -> None:
+    """Forget the organisation's expired holds, so a released address is not linked to
+    the organisation for longer than the hold."""
+    await session.execute(
+        delete(HeldAddress).where(
+            HeldAddress.organisation_id == organisation_id,
+            HeldAddress.held_until <= now,
+        )
+    )
+
+
+async def _require_hold_room(
+    session: AsyncSession, *, organisation_id: str, slug: str, now: datetime
+) -> None:
+    """409 when the business already holds ``MAX_HELD_ADDRESSES`` live released
+    addresses (other than ``slug``, whose hold a re-release only restarts)."""
+    await _drop_expired_holds(session, organisation_id=organisation_id, now=now)
+    live = await session.scalar(
+        select(func.count())
+        .select_from(HeldAddress)
+        .where(
+            HeldAddress.organisation_id == organisation_id,
+            HeldAddress.held_until > now,
+            HeldAddress.slug != slug,
+        )
+    )
+    if (live or 0) >= MAX_HELD_ADDRESSES:
+        raise BookingConflictError(
+            f"This business already holds {MAX_HELD_ADDRESSES} released booking "
+            "addresses. Wait for a hold to end (90 days) before changing the "
+            "address again"
+        )
 
 
 async def _hold_released_address(
@@ -265,19 +304,23 @@ async def _hold_released_address(
     links with the business's current page (``get_storefront_profile``)."""
     held_until = now + timedelta(days=ADDRESS_HOLD_DAYS)
     held = await session.get(HeldAddress, slug)
-    if held is None:
-        session.add(
-            HeldAddress(
-                slug=slug,
-                organisation_id=organisation_id,
-                held_until=held_until,
-                created_at=now,
-            )
-        )
-    else:
+    if held is not None:
         held.organisation_id = organisation_id
         held.held_until = held_until
         held.created_at = now
+        return
+    try:
+        async with session.begin_nested():
+            session.add(
+                HeldAddress(
+                    slug=slug,
+                    organisation_id=organisation_id,
+                    held_until=held_until,
+                    created_at=now,
+                )
+            )
+    except IntegrityError as error:
+        raise BookingConflictError("That booking address is already in use") from error
 
 
 async def upsert_profile(
@@ -329,6 +372,10 @@ async def upsert_profile(
         session.add(profile)
     else:
         released = profile.public_slug
+        if released != payload.public_slug:
+            await _require_hold_room(
+                session, organisation_id=organisation_id, slug=released, now=now
+            )
         for key, value in values.items():
             setattr(profile, key, value)
         if released != profile.public_slug:

@@ -134,3 +134,49 @@ async def test_a_sign_up_name_skips_a_held_address(
     studio = await _studio(db_async, async_client)
     await _move(async_client, studio, _new_slug())
     assert await public_slug_for(db_async, studio.slug) != studio.slug
+
+
+async def test_a_business_holds_at_most_five_released_addresses(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    for _ in range(5):
+        assert (await _move(async_client, studio, _new_slug())).status_code == 200
+    refused = await _move(async_client, studio, _new_slug())
+    assert refused.status_code == 409, refused.text
+    assert "5 released booking addresses" in refused.text
+    # Nothing changed: the studio keeps its current address.
+    # An expired hold frees a place.
+    await db_async.execute(
+        update(HeldAddress)
+        .where(HeldAddress.organisation_id == studio.org_id)
+        .values(held_until=utc_now() - timedelta(minutes=1))
+    )
+    await db_async.commit()
+    assert (await _move(async_client, studio, _new_slug())).status_code == 200
+
+
+async def test_releasing_the_same_address_again_does_not_count_twice(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    for _ in range(4):
+        await _move(async_client, studio, _new_slug())
+    # Back to the original and away again: its hold restarts, the count stays 5.
+    await _move(async_client, studio, studio.slug)
+    assert (await _move(async_client, studio, _new_slug())).status_code == 200
+
+
+async def test_expired_holds_of_the_organisation_are_deleted_on_a_move(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    await _move(async_client, studio, _new_slug())
+    await db_async.execute(
+        update(HeldAddress)
+        .where(HeldAddress.slug == studio.slug)
+        .values(held_until=utc_now() - timedelta(minutes=1))
+    )
+    await db_async.commit()
+    await _move(async_client, studio, _new_slug())
+    assert await db_async.get(HeldAddress, studio.slug) is None
