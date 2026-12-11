@@ -11,16 +11,18 @@ http_request_cache_settings phase and keeps every other rule as it is.
     python3 scripts/production/cloudflare-cache-rules.py --environment staging --apply    # change
     python3 scripts/production/cloudflare-cache-rules.py --environment staging --remove --apply
 
-Rules run in order and a later match wins, so the four rules are:
+Rules run in order and a later match wins, so the five rules are:
   1. every host of the environment: do not cache (Cloudflare would otherwise cache
      some file extensions, PDFs and spreadsheets included, on any host);
   2. public hosts: /_next/static/ and static asset extensions may be cached, but
      only when the origin's Cache-Control says so (no header: not cached, not
      even with Cloudflare's default TTLs), with Cache Deception Armor;
-  3. bypass again for the API and staff hosts, any /api/ path, /desk and /auth/ paths, and any request
+  3. /sw.js on the phone-app hosts (cloudflare-hosts.json `phoneApps`) is never cached, so a new
+     service worker reaches phones at once (the apps also send `no-cache` for it in `_headers`);
+  4. bypass again for the API and staff hosts, any /api/ path, /desk and /auth/ paths, and any request
      carrying a session cookie (every app's cookie ends in `_session`, plus the
      CMS's `payload-token`);
-  4. the reviewed storm exception (owner decision 2026-11-15): signed-out GET
+  5. the reviewed storm exception (owner decision 2026-11-15): signed-out GET
      requests for the public weather feeds in STORM_PATHS may be cached again,
      only when the origin's Cache-Control says so (each handler sends
      s-maxage=60 or less); never with a session cookie, an Authorization header
@@ -46,6 +48,7 @@ def _sibling(name):
 _rules = _sibling("cloudflare_rulesets")
 PRIVATE_HOSTS, PUBLIC_HOSTS = _rules.PRIVATE_HOSTS, _rules.PUBLIC_HOSTS
 base_domain, host_set, sync = _rules.base_domain, _rules.host_set, _rules.sync
+phone_app_hosts = _rules.phone_app_hosts
 
 PHASE = "http_request_cache_settings"
 # Every app's session cookie is `<app>_session` (also `_session_sso` and
@@ -69,7 +72,9 @@ STORM_PATHS = (
     # the same URL and Cloudflare ignores Vary, so caching /alerts could hand a
     # payload to every visitor (review of #1514).
     ("weather", ("/api/alerts/rss", "/api/alerts/geojson"), ("/api/satellite/",)),
-    ("api", (), ("/api/cap/", "/api/v1/wxwatch/public/")),
+    # The flight board (#3570): public, the same for everyone, s-maxage=120 with
+    # stale-while-revalidate=300 from the origin. The query (airport) stays in the cache key.
+    ("api", ("/api/v1/flights/board",), ("/api/cap/", "/api/v1/wxwatch/public/")),
 )
 # A request carrying any of these headers is never served from or stored in the cache.
 STORM_BYPASS_HEADERS = ("authorization", "origin", "rsc", "next-router-prefetch", "next-router-state-tree")
@@ -103,6 +108,7 @@ def rules(environment):
         f'starts_with(http.request.uri.path, "{path}")' for path in STAFF_PATHS
     )
     ref = f"grenmet-{environment}"
+    phone = host_set(phone_app_hosts(), domain)
     return [
         {
             "ref": f"{ref}-default-no-cache",
@@ -127,6 +133,14 @@ def rules(environment):
                 "browser_ttl": {"mode": "bypass_by_default"},
                 "cache_key": {"cache_deception_armor": True},
             },
+            "enabled": True,
+        },
+        {
+            "ref": f"{ref}-service-worker",
+            "description": f"GrenMet {environment}: /sw.js on the phone-app hosts is never cached",
+            "expression": f'(http.host in {phone} and http.request.uri.path eq "/sw.js")',
+            "action": "set_cache_settings",
+            "action_parameters": {"cache": False},
             "enabled": True,
         },
         {
@@ -165,18 +179,19 @@ def main(argv):
     parser.add_argument("--apply", action="store_true", help="write the rules (default: print the plan)")
     parser.add_argument("--remove", action="store_true", help="rollback: delete this environment's rules")
     parser.add_argument("--print", action="store_true", help="print this environment's rules as JSON and exit")
+    parser.add_argument("--live-file", help="plan against a saved copy of the zone's rules; reads no API, writes nothing")
     args = parser.parse_args(argv)
 
     managed = [] if args.remove else rules(args.environment)
     if args.print:
         print(json.dumps(managed, indent=2))
         return 0
-    return sync(PHASE, args.environment, managed, args.apply, "cache rules", 10)
+    return sync(PHASE, args.environment, managed, args.apply, "cache rules", 10, live_file=args.live_file)
 
 
 if __name__ == "__main__":
     try:
         sys.exit(main(sys.argv[1:]))
-    except (ValueError, OSError, RuntimeError, KeyError) as error:
+    except (ValueError, TypeError, OSError, RuntimeError, KeyError) as error:
         print(f"Cache rules refused: {error}", file=sys.stderr)
         sys.exit(1)

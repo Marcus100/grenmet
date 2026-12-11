@@ -589,3 +589,24 @@ None is user-facing and long-running. Long work belongs in the worker.
 - **Staging basic auth** makes every staging request carry an `Authorization`
   header, so Cloudflare never caches anything on staging; cache hits can only be
   shown on production.
+
+## Redirect rules, /sw.js and the flight board as code (#2941)
+
+- **Redirect Rules** (babydoll, www to the apex, unbuilt and unknown hosts) are now
+  written by `scripts/production/cloudflare-redirect-rules.py`. It adopts the
+  dashboard-made rules of the same description (or a babydoll redirect) in place,
+  keeps every other rule where it is, and is idempotent. The unknown-hosts allowlist
+  is generated: the Traefik routers in `cloudflare_rulesets.py` plus
+  `scripts/production/cloudflare-hosts.json` (the 47 hosts of 11 Dec 2026, janitor on
+  staging only). Add a launching host to one of those two places, not to the dashboard.
+- **Plan without a token:** `--live-file zone.json` (a saved copy of the zone's
+  rules) prints what would change and can never write; without it the plan reads the
+  zone with GET only. Writing needs `--apply` and is the owner's re-run.
+- **Cache rules** gained `grenmet-<env>-service-worker` (`/sw.js` on the phone-app
+  hosts is never cached) and the flight board `/api/v1/flights/board` on the API
+  host joined the signed-out, origin-decides storm exception (#3570 sends
+  `s-maxage=120, stale-while-revalidate=300`). Both environments now use all 10 of the
+  free plan's cache rules: remove a dashboard `/sw.js` rule before applying.
+- The expressions above were read from this document, not the live zone. The first
+  plan against a saved copy of the live rules shows every field that differs; review
+  it before `--apply`.
