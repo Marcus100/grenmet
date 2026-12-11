@@ -339,7 +339,7 @@ async def test_cookie_staff_gate_uses_session_evidence(
     user = await make_user(db_async, superuser=True)
     _, codes = await enrol(db_async, user)
     authenticated = (await login(async_client, user, codes[0])).json()
-    old, old_secret = await service.create_session(session=db_async, user=user)
+    _old, old_secret = await service.create_session(session=db_async, user=user)
     monkeypatch.setattr(auth_settings, "AUTH_PRIVILEGED_MFA_MODE", "enforce")
     headers = {"Cookie": f"{auth_settings.BROWSER_SESSION_COOKIE_NAME}={old_secret}"}
     assert (
@@ -382,8 +382,8 @@ async def test_primary_code_waits_for_enrolled_factor_then_is_consumed(
     )
     monkeypatch.setattr(app_service.email_settings, "SMTP_HOST", "localhost")
     monkeypatch.setattr(app_service, "new_code", lambda: "123456")
-    monkeypatch.setattr(app_service, "send_email", lambda **kwargs: None)
-    monkeypatch.setattr(otp, "send_code", lambda **kwargs: None)
+    monkeypatch.setattr(app_service, "send_email", lambda **_kwargs: None)
+    monkeypatch.setattr(otp, "send_code", lambda **_kwargs: None)
     user = await make_user(db_async, superuser=True)
     user.email_verified_at = utc_now()
     user.phone_e164 = "+14734401234"
@@ -435,8 +435,8 @@ async def test_concurrent_primary_code_submission_has_one_winner(
     )
     monkeypatch.setattr(app_service.email_settings, "SMTP_HOST", "localhost")
     monkeypatch.setattr(app_service, "new_code", lambda: "123456")
-    monkeypatch.setattr(app_service, "send_email", lambda **kwargs: None)
-    monkeypatch.setattr(otp, "send_code", lambda **kwargs: None)
+    monkeypatch.setattr(app_service, "send_email", lambda **_kwargs: None)
+    monkeypatch.setattr(otp, "send_code", lambda **_kwargs: None)
     user = await make_user(db_async, superuser=True)
     user.email_verified_at = utc_now()
     user.phone_e164 = "+14734401234"

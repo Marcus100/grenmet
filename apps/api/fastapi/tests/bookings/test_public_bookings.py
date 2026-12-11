@@ -644,7 +644,7 @@ async def _booked(
 async def test_get_booking_by_token(
     db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:
-    studio, receipt, _ = await _booked(db_async, async_client)
+    _studio, receipt, _ = await _booked(db_async, async_client)
     token = receipt["manage_token"]
     response = await async_client.get(f"{API}/public/bookings/{token}")
     assert response.status_code == 200
@@ -697,7 +697,7 @@ async def test_cancel_inside_the_cutoff_is_409(
     async_client: httpx.AsyncClient,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    studio, receipt, _ = await _booked(db_async, async_client, cancel_cutoff_hours=24)
+    _studio, receipt, _ = await _booked(db_async, async_client, cancel_cutoff_hours=24)
     starts_at = datetime.fromisoformat(receipt["booking"]["starts_at"]).replace(
         tzinfo=None
     )

@@ -692,7 +692,7 @@ async def test_cancel_goes_out_past_a_mismatch_and_is_audited(
     monkeypatch.setattr(
         xsd,
         "cap_schema_errors",
-        lambda xml: ["line 2: element 'forced': this is a forced test mismatch"],
+        lambda _xml: ["line 2: element 'forced': this is a forced test mismatch"],
     )
 
     cancelled = await cap_service.cancel_alert(
@@ -859,7 +859,7 @@ async def test_a_failing_mismatch_notice_still_cancels_and_audits(
     monkeypatch.setattr(
         xsd,
         "cap_schema_errors",
-        lambda xml: ["line 2: element 'forced': this is a forced test mismatch"],
+        lambda _xml: ["line 2: element 'forced': this is a forced test mismatch"],
     )
 
     cancelled = await cap_service.cancel_alert(

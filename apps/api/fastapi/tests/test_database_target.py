@@ -8,6 +8,7 @@ from tests.database_target import (
     configure_database,
     database_target,
     require_owned_database,
+    require_throwaway_target,
 )
 
 
@@ -50,3 +51,35 @@ class DatabaseTargetTests(unittest.TestCase):
                 pytest.raises(ValueError, match="Invalid test"),
             ):
                 database_target(base, run, worker)
+
+
+class WriteFuzzTargetTests(unittest.TestCase):
+    def _call(self, **overrides: str | None) -> None:
+        env = {"POSTGRES_DB": "app"}
+        owned = configure_database(env)
+        values = {
+            "host": "localhost",
+            "name": owned,
+            "deployment": "local",
+            **overrides,
+        }
+        require_throwaway_target(env, **values)
+
+    def test_accepts_the_runs_own_loopback_database(self):
+        self._call()
+        self._call(host="127.0.0.1", deployment="test")
+
+    def test_refuses_a_shared_database_name(self):
+        for name in ("app", "app_staging", "postgres", "", None):
+            with self.subTest(name=name), pytest.raises(RuntimeError):
+                self._call(name=name)
+
+    def test_refuses_a_remote_or_unset_host(self):
+        for host in ("db.staging.internal", "10.0.0.5", "", None):
+            with self.subTest(host=host), pytest.raises(RuntimeError):
+                self._call(host=host)
+
+    def test_refuses_staging_production_and_unset(self):
+        for deployment in ("staging", "production", "", None):
+            with self.subTest(deployment=deployment), pytest.raises(RuntimeError):
+                self._call(deployment=deployment)

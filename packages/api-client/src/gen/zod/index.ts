@@ -10368,6 +10368,18 @@ export {
   opslogUpdateLogStatus409Schema,
   opslogUpdateLogStatus422Schema,
 } from "./opslogUpdateLogSchema.js";
+export { opsPictureSchema } from "./opsPictureSchema.js";
+export {
+  opspictureGetPictureErrorSchema,
+  opspictureGetPictureHeadersSchema,
+  opspictureGetPictureHeaderXBarrelsOrganisationSchema,
+  opspictureGetPictureResponseSchema,
+  opspictureGetPictureStatus200Schema,
+  opspictureGetPictureStatus400Schema,
+  opspictureGetPictureStatus401Schema,
+  opspictureGetPictureStatus403Schema,
+  opspictureGetPictureStatus422Schema,
+} from "./opspictureGetPictureSchema.js";
 export { orderCreateSchema } from "./orderCreateSchema.js";
 export { orderItemInputSchema } from "./orderItemInputSchema.js";
 export { orderPublicPropertiesStatusEnumSchema } from "./orderPublicPropertiesStatusEnumSchema.js";
@@ -11335,6 +11347,8 @@ export { phenomenonSchema } from "./phenomenonSchema.js";
 export { photoAttachSchema } from "./photoAttachSchema.js";
 export { photoLinkSchema } from "./photoLinkSchema.js";
 export { photoUploadSetupSchema } from "./photoUploadSetupSchema.js";
+export { pictureItemPublicSchema } from "./pictureItemPublicSchema.js";
+export { pictureSectionSchema } from "./pictureSectionSchema.js";
 export { plansPublicSchema } from "./plansPublicSchema.js";
 export { platformMemberAddSchema } from "./platformMemberAddSchema.js";
 export { platformMemberRemoveSchema } from "./platformMemberRemoveSchema.js";

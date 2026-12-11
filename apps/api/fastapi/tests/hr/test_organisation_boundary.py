@@ -199,7 +199,7 @@ async def test_all_scope_stays_inside_organisation(db_async: AsyncSession):
 async def test_department_grant_may_target_another_unit_but_not_another_org(
     db_async: AsyncSession,
 ):
-    actor, employee, outsider, gaa, other, _, role, grant = await setup_pair(db_async)
+    actor, employee, _outsider, gaa, other, _, _role, grant = await setup_pair(db_async)
     grant.scope = RoleAssignmentScope.DEPARTMENT
     grant.department_id = gaa.id
     await db_async.commit()

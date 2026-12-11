@@ -54,7 +54,7 @@ class FakeStore(StorageService):
     def head_object(self, key: str) -> dict[str, Any] | None:
         return self.objects.get(key)
 
-    def get_object(self, key: str) -> bytes:
+    def get_object(self, _key: str) -> bytes:
         # Metadata-stripped purposes read the object: a real, tiny PNG is enough.
         buffer = io.BytesIO()
         Image.new("RGB", (8, 8), (10, 20, 30)).save(buffer, "PNG")

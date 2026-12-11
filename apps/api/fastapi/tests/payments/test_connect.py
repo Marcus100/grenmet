@@ -1203,7 +1203,7 @@ async def test_a_slow_stripe_read_never_overwrites_a_newer_webhook_state(
     assert row.charges_enabled is True
 
     class SlowRead:
-        async def retrieve_connected_account(self, account_id: str) -> dict[str, Any]:
+        async def retrieve_connected_account(self, _account_id: str) -> dict[str, Any]:
             # A webhook lands while the read is in flight.
             async with async_session_factory() as other:
                 newer = await accounts._row(other, org.id)

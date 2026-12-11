@@ -116,7 +116,7 @@ async def test_owner_demoted_during_lock_wait_cannot_demote_another_owner(
 async def test_owner_demoted_during_lock_wait_cannot_promote_to_owner(
     db_async: AsyncSession,
 ):
-    a, b, _, org = await _three_owners(db_async)
+    a, _b, _, org = await _three_owners(db_async)
     member = await make_user(db_async)
     await _add_member(db_async, org.id, member.id)
     stale = await _context(db_async, a, org)
@@ -161,7 +161,7 @@ async def test_admin_still_active_after_lock_wait_can_remove_a_member(
     db_async: AsyncSession,
 ):
     """Positive control: the re-read refuses only a stale actor, not every waiter."""
-    a, b, c, org = await _three_owners(db_async)
+    _a, _b, c, org = await _three_owners(db_async)
     admin = await make_user(db_async)
     await _add_member(db_async, org.id, admin.id, role=MembershipRole.ADMIN)
     member = await make_user(db_async)

@@ -80,7 +80,7 @@ async def test_issue_cancel_and_expiry_each_publish_one_event(
 
 
 @pytest.mark.asyncio
-async def test_without_a_consumer_no_row_is_written(
+async def test_only_the_real_consumers_get_a_row(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
     monkeypatch: pytest.MonkeyPatch,
@@ -96,11 +96,16 @@ async def test_without_a_consumer_no_row_is_written(
     assert checked.status_code == 200, checked.text
     issued = await async_client.post(f"{url}/issue", headers=world.h(world.forecaster))
     assert issued.status_code == 200, issued.text
-    assert live.routes_for("aviationmet.aerodrome_warning_issued") == ()
+    assert [
+        r.consumer for r in live.routes_for("aviationmet.aerodrome_warning_issued")
+    ] == ["opspicture"]
     every = await db_async.scalars(
         select(outbox.Outbox).where(outbox.Outbox.topic.like("event:%aviationmet.%"))
     )
-    assert [r for r in every if r.payload["data"]["warning_id"] == shown["id"]] == []
+    mine = [r for r in every if r.payload["data"]["warning_id"] == shown["id"]]
+    assert [r.topic for r in mine] == [
+        "event:opspicture:aviationmet.aerodrome_warning_issued"
+    ]
     logged = await db_async.scalar(
         select(func.count())
         .select_from(Transmission)

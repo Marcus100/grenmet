@@ -36,7 +36,7 @@ from tests.hr.test_exchange_service import _payload, roster_for_exchange
 async def test_saved_draft_edits_then_submits_with_resolved_signed_snapshot(
     db_async: AsyncSession,
 ):
-    requester, counterpart, manager, dept, rows = await setup_exchange(db_async)
+    requester, counterpart, _manager, dept, _rows = await setup_exchange(db_async)
     payload = _payload(counterpart.id, dept.id).model_copy(
         update={"as_draft": True, "reason": "Original"}
     )
@@ -159,7 +159,7 @@ async def test_mandatory_agreement_approval_changes_roster_once_and_cancellation
 async def test_unapproved_requests_never_change_roster(
     db_async: AsyncSession, decision
 ):
-    requester, counterpart, manager, dept, rows = await setup_exchange(db_async)
+    requester, counterpart, _manager, dept, rows = await setup_exchange(db_async)
     request = await service.create_shift_swap_request(
         session=db_async,
         current_user=requester,
@@ -191,7 +191,7 @@ async def test_changed_roster_blocks_final_approval(db_async: AsyncSession):
 
 
 async def test_draft_scope_self_and_work_conflicts(db_async: AsyncSession):
-    requester, counterpart, manager, dept, rows = await setup_exchange(db_async)
+    requester, counterpart, _manager, dept, rows = await setup_exchange(db_async)
     payload = _payload(requester.id, dept.id).model_copy(update={"as_draft": True})
     with pytest.raises(HRValidationError, match="another employee"):
         await service.create_shift_swap_request(
@@ -225,7 +225,7 @@ async def test_draft_scope_self_and_work_conflicts(db_async: AsyncSession):
 
 
 async def test_preview_resolves_names_and_creates_no_records(db_async: AsyncSession):
-    requester, counterpart, manager, dept, rows = await setup_exchange(db_async)
+    requester, counterpart, _manager, dept, _rows = await setup_exchange(db_async)
     before = await db_async.scalar(select(func.count()).select_from(ShiftSwapRequest))
     pdf = await service.preview_shift_swap_pdf(
         session=db_async,
@@ -330,7 +330,7 @@ async def test_preview_http_requires_real_authenticated_scoped_actor(
 ):
     from tests.utils.user import user_authentication_headers_async
 
-    requester, counterpart, manager, dept, rows = await setup_exchange(db_async)
+    requester, counterpart, _manager, dept, _rows = await setup_exchange(db_async)
     payload = _payload(counterpart.id, dept.id).model_dump(mode="json")
     path = "/api/v1/hr/shift-swaps/preview-pdf"
     assert (await async_client.post(path, json=payload)).status_code == 401
@@ -347,7 +347,7 @@ async def test_preview_http_requires_real_authenticated_scoped_actor(
 async def test_exchange_rejects_overlap_with_previous_overnight_shift(
     db_async: AsyncSession,
 ):
-    requester, counterpart, manager, dept, rows = await setup_exchange(db_async)
+    requester, counterpart, _manager, dept, rows = await setup_exchange(db_async)
     from src.hr.roster.models import RosterAssignment, ShiftCatalog
 
     day_shift = await db_async.get(ShiftCatalog, "D")

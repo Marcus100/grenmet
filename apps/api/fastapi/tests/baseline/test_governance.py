@@ -379,7 +379,7 @@ async def test_legacy_grants_are_visible_and_revocable(db_async):
 async def test_configured_scope_restricts_named_users_and_global_role_holders(db_async):
     from src.hr.models import EmploymentRecord
 
-    admin, staff = await people(db_async)
+    _admin, staff = await people(db_async)
     other = User(
         username="other-dept",
         email="other-dept@example.com",

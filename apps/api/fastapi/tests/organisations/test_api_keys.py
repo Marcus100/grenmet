@@ -473,7 +473,7 @@ async def test_rate_limit_answers_429(
     admin, org = await _setup(db_async)
     secret = (await _create(async_client, admin, org)).json()["secret"]
     monkeypatch.setattr(limiter, "enabled", True)
-    patch_limiter_hit(lambda *args, **kwargs: False)
+    patch_limiter_hit(lambda *_args, **_kwargs: False)
     resp = await async_client.get(f"{URL}/org/key-info", headers=_bearer(secret))
     assert resp.status_code == 429
 

@@ -133,13 +133,15 @@ def batch_sessions(weather_sessions, monkeypatch):
     return weather_sessions
 
 
-async def test_no_key_is_refused(async_client, db_async, batch_sessions):
+@pytest.mark.usefixtures("batch_sessions")
+async def test_no_key_is_refused(async_client, db_async):
     headers = await _headers(db_async)
     response = await async_client.get(URL, params=params(), headers=headers)
     assert response.status_code == 403
 
 
-async def test_range_over_366_days_is_422(async_client, db_async, batch_sessions):
+@pytest.mark.usefixtures("batch_sessions")
+async def test_range_over_366_days_is_422(async_client, db_async):
     headers = await _headers(db_async, "wxproducts.products.export")
     response = await async_client.get(
         URL,

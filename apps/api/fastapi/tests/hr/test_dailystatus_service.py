@@ -370,7 +370,7 @@ async def test_status_routes_real_jwt_signed_snapshot_and_department_scope(
     assert snapshot["form"]["department_name"] == dept.name
     assert snapshot["signer_name"] == user.full_name
     assert snapshot["signed_at"]
-    other, other_dept = await reporter(db_async)
+    other, _other_dept = await reporter(db_async)
     role, _ = await make_role_with_permission(db_async, "status.report.read")
     await assign_role(db_async, user=other, role=role)
     other_headers = await user_authentication_headers_async(

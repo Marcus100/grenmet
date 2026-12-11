@@ -22,13 +22,16 @@ PRODUCTS: dict[str, str] = {
     "safety": "Barrels Safety",
     "janitorial": "Barrels Janitor",
     "aviationmet": "Barrels Aviation Met",
+    "opspicture": "Barrels Operations Picture",
 }
 
 #: Products no organisation API key can reach (no ``<product>.read`` or ``.write``
 #: scope, no key declared for them). Aviation met issues regulated safety
 #: products from a signed-in forecaster; an unattended key must not draft, check
 #: or issue a warning. Its routes take session users with organisation keys only.
-NO_API_KEY_PRODUCTS: frozenset[str] = frozenset({"aviationmet"})
+#: The ops picture is a read model for signed-in staff; its ``opspicture.read`` is a
+#: member key, not an API-key scope.
+NO_API_KEY_PRODUCTS: frozenset[str] = frozenset({"aviationmet", "opspicture"})
 
 
 @dataclass(frozen=True)

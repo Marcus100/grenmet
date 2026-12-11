@@ -80,7 +80,7 @@ async def _grant(client, actor, org, target_membership_id, role_key, **body):
 async def test_member_without_team_manage_is_refused_everywhere(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ):
-    owner, lead, other, org = await _world(db_async)
+    _owner, lead, other, org = await _world(db_async)
     mid = (await _membership(db_async, org.id, other)).id
     headers = headers_for(lead, org.id)
     assert (
@@ -103,7 +103,7 @@ async def test_member_without_team_manage_is_refused_everywhere(
 async def test_owner_grants_lists_and_revokes_without_emails(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ):
-    owner, lead, other, org = await _world(db_async)
+    owner, _lead, other, org = await _world(db_async)
     mid = (await _membership(db_async, org.id, other)).id
     when = (utc_now() + timedelta(days=2)).isoformat() + "Z"
     created = await _grant(
@@ -446,7 +446,7 @@ async def test_revoke_checks_authority_before_returning_a_revoked_grant(
 async def test_listing_is_limited_to_products_the_caller_manages(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ):
-    owner, lead, other, org = await _world(db_async)
+    owner, _lead, other, org = await _world(db_async)
     await _seed_grant(db_async, owner, org, other, "events-door")
     # A role of a product the organisation is not entitled to (retired or foreign).
     db_async.add(
@@ -609,7 +609,7 @@ async def test_roster_marks_only_the_callers_own_row(
 async def test_roster_names_who_gave_each_grant(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ):
-    owner, lead, other, org = await _world(db_async)
+    owner, lead, _other, org = await _world(db_async)
     await _seed_grant(db_async, owner, org, lead, "events-team")
     lead_row = await _membership(db_async, org.id, lead)
 
@@ -655,7 +655,7 @@ async def test_roster_names_a_giver_who_has_since_been_removed(
 async def test_roster_refuses_plain_member_and_unknown_org(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ):
-    owner, lead, _, org = await _world(db_async)
+    _owner, lead, _, org = await _world(db_async)
     assert (
         await async_client.get(f"{TEAM}/members", headers=headers_for(lead, org.id))
     ).status_code == 403
@@ -703,7 +703,7 @@ async def test_roster_admin_sees_all_entitled_products_and_excludes_inactive(
 async def test_roster_excludes_invited_and_paginates(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ):
-    owner, lead, other, org = await _world(db_async)
+    owner, _lead, other, org = await _world(db_async)
     other_row = await _membership(db_async, org.id, other)
     other_row.status = "invited"
     await db_async.commit()
@@ -771,7 +771,7 @@ async def test_product_keys_with_team_manage_are_safe_for_prefix_filter():
 async def test_roster_excludes_deactivated_accounts(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ):
-    owner, lead, other, org = await _world(db_async)
+    owner, _lead, other, org = await _world(db_async)
     other.is_active = False
     await db_async.commit()
     response = await async_client.get(

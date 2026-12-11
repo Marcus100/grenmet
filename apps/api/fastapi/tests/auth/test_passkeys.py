@@ -42,7 +42,7 @@ def notices(monkeypatch: pytest.MonkeyPatch) -> list[account_notices.Change]:
     monkeypatch.setattr(
         account_notices,
         "notify",
-        lambda _session, *, email, change: sent.append(change),
+        lambda _session, **fields: sent.append(fields["change"]),
     )
     return sent
 
@@ -785,7 +785,7 @@ async def test_the_first_passkey_of_staff_issues_recovery_codes_and_ends_other_s
     monkeypatch.setattr(
         devices,
         "schedule_authenticator_added_alert",
-        lambda *, email_to, user_id=None: alerts.append(email_to),
+        lambda *, email_to, **_kwargs: alerts.append(email_to),
     )
     person = await staff_person(db_async, mailbox=True)
     elsewhere = await sign_in(db_async, person.user)

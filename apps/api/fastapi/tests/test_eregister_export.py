@@ -122,7 +122,8 @@ async def _audit_rows(db: AsyncSession) -> list[AuditEntry]:
     )
 
 
-async def test_no_key_is_refused(send_client, db_async, batches):
+@pytest.mark.usefixtures("batches")
+async def test_no_key_is_refused(send_client, db_async):
     client, _ = send_client
     headers = await _as_holder(db_async, "eregister.observe")
     response = await client.get(URL, params=params(), headers=headers)
@@ -130,7 +131,8 @@ async def test_no_key_is_refused(send_client, db_async, batches):
     assert await _audit_rows(db_async) == []
 
 
-async def test_range_over_366_days_is_422(send_client, db_async, batches):
+@pytest.mark.usefixtures("batches")
+async def test_range_over_366_days_is_422(send_client, db_async):
     client, _ = send_client
     headers = await _as_holder(db_async, "eregister.observations.export")
     response = await client.get(
@@ -144,9 +146,8 @@ async def test_range_over_366_days_is_422(send_client, db_async, batches):
     assert response.status_code == 422
 
 
-async def test_csv_and_json_agree_and_drop_personal_entries(
-    send_client, db_async, batches
-):
+@pytest.mark.usefixtures("batches")
+async def test_csv_and_json_agree_and_drop_personal_entries(send_client, db_async):
     client, _ = send_client
     await _seed(3)
     headers = await _as_holder(db_async, "eregister.observations.export")
@@ -161,9 +162,8 @@ async def test_csv_and_json_agree_and_drop_personal_entries(
     assert as_json.json()[0]["fields"] == {"air_temp": "30.0"}
 
 
-async def test_station_filter_and_one_audit_row_per_export(
-    send_client, db_async, batches
-):
+@pytest.mark.usefixtures("batches")
+async def test_station_filter_and_one_audit_row_per_export(send_client, db_async):
     client, _ = send_client
     await _seed(2, station="78958")
     await _seed(1, station="78954")
@@ -196,7 +196,8 @@ async def _actions(db, action):
     )
 
 
-async def test_only_accepted_observations_leave(send_client, db_async, batches):
+@pytest.mark.usefixtures("batches")
+async def test_only_accepted_observations_leave(send_client, db_async):
     client, _ = send_client
     await _seed(2)
     await _seed_other_states()
@@ -206,9 +207,8 @@ async def test_only_accepted_observations_leave(send_client, db_async, batches):
     assert {r["state"] for r in rows} == {"accepted"}
 
 
-async def test_free_text_and_email_shaped_entries_are_dropped(
-    send_client, db_async, batches
-):
+@pytest.mark.usefixtures("batches")
+async def test_free_text_and_email_shaped_entries_are_dropped(send_client, db_async):
     client, _ = send_client
     await _seed(
         1,
@@ -228,7 +228,8 @@ async def test_free_text_and_email_shaped_entries_are_dropped(
     assert "air_temp" in text
 
 
-async def test_start_and_finish_rows_share_one_export(send_client, db_async, batches):
+@pytest.mark.usefixtures("batches")
+async def test_start_and_finish_rows_share_one_export(send_client, db_async):
     client, _ = send_client
     await _seed(2)
     headers = await _as_holder(db_async, "eregister.observations.export")
@@ -239,7 +240,8 @@ async def test_start_and_finish_rows_share_one_export(send_client, db_async, bat
     assert {c["field"]: c["new"] for c in done.changes}["rows_sent"] == 2
 
 
-async def test_too_many_rows_is_413(send_client, db_async, batches, monkeypatch):
+@pytest.mark.usefixtures("batches")
+async def test_too_many_rows_is_413(send_client, db_async, monkeypatch):
     client, _ = send_client
     await _seed(3)
     monkeypatch.setattr(export_stream, "MAX_ROWS", 2)
@@ -249,7 +251,9 @@ async def test_too_many_rows_is_413(send_client, db_async, batches, monkeypatch)
     assert await _actions(db_async, "export") == []
 
 
-async def test_the_cap_holds_inside_the_stream(send_client, batches):
+@pytest.mark.usefixtures("send_client")
+@pytest.mark.usefixtures("batches")
+async def test_the_cap_holds_inside_the_stream():
     await _seed(3)
     done: list[int] = []
 
@@ -268,9 +272,9 @@ async def test_the_cap_holds_inside_the_stream(send_client, batches):
     assert done == []
 
 
-async def test_a_failed_batch_never_reports_completion(
-    send_client, batches, monkeypatch
-):
+@pytest.mark.usefixtures("send_client")
+@pytest.mark.usefixtures("batches")
+async def test_a_failed_batch_never_reports_completion(monkeypatch):
     await _seed(1)
     done: list[int] = []
 
@@ -293,9 +297,8 @@ async def test_a_failed_batch_never_reports_completion(
     assert done == []
 
 
-async def test_a_spreadsheet_formula_in_a_cell_is_neutralised(
-    send_client, db_async, batches
-):
+@pytest.mark.usefixtures("batches")
+async def test_a_spreadsheet_formula_in_a_cell_is_neutralised(send_client, db_async):
     client, _ = send_client
     await _seed(1)
     await register_exec("UPDATE register_observations SET station_name = '=SUM(1)'")
@@ -306,7 +309,8 @@ async def test_a_spreadsheet_formula_in_a_cell_is_neutralised(
     assert "=SUM(1)" not in cells
 
 
-async def test_the_export_is_rate_limited(send_client, db_async, batches, monkeypatch):
+@pytest.mark.usefixtures("batches")
+async def test_the_export_is_rate_limited(send_client, db_async, monkeypatch):
     client, _ = send_client
     headers = await _as_holder(db_async, "eregister.observations.export")
     monkeypatch.setattr(limiter, "enabled", True)
@@ -324,8 +328,9 @@ def test_gms_lead_holds_the_export_key():
     assert ("gms-lead", "eregister.observations.export") in LATE_BUNDLE_KEYS
 
 
+@pytest.mark.usefixtures("batches")
 async def test_personal_entries_nested_under_workbook_are_dropped(
-    send_client, db_async, batches
+    send_client, db_async
 ):
     client, _ = send_client
     await _seed(

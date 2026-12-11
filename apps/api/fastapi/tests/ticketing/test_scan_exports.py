@@ -48,9 +48,7 @@ class FakeStore(StorageService):
         self.fail_put: Exception | None = None
         self.fail_delete = False
 
-    def put_object(
-        self, key: str, data: bytes, *, content_type: str | None = None
-    ) -> None:
+    def put_object(self, key: str, data: bytes, **_kwargs: object) -> None:
         if self.fail_put is not None:
             raise self.fail_put
         self.objects[key] = data

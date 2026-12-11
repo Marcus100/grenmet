@@ -9,6 +9,8 @@ the access rule in section 3 (#2331, #2368). Amends ADR-0039
 decision 7 ("Barrels admin ... superusers only") and ADR-0059 (who can reach the
 admin app; the superuser invitation now needs a recent step-up). The open
 questions at the end are the owner's to settle before the matching build step.
+Amended by [ADR-0080](0080-barrels-access-model.md): step-up applies to every app,
+and a break-glass path is added.
 
 ## Context
 
