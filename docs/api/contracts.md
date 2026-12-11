@@ -1083,7 +1083,7 @@ Issuing tickets writes a `ticket.issued` outbox row for the buyer's notification
 A paid tier makes the same call return an order with `status: "pending_payment"`,
 `payment_required: true`, `tickets: []`, `payment_expires_at` and `checkout_url`
 (Stripe test-mode Checkout; null when the organiser's staff record the payment by
-hand through `POST /events/org/orders/{order_id}/payments`). The stock is held
+hand through `POST /events/org/orders/{order_id}/manual-payments`). The stock is held
 until the hold (`EVENTS_ORDER_HOLD_MINUTES`, default 30) ends. All five fields are
 additive and default to the free-order values (`confirmed`, false, null).
 An optional `Idempotency-Key` header makes a retry return the same order (same key,
