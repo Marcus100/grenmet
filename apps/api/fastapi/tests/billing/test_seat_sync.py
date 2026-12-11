@@ -35,6 +35,7 @@ class FakeSeatGateway:
         self.quantity: dict[str, int] = {}
         self.writes: list[tuple[str, int]] = []
         self.fail_next = 0
+        self.order: list[str] = []
 
     def sync_extra_login_quantity(
         self,
@@ -45,6 +46,7 @@ class FakeSeatGateway:
         base_price_id: str,
         base_amount_minor: int,
     ) -> bool:
+        self.order.append(stripe_subscription_id)
         assert price_id == EXTRA_PRICE
         assert (base_price_id, base_amount_minor) == (BASE_PRICE, 2000)
         if self.fail_next:
@@ -66,6 +68,7 @@ def _prices(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     seat_sync._failures.clear()
     seat_sync._skip_runs.clear()
+    seat_sync._run_count["runs"] = 0
 
 
 async def _business(
@@ -275,7 +278,15 @@ def _adapter(
     class Subscriptions:
         def retrieve(self, subscription_id: str) -> dict[str, Any]:
             calls.append(("retrieve", subscription_id))
-            return {"items": {"data": items}}
+            # A real StripeObject, as the SDK returns (no dict .get).
+            return stripe.Subscription.construct_from(
+                {
+                    "id": subscription_id,
+                    "object": "subscription",
+                    "items": {"object": "list", "data": items},
+                },
+                "sk_test_seat_sync",
+            )
 
     def client(*_a: object, **_k: object) -> Any:
         return type(
@@ -313,6 +324,11 @@ OLD_FLAT = {
     "id": "si_test_old",
     "quantity": 1,
     "price": {"id": "price_test_old_flat_xcd", "unit_amount": 3000},
+}
+NO_AMOUNT = {
+    "id": "si_test_tiered",
+    "quantity": 1,
+    "price": {"id": BASE_PRICE},
 }
 
 
@@ -379,6 +395,7 @@ def test_adapter_turns_a_stripe_error_into_a_provider_error(
     [
         [OLD_FLAT],
         [OLD_FLAT, _item(0)],
+        [NO_AMOUNT],
         # The new base price id with the wrong amount is not the new pricing either.
         [{**NEW_BASE, "price": {"id": BASE_PRICE, "unit_amount": 3000}}],
         [],
@@ -466,3 +483,17 @@ async def test_the_job_does_nothing_while_switched_off_or_unconfigured(
         assert await jobs.sync_bookings_seats({"job_id": "j2"}) == 0
     assert "not configured" in caplog.text
     assert not calls
+
+
+async def test_each_run_starts_one_subscription_further_along(
+    db_async: AsyncSession,
+) -> None:
+    for name in ("sub_test_a", "sub_test_b", "sub_test_c"):
+        await _business(db_async, logins=2, sub_id=name)
+    gateway = FakeSeatGateway()
+
+    for _ in range(3):
+        await seat_sync.reconcile_bookings_seats(db_async, gateway)
+
+    firsts = [gateway.order[0], gateway.order[3], gateway.order[6]]
+    assert len(set(firsts)) == 3

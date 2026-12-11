@@ -330,7 +330,7 @@ class StripeSdkGateway:
             )
             on_new_pricing = any(
                 candidate["price"]["id"] == base_price_id
-                and candidate["price"].get("unit_amount") == base_amount_minor
+                and _unit_amount(candidate["price"]) == base_amount_minor
                 for candidate in subscription["items"]["data"]
             )
             if not on_new_pricing:
@@ -504,6 +504,16 @@ class StripeSdkGateway:
             data_object=data_object if isinstance(data_object, dict) else {},
             livemode=livemode if isinstance(livemode, bool) else None,
         )
+
+
+def _unit_amount(price: Any) -> int | None:
+    """A Stripe price's ``unit_amount``; None when absent (tiered or metered prices).
+    Item access: a ``StripeObject`` has no ``.get`` (stripe 16)."""
+    try:
+        amount = price["unit_amount"]
+    except KeyError:
+        return None
+    return int(amount) if amount is not None else None
 
 
 def _portal_configuration_gone(exc: stripe.InvalidRequestError) -> bool:

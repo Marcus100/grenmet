@@ -81,6 +81,9 @@ class SeatSyncResult:
 MAX_SKIP_RUNS = 36
 _failures: dict[str, int] = {}
 _skip_runs: dict[str, int] = {}
+#: Runs so far in this process: each run starts one subscription further along the
+#: ordered list, so a run cut short never starves the same tail.
+_run_count = {"runs": 0}
 
 
 def extra_seats(staff_logins: int) -> int:
@@ -151,6 +154,11 @@ async def reconcile_bookings_seats(
     the others; the caller treats ``failed > 0`` as a failed run so it is visible."""
     targets = await seat_targets(session)
     await session.rollback()  # no connection held while Stripe answers (#2596)
+    checked = len(targets)
+    if targets:
+        start = _run_count["runs"] % len(targets)
+        targets = targets[start:] + targets[:start]
+    _run_count["runs"] += 1
     changed = failed = unconfigured = backed_off = 0
     for target in targets:
         key = target.stripe_subscription_id
@@ -188,7 +196,7 @@ async def reconcile_bookings_seats(
                 },
             )
     return SeatSyncResult(
-        checked=len(targets),
+        checked=checked,
         changed=changed,
         failed=failed,
         unconfigured=unconfigured,
