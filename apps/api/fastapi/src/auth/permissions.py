@@ -289,6 +289,12 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "cap.alert.approve",
             "cap.alert.review",
             "cap.library.manage",
+            # Split from wxproducts.systems.manage (#3424). In the default role, not
+            # LATE_BUNDLE_KEYS: the seeder would hand a late key to an existing
+            # gms-lead that an organisation had already narrowed. Existing roles got
+            # them from migration wxsystemsplits20261214, only where manage was held.
+            "wxproducts.systems.merge",
+            "wxproducts.systems.close",
         ),
     ),
     "events-member": (
