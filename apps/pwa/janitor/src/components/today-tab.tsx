@@ -7,6 +7,7 @@ import type { WorkOutbox } from "@barrelsgd/pwa-kit/lib/work-outbox";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/buttons";
 import { MyReports } from "@/components/my-reports";
+import { PhotoPicker } from "@/components/photo-picker";
 import { ProblemForm } from "@/components/problem-form";
 import { ScanPanel } from "@/components/scan-panel";
 import { useJobs, WaitingWork } from "@/components/waiting-work";
@@ -19,6 +20,10 @@ import {
   startVisit,
   type TodayData,
 } from "@/lib/cleaner-api";
+import { takePendingLabel } from "@/lib/pending-label";
+import { photoDepsFor, queuePhotos } from "@/lib/photo-queue";
+import { indexedDbPhotos, type PhotoStore } from "@/lib/photo-store";
+import { loadPhotoSetup, type PhotoSetup } from "@/lib/photo-upload";
 import { type Problem, problemMessage } from "@/lib/problems";
 import type { JanitorSession } from "@/lib/session";
 import type { WorkPayload } from "@/lib/work-queue";
@@ -83,6 +88,11 @@ function VisitState(props: {
   readonly areaName: string;
   readonly busy: string | null;
   readonly onDone: (visit: CleanerVisit) => void;
+  /** Adds a photo to this visit; absent when photos are not set up. */
+  readonly onPhoto?: (
+    visit: CleanerVisit,
+    file: File
+  ) => Promise<string | null>;
   readonly visit: CleanerVisit | undefined;
   readonly waiting: boolean;
 }) {
@@ -90,23 +100,34 @@ function VisitState(props: {
   if (!visit) {
     return <span className="text-pwa-muted text-base">Not visited yet</span>;
   }
-  if (visit.completedAt) {
-    return <span className="text-base font-semibold">Done</span>;
-  }
-  if (props.waiting) {
+  const photo = props.onPhoto ? (
+    <PhotoPicker
+      label={`Add a photo, ${props.areaName}`}
+      onPhoto={(file) => props.onPhoto?.(visit, file) ?? Promise.resolve(null)}
+    />
+  ) : null;
+  if (visit.completedAt || props.waiting) {
     return (
-      <span className="text-base font-semibold">Done, waiting to send</span>
+      <>
+        <span className="text-base font-semibold">
+          {visit.completedAt ? "Done" : "Done, waiting to send"}
+        </span>
+        {photo}
+      </>
     );
   }
   return (
-    <button
-      className={PRIMARY_BUTTON}
-      disabled={props.busy !== null}
-      onClick={() => props.onDone(visit)}
-      type="button"
-    >
-      {props.busy === visit.id ? "Saving…" : `Mark ${props.areaName} done`}
-    </button>
+    <>
+      <button
+        className={PRIMARY_BUTTON}
+        disabled={props.busy !== null}
+        onClick={() => props.onDone(visit)}
+        type="button"
+      >
+        {props.busy === visit.id ? "Saving…" : `Mark ${props.areaName} done`}
+      </button>
+      {photo}
+    </>
   );
 }
 
@@ -154,9 +175,15 @@ export function TodayTab(props: {
   readonly now?: () => Date;
   /** The work queue made above the tabs; without it nothing is kept for later. */
   readonly queue?: WorkOutbox<WorkPayload> | null;
+  /** The signed-in person's id: waiting photos are kept under it. */
+  readonly ownerId?: string | null;
+  /** Where waiting photos are kept; the phone's IndexedDB unless a test says otherwise. */
+  readonly photos?: PhotoStore;
   readonly session: JanitorSession;
 }) {
-  const { session, queue } = props;
+  const { session, queue, ownerId } = props;
+  const photoStore = props.photos ?? indexedDbPhotos;
+  const [photoSetup, setPhotoSetup] = useState<PhotoSetup | null>(null);
   const jobs = useJobs(queue);
   const pendingCount = jobs.filter((job) => job.status === "pending").length;
   const lastPending = useRef(0);
@@ -191,6 +218,12 @@ export function TodayTab(props: {
     const outcome = await loadToday(session, clock ? clock() : new Date());
     if (outcome.ok) {
       setActionProblem(null);
+      // Photos are optional: learn whether they are set up, and keep the last answer
+      // when there is no signal (the organisation id is needed to send later).
+      const setup = await loadPhotoSetup(session);
+      if (setup.ok) {
+        setPhotoSetup(setup.value);
+      }
     }
     // A refresh that fails keeps what is on screen (the phone may have lost
     // signal since it loaded), so a visit can still be saved for later.
@@ -270,6 +303,21 @@ export function TodayTab(props: {
     }
   }
 
+  const start = useRef(onToken);
+  start.current = onToken;
+  const ready = load.name === "ready";
+  useEffect(() => {
+    // A label opened with the phone's own camera starts its visit once Today is up.
+    if (!ready) {
+      return;
+    }
+    const token = takePendingLabel();
+    if (token !== null) {
+      setPanel("scan");
+      void start.current(token);
+    }
+  }, [ready]);
+
   async function onClockIn(shiftId: string) {
     if (busy.current) {
       return;
@@ -336,7 +384,23 @@ export function TodayTab(props: {
     setActionProblem(outcome.problem);
   }
 
-  async function sendReport(report: Parameters<typeof reportProblem>[1]) {
+  const photoDeps = photoDepsFor(queue, ownerId, photoSetup, photoStore);
+
+  async function addVisitPhoto(visit: CleanerVisit, file: File) {
+    const refused = await queuePhotos(photoDeps, [file], visit.areaName, {
+      kind: "visit",
+      id: visit.id,
+    });
+    if (!refused) {
+      setNotice("Photo kept. It sends when you have signal.");
+    }
+    return refused;
+  }
+
+  async function sendReport(
+    report: Parameters<typeof reportProblem>[1],
+    files: readonly File[]
+  ) {
     const areaName =
       load.name === "ready"
         ? (reportableAreas(load.data).find((area) => area.id === report.areaId)
@@ -354,16 +418,26 @@ export function TodayTab(props: {
       { type: "report", areaName, ...report },
       key
     );
-    if (kept) {
+    if (kept || outcome.ok) {
+      const refused = await queuePhotos(
+        photoDeps,
+        files,
+        areaName,
+        outcome.ok
+          ? { kind: "problem", id: outcome.value.id }
+          : { kind: "problem-key", key, report }
+      );
       setPanel("none");
       setNotice(
-        "Saved on this phone. Your report is sent when you have signal."
+        [
+          kept
+            ? "Saved on this phone. Your report is sent when you have signal."
+            : "Your report was sent to your supervisor.",
+          refused,
+        ]
+          .filter(Boolean)
+          .join(" ")
       );
-      return null;
-    }
-    if (outcome.ok) {
-      setPanel("none");
-      setNotice("Your report was sent to your supervisor.");
       return null;
     }
     return outcome.problem;
@@ -439,6 +513,7 @@ export function TodayTab(props: {
                   areaName={visit.areaName}
                   busy={doneId}
                   onDone={(open) => void markDone(open)}
+                  onPhoto={photoDeps ? addVisitPhoto : undefined}
                   visit={visit}
                   waiting={doneWaiting.has(visit.id)}
                 />
@@ -488,6 +563,7 @@ export function TodayTab(props: {
                         areaName={area.name}
                         busy={doneId}
                         onDone={(open) => void markDone(open)}
+                        onPhoto={photoDeps ? addVisitPhoto : undefined}
                         visit={visit}
                         waiting={visit ? doneWaiting.has(visit.id) : false}
                       />
@@ -519,6 +595,7 @@ export function TodayTab(props: {
           areas={reportableAreas(load.data)}
           onCancel={() => setPanel("none")}
           onSend={sendReport}
+          photosEnabled={photoDeps !== null}
         />
       ) : null}
 

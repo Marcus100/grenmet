@@ -720,6 +720,46 @@
       "audit_reads": false,
       "description": "Salesbus office: set up van routes and read every run, visit and end-of-day summary of the organisation (organisation-bound, ADR-0063)"
     },
+    "contacts.consents.write": {
+      "binding": "organisation",
+      "entitlement": "contacts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Record a contact's consent decision"
+    },
+    "contacts.contacts.create": {
+      "binding": "organisation",
+      "entitlement": "contacts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Add a contact to the organisation's contact book"
+    },
+    "contacts.contacts.erase": {
+      "binding": "organisation",
+      "entitlement": "contacts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Erase a contact's personal data (irreversible)"
+    },
+    "contacts.contacts.merge": {
+      "binding": "organisation",
+      "entitlement": "contacts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Merge two contact records into one"
+    },
+    "contacts.contacts.update": {
+      "binding": "organisation",
+      "entitlement": "contacts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Edit a contact's name and phone"
+    },
     "contacts.read": {
       "binding": "organisation",
       "entitlement": "contacts",
@@ -727,6 +767,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "API key: read Barrels Contacts data"
+    },
+    "contacts.team.manage": {
+      "binding": "organisation",
+      "entitlement": "contacts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Give and remove Contacts roles for other members (needed to grant any contacts key)"
     },
     "contacts.write": {
       "binding": "organisation",
