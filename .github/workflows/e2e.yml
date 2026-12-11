@@ -205,8 +205,9 @@ jobs:
 
       - name: Start the API
         env:
-          # The gate scanner app (served on :3064, below) calls the API from the browser.
-          BACKEND_CORS_ORIGINS: http://localhost:3064
+          # The gate scanner app (served on :3064, below) and the Janitor app (its dev
+          # server on :3061, Today journey) call the API from the browser.
+          BACKEND_CORS_ORIGINS: http://localhost:3064,http://localhost:3061
         run: |
           nohup bash scripts/verification/e2e-api.sh serve > "$RUNNER_TEMP/api.log" 2>&1 &
           for attempt in $(seq 1 60); do
@@ -333,6 +334,18 @@ jobs:
         env:
           SMOKE_ARGS: ${{ steps.journeys.outputs.smoke == 'true' && '--grep @smoke --pass-with-no-tests' || '' }}
         run: pnpm --filter @barrelsgd/pwa-salesbus run test:e2e $SMOKE_ARGS
+
+      - name: Journeys - account (profile name)
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: pnpm exec playwright test -c tests/journeys/account/playwright.config.ts
+
+      - name: Journeys - janitor (Today)
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        # The app has no production preview (static export), so Playwright starts
+        # its dev server. The seeded cleaner and shift: scripts/seed_e2e_janitor.py.
+        env:
+          E2E_WEB_SERVER: dev
+        run: pnpm exec playwright test -c tests/journeys/janitor/playwright.config.ts
 
       # UI smoke (#2760): the pages a pull request touches, opened in a real
       # browser at phone and desktop width, light and dark, against the build
