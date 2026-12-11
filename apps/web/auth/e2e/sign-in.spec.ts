@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { accountPool, processEnv } from "../../../../tests/kit";
 import { agreeIfAsked } from "./agree";
+import { requireJourneyApi } from "./journey-guard";
 
 // Requires: pnpm start (Docker/FastAPI) + pnpm dev:web:auth running.
 // These are the dedicated page sign-in tests (every other journey starts from
@@ -32,6 +33,12 @@ const password = (page: Page) =>
   page.getByRole("textbox", { name: "Password" });
 
 test.describe("Sign-in page", { tag: ["@journey-sign-in", "@smoke"] }, () => {
+  // Every test here sends the pool account's real password (or a wrong one): the
+  // journey stack check runs before any of them.
+  test.beforeEach(async () => {
+    await requireJourneyApi();
+  });
+
   test("code-first — the emailed code is offered before the password", async ({
     page,
   }) => {

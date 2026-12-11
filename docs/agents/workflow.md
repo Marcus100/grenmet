@@ -113,6 +113,14 @@ Open the PR with `node scripts/agents/pr-open.mjs --title <t> --body-file <recap
 and the footer, and refuses an empty test plan; `--update <num>` re-labels after
 dev moves). The body is the `/commit` recap.
 
+The labeler (`.github/workflows/labeler.yml`, the `risk:*` and area labels) runs
+on `pull_request_target`, and GitHub runs that trigger from the repository's
+default branch, `main`, not from the PR's base `dev`. A change to the labeler
+workflow therefore takes effect only after a production release; `pr-open.mjs`
+sets the risk label itself in the meantime (#3522). Checks are judged by their
+newest run per check name: a rerun or a run cancelled by a later edit does not
+count against the head.
+
 Every PR, in this order:
 
 0. The PR is not a draft: run `gh pr ready <num>` after creating it (it exits 0

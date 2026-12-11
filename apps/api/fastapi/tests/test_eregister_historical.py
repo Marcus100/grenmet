@@ -26,6 +26,7 @@ from src.main import app
 from tests import test_eregister_cl1_import as cl1_tests
 from tests import test_eregister_public as public_tests
 from tests import test_eregister_send as send_tests
+from tests.naive_time import naive_utc
 from tests.test_eregister_send import (
     FULL_ROW,
     OBS_URL,
@@ -209,7 +210,8 @@ async def test_list_filters_by_date_range_and_historical_state(
             limit="1",
         )
     ).json()
-    assert both["total"] == 2 and len(both["observations"]) == 1
+    assert both["total"] == 2
+    assert len(both["observations"]) == 1
     assert (await listed(state="bogus")).status_code == 422
 
 
@@ -352,10 +354,12 @@ async def test_importer_saves_historical_with_provenance_and_repeats_safely(
         at=datetime(2026, 10, 1, 12, tzinfo=UTC),
     )
     third = await import_hours(db_async, importer, cl1_tests.cells(c3=8))
-    assert third.updated == 0 and len(third.skipped) == 1
+    assert third.updated == 0
+    assert len(third.skipped) == 1
     # A plain (draft) run never turns a historical row back into a draft.
     plain = await import_hours(db_async, importer, cl1_tests.cells(c3=9), state="draft")
-    assert plain.updated == 0 and "already there as historical" in plain.skipped[0]
+    assert plain.updated == 0
+    assert "already there as historical" in plain.skipped[0]
     assert set((await states()).values()) == {"historical"}
 
 
@@ -389,7 +393,8 @@ async def test_importer_leaves_an_observers_keyed_hour_alone(
     )
     assert keyed.status_code == 201, keyed.text
     outcome = await import_hours(db_async, importer, cl1_tests.cells(c3=8))
-    assert outcome.created == 0 and len(outcome.skipped) == 1
+    assert outcome.created == 0
+    assert len(outcome.skipped) == 1
     assert await states() == {"01 12": "draft"}
 
 
@@ -462,7 +467,7 @@ async def test_converter_dry_run_then_apply_is_idempotent_and_selective(
         ERegisterSend(
             observation_id=UUID(ids["03 12"]),
             station_id=STATION,
-            observed_at=datetime(2026, 10, 3, 12),
+            observed_at=naive_utc(2026, 10, 3, 12),
             target="email",
             status="sent",
             detail={},
@@ -525,10 +530,12 @@ async def test_month_summary_does_not_count_historical_as_provisional(register_d
     await public_tests.put(s, at(5), state="historical", s3_rainfall_24h="0050")
     await public_tests.put(s, at(6), state="accepted", s3_rainfall_24h="0020")
     summary = await public.month_summary(s, "2026-09", public_tests.NOW)
-    assert summary is not None and summary.provisional is False
+    assert summary is not None
+    assert summary.provisional is False
     await public_tests.put(s, at(7), state="draft", s3_rainfall_24h="0010")
     summary = await public.month_summary(s, "2026-09", public_tests.NOW)
-    assert summary is not None and summary.provisional is True
+    assert summary is not None
+    assert summary.provisional is True
 
 
 async def test_current_conditions_prefer_the_newest_live_reading_over_history(
@@ -545,11 +552,13 @@ async def test_current_conditions_prefer_the_newest_live_reading_over_history(
     await public_tests.insert(s, minutes_ago=30, state="draft", air_temp="30.0")
     live = await public.latest(s, now)
     assert live is not None
-    assert live.temperature_c == 30.0 and live.status == "provisional"
+    assert live.temperature_c == 30.0
+    assert live.status == "provisional"
     await public_tests.insert(s, minutes_ago=10, state="accepted", air_temp="31.0")
     newest = await public.latest(s, now)
     assert newest is not None
-    assert newest.temperature_c == 31.0 and newest.status == "accepted"
+    assert newest.temperature_c == 31.0
+    assert newest.status == "accepted"
 
 
 async def test_public_endpoint_never_shows_archive_data(register_db):

@@ -13,6 +13,8 @@ interface MeTabProps {
   readonly outbox: PunchOutbox;
   readonly person: Person;
   readonly session: JanitorSession;
+  /** Jobs still waiting to send; signing out drops them, so say so. */
+  readonly waiting?: number;
 }
 
 /**
@@ -27,6 +29,7 @@ export function MeTab({
   outbox,
   person,
   session,
+  waiting = 0,
 }: MeTabProps) {
   const source = useMemo(() => meSource(session), [session]);
 
@@ -59,6 +62,12 @@ export function MeTab({
         source={source}
         text={{ title: "Work" }}
       />
+      {waiting > 0 ? (
+        <p className="text-pwa-bad text-lg" role="status">
+          {waiting} waiting to send. Signing out deletes it. Wait for signal
+          first.
+        </p>
+      ) : null}
       <button
         className={SECONDARY_BUTTON}
         disabled={busy}

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { accountPool, claimTotp, processEnv } from "../../../../tests/kit";
 import { agreeIfAsked } from "./agree";
+import { requireJourneyApi } from "./journey-guard";
 
 // The one real two-step sign-in through the page: password, then a code from
 // the authenticator secret. It never bypasses the second step. It needs an
@@ -24,6 +25,7 @@ test("a two-step account signs in with its password and an authenticator code", 
     "no account in the pool has a TOTP secret"
   );
   if (!twoStepAccount?.totpSecret) return;
+  await requireJourneyApi();
   await page.route("http://account.e2e.test/**", (route) =>
     route.fulfill({
       contentType: "text/html",
