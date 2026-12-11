@@ -705,6 +705,7 @@ export { janitorialGetAccess } from "./janitorialGetAccess.js";
 export { janitorialGetAreaQr } from "./janitorialGetAreaQr.js";
 export { janitorialGetCatalogue } from "./janitorialGetCatalogue.js";
 export { janitorialGetShiftBoard } from "./janitorialGetShiftBoard.js";
+export { janitorialGetSiteLinks } from "./janitorialGetSiteLinks.js";
 export { janitorialListGrants } from "./janitorialListGrants.js";
 export { janitorialListMyProblems } from "./janitorialListMyProblems.js";
 export { janitorialListMyShifts } from "./janitorialListMyShifts.js";
@@ -718,6 +719,8 @@ export { janitorialReportPublicProblem } from "./janitorialReportPublicProblem.j
 export { janitorialResolveProblem } from "./janitorialResolveProblem.js";
 export { janitorialRevokeGrant } from "./janitorialRevokeGrant.js";
 export { janitorialSetContractorOrganisation } from "./janitorialSetContractorOrganisation.js";
+export { janitorialSetSiteClient } from "./janitorialSetSiteClient.js";
+export { janitorialSetSiteContractor } from "./janitorialSetSiteContractor.js";
 export { janitorialSpec } from "./janitorialSpec.js";
 export { janitorialStartVisit } from "./janitorialStartVisit.js";
 export { janitorialUpdateArea } from "./janitorialUpdateArea.js";

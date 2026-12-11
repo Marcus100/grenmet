@@ -18,6 +18,7 @@ from sqlalchemy import (
     MetaData,
     Text,
     Time,
+    UniqueConstraint,
     func,
     text,
 )
@@ -44,6 +45,9 @@ class Site(JanitorialModel):
     name: Mapped[str] = mapped_column(Text)
     sort_order: Mapped[int] = mapped_column(default=0)
     active: Mapped[bool] = mapped_column(default=True)
+    #: Main-database organisation that is the client of this site; empty until set
+    #: (``PUT /sites/{id}/client``).
+    client_organisation_id: Mapped[str | None] = mapped_column(Text)
     revision: Mapped[int] = mapped_column(default=1)
 
 
@@ -126,6 +130,25 @@ class Contractor(JanitorialModel):
     #: linked (``PUT /contractors/{id}/organisation``), and a cleaner without one
     #: cannot attach a photo (fail closed). One contractor per organisation.
     organisation_id: Mapped[str | None] = mapped_column(Text)
+    revision: Mapped[int] = mapped_column(default=1)
+    created_by: Mapped[UUID]
+    created_at: Mapped[datetime] = _now()
+    updated_at: Mapped[datetime] = _now()
+
+
+class ContractorSite(JanitorialModel):
+    """A contractor serving a site between two dates (``ends_on`` empty: ongoing)."""
+
+    __tablename__ = "contractor_sites"
+    __table_args__ = (
+        UniqueConstraint("contractor_id", "site_id", name="contractor_sites_pair_key"),
+        Index("contractor_sites_site_idx", "site_id"),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    contractor_id: Mapped[UUID] = mapped_column(ForeignKey("contractors.id"))
+    site_id: Mapped[int] = mapped_column(ForeignKey("sites.id"))
+    starts_on: Mapped[date] = mapped_column(Date)
+    ends_on: Mapped[date | None] = mapped_column(Date)
     revision: Mapped[int] = mapped_column(default=1)
     created_by: Mapped[UUID]
     created_at: Mapped[datetime] = _now()
