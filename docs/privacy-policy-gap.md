@@ -15,9 +15,9 @@ Compares the public pages with the code, for #2354 (part of #2341). Pages checke
 | Barrels policy, processors | PostHog named, consent-gated on public sites, cookieless in signed-in flows | `packages/ui/src/lib/analytics-runtime.ts` (no autocapture, no recording, GeoIP off, `localStorage`), `funnel-analytics.ts` |
 | Events and Signal policies | Unconfirmed newsletter signups are deleted 7 days after the last confirmation email, not 30 days | `SUBSCRIPTIONS_CONFIRM_TTL_DAYS = 7`; the Barrels policy already said 7 |
 
-The "Last updated" date on the Barrels pages was left at 1 December 2026 because a site test pins it; bump it when the owner approves the wording.
+The "Last updated" date on the Barrels pages is 11 December 2026 and a site test pins it; if the wording changes again, update the date and that test together when the owner approves.
 
-Account fields (#3524): the Barrels policy now also lists the optional contact phone number and profile photo next to the date of birth and postal address that it already covered. The preferred name and the onboarding skip time (PR #3525, #3427) are not on the page yet: add "Preferred name (optional): what your account calls you; only you see it; removed when you delete your account" once #3525 merges. The "Last updated" date stays at 11 December 2026, the day these pages were last changed.
+Account fields (#3524): the Barrels policy now also lists the optional contact phone number and profile photo next to the date of birth and postal address that it already covered. The preferred name and the onboarding skip time (PR #3525, #3427) are not on the page yet: add "Preferred name (optional): what your account calls you; only you see it; removed when you delete your account" once #3525 merges. The page date stays 11 December 2026, the day these pages were last changed.
 
 ## Still open: facts the code makes true but the page does not say
 
