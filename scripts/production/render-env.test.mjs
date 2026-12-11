@@ -337,9 +337,27 @@ test("staging and production pass integrations to the intended services", () => 
         api.BILLING_STRIPE_LIVE_ENABLED,
         deploymentEnvironment === "staging" ? "false" : "true"
       );
+      // The worker runs the Bookings seat sync (#2898) and gets exactly the billing
+      // variables it needs: key, prices, live switch and the seat-sync switch.
+      const worker = model.services.worker.environment;
+      assert.equal(worker.BILLING_STRIPE_SECRET_KEY, api.BILLING_STRIPE_SECRET_KEY);
+      assert.equal(worker.BILLING_STRIPE_PRICES, api.BILLING_STRIPE_PRICES);
       assert.equal(
-        model.services.worker.environment.BILLING_STRIPE_LIVE_ENABLED,
-        undefined
+        worker.BILLING_STRIPE_LIVE_ENABLED,
+        api.BILLING_STRIPE_LIVE_ENABLED
+      );
+      // Not rendered by render-env.py yet, so off in every deploy.
+      assert.equal(worker.BILLING_SEAT_SYNC_ENABLED, "false");
+      assert.deepEqual(
+        Object.keys(worker)
+          .filter((name) => name.startsWith("BILLING_"))
+          .sort(),
+        [
+          "BILLING_SEAT_SYNC_ENABLED",
+          "BILLING_STRIPE_LIVE_ENABLED",
+          "BILLING_STRIPE_PRICES",
+          "BILLING_STRIPE_SECRET_KEY",
+        ]
       );
       assert.equal(
         api.SENTRY_DSN,
@@ -1093,14 +1111,15 @@ test("staging keeps test keys and refuses the live switch on", () => {
   );
 });
 
-test("deploy.yml and compose pass the live switch to the API only, off by default", () => {
+test("deploy.yml and compose pass the live switch to the API and the seat-sync worker only, off by default", () => {
   const workflow = readFileSync(".github/workflows/deploy.yml", "utf8");
   assert.match(workflow, BILLING_LIVE_FROM_VARS);
   const compose = readFileSync(
     "infra/docker/docker-compose.deploy.yml",
     "utf8"
   );
-  assert.equal(compose.match(BILLING_LIVE_IN_COMPOSE)?.length, 1);
+  // api and worker (the worker runs the seat sync, #2898); no web service.
+  assert.equal(compose.match(BILLING_LIVE_IN_COMPOSE)?.length, 2);
 });
 
 const RENDERED_SECRET = /^TRUSTED_WEB_SECRET=".{32,}"$/mu;
