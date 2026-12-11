@@ -77,3 +77,12 @@ and retried on the next run. **Proration is stated, not left to Stripe's default
 invoice). The runbook only said proration is off for the one-off move of old
 subscriptions, so this is an owner-visible choice. It acts in
 whichever Stripe mode the configured key is in; agents only ever test it in test mode.
+
+## Logins and invitations (built, #3460)
+
+Owner decision, 11 Dec 2026: pay-as-you-grow. A business with an active subscription
+may invite any number of staff and is billed for them by the seat sync. A past-due
+business, and one with no subscription (a trial allows one login, the owner), gets 402
+`LOGINS_REQUIRED` on a new invitation. A Stripe trial started through Checkout counts as active (paying). An owner-role invitation is exempt only while the business has no active owner (a replacement); otherwise it is limited like any other login, and an invitation is checked again when it is accepted. Businesses whose Bookings access was set by staff
+(`manual`) and everyone already in a team are untouched. Premium: the live Premium price
+stays held here until the first Premium feature ships; none exists, so nothing is gated.

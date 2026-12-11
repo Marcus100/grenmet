@@ -35,7 +35,7 @@ include GMS Weather, Bus, Parking, Taxi and Traveler.
   - `me-tab.tsx`, with `lib/punch-outbox.ts` and `lib/punch-location.ts`: the
     shared Me tab (ADR-0079 decision 2, #2890). The host passes loaders that call
     `@barrelsgd/api-client`; a section with no loader says "Not available yet";
-    contractor workers get no payslip section. The outbox is per person (`ownerId`); the host makes one per sign-in and MUST call `outbox.clear()` and `clearAllPunchOutboxes()` on sign-out. Queued punches expire (12 h pending, 24 h refused). Punches go through an offline outbox
+    contractor workers get no payslip section. The outbox is per person (`ownerId`); the host makes one per sign-in and MUST call `outbox.clear()`, stop it (the function `start()` returned) and call `clearAllPunchOutboxes()` on sign-out: the last reaches localStorage only, not a queue held in memory after a storage failure. Queued punches expire (12 h pending, 24 h refused). Punches go through an offline outbox
     (idempotency key, device time, accuracy; replayed on `online`, sent once).
 - `lib/sign-in-client.ts`: framework-free sign-in through auth.barrels.gd with PKCE (ADR-0086, #3611): `createChallenge`, `startSignIn`, `readCallback` (state check, one use), `redeemCode`. No app uses it yet.
 - `lib/work-outbox.ts`: a generic offline job queue (ADR-0079 offline amendment) for

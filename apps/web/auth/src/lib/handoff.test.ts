@@ -12,6 +12,7 @@ import {
   handoffRequestFromReturnTo,
   parseHandoffRequest,
   startHandoff,
+  withoutPrompt,
 } from "./handoff";
 
 const STATE = "s".repeat(32);
@@ -106,6 +107,30 @@ describe("public client (PKCE) requests", () => {
         "account-session"
       )
     ).toEqual({ kind: "unavailable" });
+  });
+});
+
+describe("prompt=login", () => {
+  it("is read, carried in continuePath, and dropped by withoutPrompt", () => {
+    const parsed = parseHandoffRequest("salesbus", STATE, {
+      ...pkce,
+      prompt: "login",
+    });
+    expect(parsed).toMatchObject({ promptLogin: true });
+    const path = continuePath(parsed as NonNullable<typeof parsed>);
+    expect(path).toContain("prompt=login");
+    expect(handoffRequestFromReturnTo(path)).toMatchObject({
+      promptLogin: true,
+    });
+    const plain = withoutPrompt(parsed as NonNullable<typeof parsed>);
+    expect(plain.promptLogin).toBeUndefined();
+    expect(continuePath(plain)).not.toContain("prompt");
+  });
+
+  it("ignores any other prompt value", () => {
+    expect(
+      parseHandoffRequest("salesbus", STATE, { ...pkce, prompt: "none" })
+    ).not.toHaveProperty("promptLogin");
   });
 });
 

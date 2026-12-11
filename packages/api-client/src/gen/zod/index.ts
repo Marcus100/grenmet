@@ -12,6 +12,7 @@ export { accessStatusPublicSchema } from "./accessStatusPublicSchema.js";
 export { accountAppPublicPropertiesSourceAnyOfEnumSchema } from "./accountAppPublicPropertiesSourceAnyOfEnumSchema.js";
 export { accountAppPublicSchema } from "./accountAppPublicSchema.js";
 export { accountEmailCodeStartSchema } from "./accountEmailCodeStartSchema.js";
+export { accountGoogleStartSchema } from "./accountGoogleStartSchema.js";
 export { accountProfilePublicSchema } from "./accountProfilePublicSchema.js";
 export { accountProfileUpdateSchema } from "./accountProfileUpdateSchema.js";
 export { accountSecurityPublicSchema } from "./accountSecurityPublicSchema.js";
@@ -164,6 +165,17 @@ export {
   auditListAdminAuditEntriesStatus403Schema,
   auditListAdminAuditEntriesStatus422Schema,
 } from "./auditListAdminAuditEntriesSchema.js";
+export {
+  authAcceptMyTermsBodySchema,
+  authAcceptMyTermsErrorSchema,
+  authAcceptMyTermsResponseSchema,
+  authAcceptMyTermsStatus200Schema,
+  authAcceptMyTermsStatus401Schema,
+  authAcceptMyTermsStatus403Schema,
+  authAcceptMyTermsStatus409Schema,
+  authAcceptMyTermsStatus422Schema,
+  authAcceptMyTermsStatus429Schema,
+} from "./authAcceptMyTermsSchema.js";
 export {
   authAcceptSuperuserInvitationBodySchema,
   authAcceptSuperuserInvitationErrorSchema,
@@ -707,6 +719,13 @@ export {
   authCreateUserStatus422Schema,
 } from "./authCreateUserSchema.js";
 export {
+  authCurrentTermsErrorSchema,
+  authCurrentTermsResponseSchema,
+  authCurrentTermsStatus200Schema,
+  authCurrentTermsStatus422Schema,
+  authCurrentTermsStatus429Schema,
+} from "./authCurrentTermsSchema.js";
+export {
   authDeleteRoleAssignmentErrorSchema,
   authDeleteRoleAssignmentPathAssignmentIdSchema,
   authDeleteRoleAssignmentPathSchema,
@@ -839,6 +858,14 @@ export {
   authGetMyProfileStatus403Schema,
   authGetMyProfileStatus422Schema,
 } from "./authGetMyProfileSchema.js";
+export {
+  authGetMyTermsErrorSchema,
+  authGetMyTermsResponseSchema,
+  authGetMyTermsStatus200Schema,
+  authGetMyTermsStatus401Schema,
+  authGetMyTermsStatus403Schema,
+  authGetMyTermsStatus422Schema,
+} from "./authGetMyTermsSchema.js";
 export {
   authGetMyUsernameErrorSchema,
   authGetMyUsernameResponseSchema,
@@ -12858,6 +12885,9 @@ export { terminalReprocessRequestSchema } from "./terminalReprocessRequestSchema
 export { terminalUserCreateSchema } from "./terminalUserCreateSchema.js";
 export { terminalUserPublicSchema } from "./terminalUserPublicSchema.js";
 export { terminalUsersPublicSchema } from "./terminalUsersPublicSchema.js";
+export { termsAcceptSchema } from "./termsAcceptSchema.js";
+export { termsStatusSchema } from "./termsStatusSchema.js";
+export { termsVersionsSchema } from "./termsVersionsSchema.js";
 export { threadCreateSchema } from "./threadCreateSchema.js";
 export { threadDetailPropertiesKindEnumSchema } from "./threadDetailPropertiesKindEnumSchema.js";
 export { threadDetailSchema } from "./threadDetailSchema.js";

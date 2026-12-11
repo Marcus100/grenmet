@@ -53,6 +53,8 @@ class AppSubscriptionPublic(BaseModel):
     trial_end: UtcDateTime | None
     #: The subscription includes the Premium add-on (#2898).
     premium: bool = False
+    #: Staff logins paid for (#3460); null when not recorded (older rows, other plans).
+    bought_logins: int | None = None
     created_at: UtcDateTime
 
 
