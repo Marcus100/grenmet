@@ -149,6 +149,8 @@ async def confirm(
     # Written timezone-aware, like ``step_up.verify_step_up``: the column is timestamptz.
     stamp = datetime.now(UTC)
     login_session.step_up_verified_at = stamp
+    # The stamp only a real confirmation writes (#3083); the account checks read it.
+    login_session.identity_confirmed_at = stamp
     # Not a passkey proof: a stamp this proof renews no longer names the passkey that
     # gave the earlier one, so ``step_up.require_step_up`` cannot be satisfied by it.
     login_session.step_up_credential_id = None

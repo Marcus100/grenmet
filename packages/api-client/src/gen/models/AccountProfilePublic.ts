@@ -3,6 +3,7 @@
  * Do not edit manually.
  */
 
+import type { GrenadaAddress } from "./GrenadaAddress.js";
 import type { Title } from "./Title.js";
 
 /**
@@ -28,4 +29,5 @@ export type AccountProfilePublic = {
    * @type boolean | undefined
    */
   date_of_birth_ever_set?: boolean;
+  address?: GrenadaAddress | null;
 };

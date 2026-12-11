@@ -1026,7 +1026,7 @@
           "users"
         ],
         "summary": "Update current user",
-        "description": "Update profile fields for the currently authenticated user.",
+        "description": "Update profile fields for the currently authenticated user. Changing the email needs a recent sign-in or \"Confirm it's you\" from the last 10 minutes (403 `recent_sign_in_required`); this session stays signed in, every other session ends, and the new address must be confirmed.",
         "operationId": "authUpdateUserMe",
         "requestBody": {
           "content": {
@@ -1059,8 +1059,18 @@
               }
             }
           },
+          "403": {
+            "description": "Changing the email needs a sign-in or confirmation from the last 10 minutes (`code: recent_sign_in_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "400": {
-            "description": "Changing the email needs the current password or emailed code (detail starts email_change_proof_required), or the proof is wrong",
+            "description": "Changing the email needs the code sent to the new address (detail starts email_change_proof_required), or the code is wrong or expired",
             "content": {
               "application/json": {
                 "schema": {
@@ -1091,16 +1101,6 @@
           },
           "401": {
             "description": "Missing or invalid credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -1178,7 +1178,7 @@
           "users"
         ],
         "summary": "Update my profile",
-        "description": "Save the signed-in person's own title, first name, middle name, last name and phone number and optional date of birth. A field left out is not changed. The title is one of the HR profile's honorifics (MR, MRS, MS, MISS, DR); the middle name is at most 100 characters. The phone number is a contact detail: it is normalised to E.164, nothing is sent, and it is not a sign-in factor; a blank or null phone removes it. The date of birth is optional: once set it can only be moved later or removed; an earlier date, or adding one again after removal, is refused with 403 (Barrels support can do both). Null removes it. Accepts an account token or the account app's session.",
+        "description": "Save the signed-in person's own title, first name, middle name, last name and phone number, optional date of birth and optional postal address in Grenada. A field left out is not changed. The title is one of the HR profile's honorifics (MR, MRS, MS, MISS, DR); the middle name is at most 100 characters. The phone number is a contact detail: it is normalised to E.164, nothing is sent, and it is not a sign-in factor; a blank or null phone removes it. The date of birth is optional: once set it can only be moved later or removed; an earlier date, or adding one again after removal, is refused with 403 (Barrels support can do both). Null removes it. The address (line 1, optional line 2, town or village, parish) is saved as a whole; null removes it. Accepts an account token or the account app's session.",
         "operationId": "authUpdateMyProfile",
         "requestBody": {
           "content": {
@@ -1423,11 +1423,21 @@
           "users"
         ],
         "summary": "Send a code to change the email address",
-        "description": "For an account with no password: email a six-digit code to the current address. Send it back as email_code with PATCH /auth/users/me.",
+        "description": "Email a six-digit code to the NEW address (`email`). Needs a recent sign-in or \"Confirm it's you\" (403 `recent_sign_in_required`). Send the code back as email_code with PATCH /auth/users/me; the address changes only then. The reply is the same for an address another account uses or a mailbox that was just sent a code (nothing is sent). Counts toward 10 email-change attempts an hour (429).",
         "operationId": "authSendEmailChangeCode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailChangeCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
-            "description": "Code sent to the current address",
+            "description": "Code sent, if the address can be used",
             "content": {
               "application/json": {
                 "schema": {
@@ -1446,8 +1456,8 @@
               }
             }
           },
-          "400": {
-            "description": "The account signs in with a password",
+          "403": {
+            "description": "Sign-in or confirmation older than 10 minutes (`code: recent_sign_in_required`), or a privileged account without two-step",
             "content": {
               "application/json": {
                 "schema": {
@@ -1468,16 +1478,6 @@
           },
           "401": {
             "description": "Missing or invalid credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -1749,7 +1749,7 @@
           "users"
         ],
         "summary": "Add a first password",
-        "description": "Add a password to an account that has none (it signs in with emailed codes). No current password is needed, only fresh proof of the mailbox: the session was opened by an emailed code or stepped up within AUTH_STEP_UP_MAX_AGE_MINUTES (default 10), or `email_code` is the 6-digit code from `/me/password/code`. An older session without a code gets 403 with `code: password_proof_required`. An account with an authenticator also needs a session that passed it. This session stays signed in; every other session ends, and the account is emailed a notice. An account that already has a password is refused (400): use change password.",
+        "description": "Add a password to an account that has none (it signs in with emailed codes). No current password is needed, only fresh proof of the mailbox: the session was opened by an emailed code or the person confirmed their identity within AUTH_STEP_UP_MAX_AGE_MINUTES (default 10), or `email_code` is the 6-digit code from `/me/password/code`. An older session without a code gets 403 with `code: password_proof_required`. An account with an authenticator also needs a session that passed it. This session stays signed in; every other session ends, and the account is emailed a notice. An account that already has a password is refused (400): use change password.",
         "operationId": "authAddPasswordMe",
         "requestBody": {
           "content": {
@@ -1842,7 +1842,7 @@
           "users"
         ],
         "summary": "Change current user password",
-        "description": "Change password for the currently authenticated user.",
+        "description": "Change password for the currently authenticated user. Needs a recent sign-in or \"Confirm it's you\" from the last 10 minutes (403 `recent_sign_in_required`). This session stays signed in; every other session ends. A current_password sent is still checked.",
         "operationId": "authUpdatePasswordMe",
         "requestBody": {
           "content": {
@@ -1871,6 +1871,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sign-in or confirmation older than 10 minutes (`code: recent_sign_in_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -1905,16 +1915,6 @@
           },
           "401": {
             "description": "Missing or invalid credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -2374,7 +2374,7 @@
           "2fa"
         ],
         "summary": "Begin 2FA enrollment",
-        "description": "Generate a new TOTP secret and provisioning URI. 2FA is not active until a code is confirmed via /auth/users/me/security/2fa/activate. For a privileged account a one-time code is emailed to the account, and activation needs it as email_code (email_code_required is true).",
+        "description": "Generate a new TOTP secret and provisioning URI. 2FA is not active until a code is confirmed via /auth/users/me/security/2fa/activate. For a privileged account a one-time code is emailed to the account, and activation needs it as email_code (email_code_required is true). Needs a recent sign-in or \"Confirm it's you\" from the last 10 minutes (403 `recent_sign_in_required`).",
         "operationId": "authTwofaSetup",
         "responses": {
           "200": {
@@ -2408,7 +2408,7 @@
             }
           },
           "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "description": "Sign-in or confirmation older than 10 minutes (`code: recent_sign_in_required`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2544,7 +2544,7 @@
           "2fa"
         ],
         "summary": "Disable 2FA",
-        "description": "Disable 2FA after confirming the account password and an authenticator or recovery code. An account with no password (it signs in with email codes) sends email_code, the code emailed by POST /auth/users/me/security/2fa/code, instead.",
+        "description": "Disable 2FA. Needs \"Confirm it's you\" (POST /auth/users/me/confirm) from the last 10 minutes (403 `recent_sign_in_required`; a recent sign-in alone is not enough), or the full proof in the body instead: the account password and an authenticator or recovery code (for an account with no password, email_code from POST /auth/users/me/security/2fa/code), so a lost authenticator can be removed.",
         "operationId": "authTwofaDisable",
         "requestBody": {
           "content": {
@@ -2573,6 +2573,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sign-in or confirmation older than 10 minutes (`code: recent_sign_in_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -2607,16 +2617,6 @@
           },
           "401": {
             "description": "Missing or invalid credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -78707,7 +78707,7 @@
           "modern-auth"
         ],
         "summary": "Replace MFA recovery codes",
-        "description": "Returns eight recovery codes once after confirming an authenticator code or an unused recovery code. The password is also required when the account has one; email-code accounts send none. Only hashes are stored.",
+        "description": "Returns eight recovery codes once. Needs \"Confirm it's you\" (POST /auth/users/me/confirm) from the last 10 minutes (403 `recent_sign_in_required`; a recent sign-in alone is not enough), or the proof in the body instead: an authenticator code or an unused recovery code, and the password when the account has one (an account with no password sends `email_code` from POST /auth/users/me/security/2fa/code), so a lost authenticator can be replaced. Only hashes are stored.",
         "operationId": "authReplaceRecoveryCodes",
         "requestBody": {
           "content": {
@@ -78736,6 +78736,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sign-in or confirmation older than 10 minutes (`code: recent_sign_in_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -78770,16 +78780,6 @@
           },
           "401": {
             "description": "Missing or invalid credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -101304,6 +101304,16 @@
             "type": "boolean",
             "title": "Date Of Birth Ever Set",
             "default": false
+          },
+          "address": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GrenadaAddress"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -101389,6 +101399,17 @@
             ],
             "title": "Date Of Birth",
             "description": "Optional, never asked at sign-up. Once set it can only be moved later; an earlier date, or a re-add after removal, is refused (403). Null removes it and returns the account to the kid-safe defaults."
+          },
+          "address": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GrenadaAddress"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional postal address in Grenada, saved as a whole. Null removes it. Only the person reads it back; the audit log records that it changed, never what it said."
           }
         },
         "additionalProperties": false,
@@ -101678,6 +101699,21 @@
         ],
         "title": "AddPassword",
         "description": "The first password of a code-only account (#3078).\n\n``email_code`` is needed only when the session did not prove the mailbox lately."
+      },
+      "AddressParish": {
+        "type": "string",
+        "enum": [
+          "SAINT_GEORGE",
+          "SAINT_ANDREW",
+          "SAINT_DAVID",
+          "SAINT_JOHN",
+          "SAINT_MARK",
+          "SAINT_PATRICK",
+          "CARRIACOU",
+          "PETITE_MARTINIQUE"
+        ],
+        "title": "AddressParish",
+        "description": "Grenada's six parishes plus its two island dependencies, for the person's own\npostal address (#3427). Same values as the HR address parish; auth is a platform\nmodule and does not import HR."
       },
       "AddressPublic": {
         "properties": {
@@ -122009,6 +122045,21 @@
         ],
         "title": "EffectiveAccess"
       },
+      "EmailChangeCodeRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "EmailChangeCodeRequest",
+        "description": "The new address a code is sent to (#3083)."
+      },
       "EmailConfirm": {
         "properties": {
           "token": {
@@ -125483,6 +125534,49 @@
         ],
         "title": "GrantRevokePublic",
         "description": "The revoked grant and how many other grants the cascade ended (#527)."
+      },
+      "GrenadaAddress": {
+        "properties": {
+          "line_1": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Line 1",
+            "description": "Street and number"
+          },
+          "line_2": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line 2",
+            "description": "Optional: apartment, building"
+          },
+          "town": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Town",
+            "description": "Town or village"
+          },
+          "parish": {
+            "$ref": "#/components/schemas/AddressParish"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "line_1",
+          "town",
+          "parish"
+        ],
+        "title": "GrenadaAddress",
+        "description": "A postal address in Grenada. The country is always Grenada and is not sent."
       },
       "GroupDetail": {
         "properties": {
@@ -153197,16 +153291,32 @@
             "title": "Password"
           },
           "code": {
-            "type": "string",
-            "maxLength": 64,
-            "minLength": 6,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 6
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Code"
+          },
+          "email_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 16
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Code"
           }
         },
         "type": "object",
-        "required": [
-          "code"
-        ],
         "title": "SecurityProof"
       },
       "SecuritySessionPublic": {
@@ -166322,9 +166432,16 @@
       "TwoFactorDisableRequest": {
         "properties": {
           "code": {
-            "type": "string",
-            "maxLength": 64,
-            "minLength": 6,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 6
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Code"
           },
           "password": {
@@ -166354,9 +166471,6 @@
           }
         },
         "type": "object",
-        "required": [
-          "code"
-        ],
         "title": "TwoFactorDisableRequest"
       },
       "TwoFactorSetupResponse": {
@@ -166491,7 +166605,14 @@
       "UpdatePassword": {
         "properties": {
           "current_password": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Current Password"
           },
           "new_password": {
@@ -166504,7 +166625,6 @@
         },
         "type": "object",
         "required": [
-          "current_password",
           "new_password"
         ],
         "title": "UpdatePassword"
@@ -167353,18 +167473,6 @@
               }
             ],
             "title": "Last Name"
-          },
-          "current_password": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 256
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Current Password"
           },
           "email_code": {
             "anyOf": [

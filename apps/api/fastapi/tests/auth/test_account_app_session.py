@@ -19,6 +19,7 @@ from src.auth.user_queries import get_user_by_email
 from src.auth.utils import create_access_token, get_password_hash
 from src.organisations.config import organisations_settings
 from src.utils.datetime import utc_now
+from tests.email_change_proof import code_for
 
 BASE = "/api/v1/auth/account/apps"
 ME = "/api/v1/auth/users/me"
@@ -202,10 +203,13 @@ async def test_account_app_token_changes_its_own_email(async_client, db_async, s
     )
     assert joined.status_code == 200, joined.text
     headers = await _bearer(async_client, secret)
+    mover = await get_user_by_email(session=db_async, email="mover@example.com")
+    assert mover is not None
+    code = await code_for(db_async, mover.id, "moved@example.com")
     changed = await async_client.patch(
         ME,
         headers=headers,
-        json={"email": "moved@example.com", "current_password": PASSWORD},
+        json={"email": "moved@example.com", "email_code": code},
     )
     assert changed.status_code == 200, changed.text
     assert changed.json()["email"] == "moved@example.com"
@@ -219,7 +223,7 @@ async def test_bookings_token_cannot_change_an_email(async_client, db_async, see
     response = await async_client.patch(
         ME,
         headers=headers,
-        json={"email": "nope@example.com", "current_password": PASSWORD},
+        json={"email": "nope@example.com", "email_code": "123456"},
     )
     assert response.status_code == 401
 
