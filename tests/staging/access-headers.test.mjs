@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { accessHeadersFor } from "./access-headers.ts";
+import { accessHeadersFor, EVENTS_ACCESS_USE } from "./access-headers.ts";
 
 const DOMAIN = "staging.example.test";
 const CREDENTIALS = {
@@ -54,4 +55,28 @@ test("nothing is sent when either credential is unset or empty", () => {
     }),
     null
   );
+});
+
+test("the Events journey records no trace, screenshot or video", () => {
+  assert.equal(EVENTS_ACCESS_USE.eventsAccess, true);
+  assert.equal(EVENTS_ACCESS_USE.trace, "off");
+  assert.equal(EVENTS_ACCESS_USE.screenshot, "off");
+  assert.equal(EVENTS_ACCESS_USE.video, "off");
+});
+
+test("only the Events spec opts in to the token, at file level before its first test", () => {
+  const source = readFileSync(
+    new URL("./events.spec.ts", import.meta.url),
+    "utf8"
+  );
+  const use = source.indexOf("test.use(EVENTS_ACCESS_USE)");
+  assert.ok(use >= 0, "the Events spec sets the options");
+  assert.ok(
+    use < source.indexOf('test.describe("Barrels Events"'),
+    "set before the describe"
+  );
+  for (const name of ["products.spec.ts", "public.spec.ts", "sites.spec.ts"]) {
+    const other = readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
+    assert.equal(other.includes("EVENTS_ACCESS_USE"), false, name);
+  }
 });

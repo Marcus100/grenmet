@@ -50,6 +50,11 @@ export interface StagingOptions {
    */
   cloudflareAccess: CloudflareAccessCredentials | undefined;
   /**
+   * True only in the journeys that reach the Events site (access-headers.ts
+   * EVENTS_ACCESS_USE). Off everywhere else, so no other journey carries the token.
+   */
+  eventsAccess: boolean;
+  /**
    * "slow" throttles the browser to the #2872 baseline (400 ms, 400 kbit/s) and
    * records paint and load times; set per project from NETWORK_PROFILE (#2905).
    */
@@ -144,12 +149,16 @@ export const test = base.extend<StagingOptions & { slowNetwork: undefined }>({
   stagingDomain: ["staging.barrels.gd", { option: true }],
   basicAuth: [undefined, { option: true }],
   cloudflareAccess: [undefined, { option: true }],
-  // Adds the Access headers to requests for the Events origin only. A redirect is
-  // returned to the browser unfollowed (maxRedirects 0), so the headers never reach
-  // the Access login host (the rule in scripts/production/smoke.mjs).
+  eventsAccess: [false, { option: true }],
+  // Adds the Access headers to requests for the Events origin, and only in the
+  // journeys that opt in (eventsAccess). A redirect is returned to the browser
+  // unfollowed (maxRedirects 0), so the headers never reach the Access login host
+  // (the rule in scripts/production/smoke.mjs). A failure aborts the request with a
+  // fixed reason and never rethrows: a thrown error's call log can echo the headers.
   accessHeaders: [
-    async ({ context, cloudflareAccess, stagingDomain }, use) => {
+    async ({ context, cloudflareAccess, eventsAccess, stagingDomain }, use) => {
       if (
+        eventsAccess &&
         accessHeadersFor(
           `https://events.${stagingDomain}/`,
           stagingDomain,
@@ -168,11 +177,15 @@ export const test = base.extend<StagingOptions & { slowNetwork: undefined }>({
               await route.fallback();
               return;
             }
-            const response = await route.fetch({
-              headers: { ...route.request().headers(), ...extra },
-              maxRedirects: 0,
-            });
-            await route.fulfill({ response });
+            try {
+              const response = await route.fetch({
+                headers: { ...route.request().headers(), ...extra },
+                maxRedirects: 0,
+              });
+              await route.fulfill({ response });
+            } catch {
+              await route.abort("failed").catch(() => undefined);
+            }
           }
         );
       }
