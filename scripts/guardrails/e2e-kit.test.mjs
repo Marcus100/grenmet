@@ -2,12 +2,16 @@
 // the TypeScript files directly; only the kit files that import nothing at run
 // time are loaded here (totp, accounts, data, storage-state).
 import assert from "node:assert/strict";
-import { mkdtemp, readdir } from "node:fs/promises";
+import { mkdtemp, readdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { accountForWorker, accountPool } from "../../tests/kit/accounts.ts";
 import { createDataFactory, newRunId } from "../../tests/kit/data.ts";
+import {
+  hasJourneyMarker,
+  requireJourneyStack,
+} from "../../tests/kit/journey-guard.ts";
 import {
   createMailbox,
   extractCode,
@@ -302,4 +306,80 @@ test("the mailbox falls back to the body, waits for mail and refuses a remote ca
     () => createMailbox("https://mail.example.com"),
     NOT_LOCAL_MAIL
   );
+});
+
+// The journey guard (tests/kit/journey-guard.ts): a sign-in or an emailed-code
+// request is allowed only on the browser-journeys stack, so a developer's own API
+// never receives a credential from a journey.
+const JOURNEY_TITLE = "<title>Barrels Grenada (browser journeys)</title>";
+const PLAIN_TITLE = "<title>Barrels Grenada</title>";
+const API_PATH = /\/api\/v1/u;
+const NOT_JOURNEY_API = /is not the browser-journeys API/u;
+
+function scalarPage(html, { ok = true } = {}) {
+  const calls = [];
+  const fetchImpl = (url) => {
+    calls.push(String(url));
+    return Promise.resolve(new Response(html, { status: ok ? 200 : 503 }));
+  };
+  return { calls, fetchImpl };
+}
+
+test("requireJourneyStack resolves on the journey stack and reads its /scalar page", async () => {
+  const { calls, fetchImpl } = scalarPage(`<html>${JOURNEY_TITLE}</html>`);
+  await requireJourneyStack("http://127.0.0.1:8000/api/v1", fetchImpl);
+  assert.deepEqual(calls, ["http://127.0.0.1:8000/scalar"]);
+});
+
+test("requireJourneyStack refuses a developer API before anything else is sent", async () => {
+  const { fetchImpl } = scalarPage(`<html>${PLAIN_TITLE}</html>`);
+  await assert.rejects(
+    requireJourneyStack("http://127.0.0.1:8000/api/v1", fetchImpl),
+    (error) =>
+      error.message.startsWith("Refusing to sign in: http://127.0.0.1:8000 ") &&
+      error.message.includes("is not the browser-journeys API") &&
+      !API_PATH.test(error.message)
+  );
+});
+
+test("requireJourneyStack refuses an unreachable API and a failed reference page", async () => {
+  const unreachable = () => Promise.reject(new TypeError("fetch failed"));
+  await assert.rejects(
+    requireJourneyStack("http://127.0.0.1:8000/api/v1", unreachable),
+    NOT_JOURNEY_API
+  );
+  const { fetchImpl } = scalarPage(`<html>${JOURNEY_TITLE}</html>`, {
+    ok: false,
+  });
+  await assert.rejects(
+    requireJourneyStack("http://127.0.0.1:8000/api/v1", fetchImpl),
+    NOT_JOURNEY_API
+  );
+});
+
+test("the marker counts only in the title, not in the page body", async () => {
+  const { fetchImpl } = scalarPage(
+    "<html><body>(browser journeys)</body></html>"
+  );
+  assert.equal(
+    await hasJourneyMarker("http://127.0.0.1:8000/api/v1", fetchImpl),
+    false
+  );
+});
+
+test("the kit checks the journey stack before any credential or code is sent", async () => {
+  const kit = new URL("../../tests/kit/", import.meta.url);
+  const session = await readFile(new URL("session.ts", kit), "utf8");
+  const setup = await readFile(new URL("setup.ts", kit), "utf8");
+  // signInViaApi: the guard comes before the TOTP claim and the credential POST.
+  const guard = session.indexOf(
+    "await requireJourneyStack(apiUrl, fetchImpl);"
+  );
+  assert.notEqual(guard, -1);
+  assert.ok(guard < session.indexOf("claimTotp(account.totpSecret)"));
+  assert.ok(guard < session.indexOf("`${apiUrl.replace("));
+  // defineSignInSetup: each setup checks before it signs anyone in.
+  const setupGuard = setup.indexOf("await requireJourneyStack(apiUrl);");
+  assert.notEqual(setupGuard, -1);
+  assert.ok(setupGuard < setup.indexOf("signInViaApi(apiUrl, account)"));
 });

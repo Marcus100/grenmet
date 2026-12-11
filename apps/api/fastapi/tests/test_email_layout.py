@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from src import email_layout as layout
+from tests.naive_time import naive_utc
 
 NAVY = "#0b132b"
 
@@ -224,8 +225,8 @@ def test_preview_is_hidden_and_escaped() -> None:
 def test_google_calendar_link_carries_title_dates_location_and_utc() -> None:
     url = layout.google_calendar_url(
         title="Haircut with Jeriann",
-        starts_at=datetime(2026, 11, 23, 11, 30),  # naive UTC
-        ends_at=datetime(2026, 11, 23, 12, 15),
+        starts_at=naive_utc(2026, 11, 23, 11, 30),  # naive UTC
+        ends_at=naive_utc(2026, 11, 23, 12, 15),
         location="Lower Lucas Street",
         details="Booked with Babydoll Beauty Bar",
     )
