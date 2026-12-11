@@ -562,7 +562,13 @@ async def revoke_access_material(session: AsyncSession, user: User) -> None:
     and revokes the API keys the account created. Shared by the squatting retirement
     and by sign-in setup confirmation (#984). Callers decide about the password,
     the authenticator and the recovery codes; this helper leaves them alone.
+
+    Lock order for every auth path: account, then credential, then session. The
+    account lock comes first here (a no-op when the caller holds it), so a passkey
+    ceremony that locks the account before the credential and session cannot
+    deadlock with this delete (#3357).
     """
+    await session.execute(select(User.id).where(User.id == user.id).with_for_update())
     user.known_device_keys = []
     await session.execute(delete(LoginSession).where(LoginSession.user_id == user.id))
     await session.execute(

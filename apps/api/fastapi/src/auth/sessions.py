@@ -580,6 +580,7 @@ async def rotate_session(
     (cap passed, or authenticator gone) is revoked and refused, so no access token
     can be minted from it afterwards.
     """
+    # Lock order: account, then session (docs/api/auth-decisions.md; src/auth/AGENTS.md).
     await session.refresh(user, with_for_update=True)
     # Lock the old row as well. A concurrent refresh of the same secret waits here,
     # then sees it revoked and gets the 401, so the chain cannot fork (#2193).
