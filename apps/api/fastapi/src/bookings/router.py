@@ -58,6 +58,7 @@ from . import (
     availability,
     calendar_feed,
     claims,
+    confirmation,
     customers,
     deposit_payments,
     external_calendar,
@@ -643,7 +644,7 @@ async def get_setup_checklist(*, session: SessionDep, org: BookingsOrgRead) -> A
         "itself up gets 409 `SETUP_INCOMPLETE` until its setup checklist is done. "
         "`brand_color` and "
         "`logo_file_id` set the accent and logo used in the business's emails."
-        " A member needs `bookings.profile.update` (owners and admins hold it), and also `bookings.payment_settings.update` to change the deposit payment link, deposit instructions, deposit collection, manage-booking address, notification email or `enabled`."
+        ' A member needs `bookings.profile.update` (owners and admins hold it), and also `bookings.payment_settings.update` to change the deposit payment link, deposit instructions, deposit collection, manage-booking address, notification email or `enabled`. Such a change also needs a fresh "Confirm it\'s you" on the session (403 `recent_sign_in_required` otherwise).'
     ),
     operation_id="bookingsUpsertProfile",
     responses=WRITE_ERRORS,
@@ -653,15 +654,20 @@ async def upsert_profile(
     session: SessionDep,
     org: Annotated[OrgContext, _setup_key("bookings.profile.update")],
     payload: BookingProfileUpdate,
+    token: TokenDep,
 ) -> Any:
     if await service.changes_payment_settings(
         session, organisation_id=org.organisation_id, payload=payload
-    ) and not await grants.has_org_permission(
-        session,
-        membership=org.membership,
-        permission_key="bookings.payment_settings.update",
     ):
-        raise OrganisationPermissionError()
+        if not await grants.has_org_permission(
+            session,
+            membership=org.membership,
+            permission_key="bookings.payment_settings.update",
+        ):
+            raise OrganisationPermissionError()
+        await confirmation.require_payment_settings_confirmation(
+            session, org.user, token
+        )
     profile = await service.upsert_profile(
         session, organisation_id=org.organisation_id, payload=payload
     )
