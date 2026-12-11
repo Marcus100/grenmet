@@ -5,8 +5,8 @@ Customer notes were open to any signed-in member. They now need
 bundle holds. So that nobody loses access on deploy, this grants the bundle to every
 active member of each organisation that holds the Bookings entitlement. New members get
 it when they join (``grants.ensure_default_grants``). Idempotent: a member who has ever
-had the bundle, even a revoked one, is skipped. The downgrade ends only the grants this
-migration wrote (no granter, no expiry, still live).
+had the bundle, even a revoked one, is skipped. The downgrade deletes the grants with no granter (written by
+this migration or the default-grant helper), so a later upgrade grants again.
 
 Revision ID: bookingsmembergrants20261211
 Revises: hrsetupsplits20261211
@@ -48,15 +48,13 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # Delete (not end) the rows this migration and the default-grant helper wrote, so
+    # a later upgrade can grant again. A grant an admin made by hand has a granter.
     op.execute(
         sa.text(
             """
-            UPDATE org.membership_grant
-            SET revoked_at = NOW()
-            WHERE role_key = :role_key
-              AND granted_by IS NULL
-              AND expires_at IS NULL
-              AND revoked_at IS NULL
+            DELETE FROM org.membership_grant
+            WHERE role_key = :role_key AND granted_by IS NULL
             """
         ).bindparams(role_key=ROLE_KEY)
     )
