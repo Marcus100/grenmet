@@ -564,9 +564,9 @@ them. This is their record as live on 11 Dec 2026; update it in the same change
 whenever the dashboard changes. Evaluation order matters: the rules run in the
 order below.
 
-1. **`babydoll.barrels.gd` → `babydollbeautybar.com`.** A static redirect of the
-   Barrels address of the Babydoll site to the client's own domain
-   (`https://babydollbeautybar.com/`, 301). Details:
+1. **`babydoll.barrels.gd` → `babydollbeautybar.com`.** A redirect of the
+   Barrels address of the Babydoll site to the client's own domain, 301, keeping
+   the path and query (`/x?y=1` goes to `https://babydollbeautybar.com/x?y=1`). Details:
    [deployment.md](../deployment.md#canonical-app-domains).
 2. **Redirect from WWW to root [Template].** `www.barrels.gd` to `https://barrels.gd/`
    with a 301, from the dashboard's template. Details:
