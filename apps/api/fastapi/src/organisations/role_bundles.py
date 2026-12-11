@@ -79,6 +79,20 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
         ),
         "events-refunds": frozenset({"events.refunds.issue", "events.orders.cancel"}),
         "events-team": frozenset({"events.team.manage"}),
+        # Payments (#3424). Owners and admins hold every payments key through the role
+        # rule; one bundle per key lets an organisation hand out a single action.
+        "payments-team": frozenset({"payments.team.manage"}),
+        "payments-intents-create": frozenset({"payments.intents.create"}),
+        "payments-intents-read": frozenset({"payments.intents.read"}),
+        "payments-balance-read": frozenset({"payments.balance.read"}),
+        "payments-refund": frozenset({"payments.refund"}),
+        "payments-manual-record": frozenset({"payments.manual.record"}),
+        "payments-refunds-create": frozenset({"payments.refunds.create"}),
+        "payments-merchant-read": frozenset({"payments.merchant.read"}),
+        "payments-merchant-manage": frozenset({"payments.merchant.manage"}),
+        "payments-merchant-test-checkout": frozenset(
+            {"payments.merchant.test_checkout"}
+        ),
         # Contacts (#3424): one bundle per write key; owners and admins hold them all.
         "contacts-team": frozenset({"contacts.team.manage"}),
         "contacts-contacts-create": frozenset({"contacts.contacts.create"}),
@@ -193,14 +207,16 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         ),
         "bookings-profile-update": (
             "Edit the studio's public page",
-            "Edit the studio's public page: name, address, hours rules and contact "
-            "details. Deposit, link, alert and on/off changes need Payment settings too.",
+            "Edit the studio's public page: name, hours rules, about text and contact "
+            "details. Money, link, alert, booking-address and on/off changes need "
+            "Payment settings too.",
         ),
         "bookings-payment-settings-update": (
             "Change the studio's payment settings",
-            "Change where deposits go (payment link, instructions, who collects), "
-            "the manage-booking address, the alert email and the online booking switch. "
-            "Works together with Edit the studio's public page.",
+            "Change how the studio takes money (deposit rules and payment link, late "
+            "fees, currency), the booking address, the manage link, the alert email and "
+            "the online booking switch. Works together with Edit the studio's public "
+            "page.",
         ),
         "bookings-gallery-add": (
             "Add a photo to the studio gallery",
@@ -291,6 +307,46 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
             "Issue refunds on ticket sales and cancel orders.",
         ),
         "events-team": ("Team manager", "Give and remove Events roles for others."),
+        "payments-team": (
+            "Payments team manager",
+            "Give and remove Payments roles for others.",
+        ),
+        "payments-intents-create": (
+            "Create payments",
+            "Create a payment to collect money for something the organisation sells.",
+        ),
+        "payments-intents-read": (
+            "See payments",
+            "List and open the organisation's payments.",
+        ),
+        "payments-balance-read": (
+            "See payments balance",
+            "See the organisation's payments balance.",
+        ),
+        "payments-refund": (
+            "Record WiPay refunds",
+            "Record a refund made in the WiPay dashboard against a WiPay payment.",
+        ),
+        "payments-manual-record": (
+            "Record manual payments",
+            "Record cash, bank or cheque money received outside the card rail.",
+        ),
+        "payments-refunds-create": (
+            "Refund card payments",
+            "Refund a card payment, in full or in part.",
+        ),
+        "payments-merchant-read": (
+            "See WiPay settings",
+            "See the organisation's WiPay account settings.",
+        ),
+        "payments-merchant-manage": (
+            "Change WiPay settings",
+            "Change the organisation's WiPay account settings.",
+        ),
+        "payments-merchant-test-checkout": (
+            "Run WiPay test checkout",
+            "Start a WiPay test checkout for the organisation.",
+        ),
         "contacts-team": (
             "Contacts team manager",
             "Give and remove Contacts roles for others.",

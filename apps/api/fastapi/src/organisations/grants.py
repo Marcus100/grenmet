@@ -330,18 +330,24 @@ async def ensure_default_grants(
         if membership_id is not None:
             query = query.where(Membership.id == membership_id)
         for target in (await session.scalars(query)).all():
-            session.add(
-                MembershipGrant(
-                    id=new_grant_id(),
-                    membership_id=target,
-                    organisation_id=organisation_id,
-                    role_key=role_key,
-                    granted_at=now,
-                )
-            )
+            # A savepoint per row: a join racing the app being switched on can write
+            # the same grant first, and the unique index then refuses this one. That
+            # is already the wanted state, so skip it instead of failing the request.
+            try:
+                async with session.begin_nested():
+                    session.add(
+                        MembershipGrant(
+                            id=new_grant_id(),
+                            membership_id=target,
+                            organisation_id=organisation_id,
+                            role_key=role_key,
+                            granted_at=now,
+                        )
+                    )
+                    await session.flush()
+            except IntegrityError:
+                continue
             written += 1
-    if written:
-        await session.flush()
     return written
 
 

@@ -18,7 +18,7 @@ from alembic.config import Config
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from alembic.script import ScriptDirectory
-from sqlalchemy import Connection, select, text
+from sqlalchemy import Connection, delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
@@ -248,25 +248,47 @@ async def test_an_admin_revocation_survives_leaving_and_rejoining(
     assert await _live_grants(db_async, org_id, member_id) == []
 
 
-async def test_default_grants_are_audited(db_async: AsyncSession) -> None:
+async def test_default_grants_are_audited_when_made_and_when_a_member_leaves(
+    db_async: AsyncSession,
+) -> None:
     owner, member = await make_user(db_async), await make_user(db_async)
-    member_id = member.id
+    owner_id, member_id = owner.id, member.id
     org = await make_org(
         db_async,
         "Audit Co",
         members=((owner, MembershipRole.OWNER), (member, MembershipRole.MEMBER)),
         apps=("bookings",),
     )
-    membership = await _membership_of(db_async, org.id, member_id)
-    entry = await db_async.scalar(
-        select(AuditEntry).where(
-            AuditEntry.record_type == "organisation_membership_grant",
-            AuditEntry.organisation_id == org.id,
-            AuditEntry.action == "create",
+    org_id = org.id
+    membership = await _membership_of(db_async, org_id, member_id)
+    membership_id = membership.id
+    grant_id = (
+        await db_async.scalars(
+            select(MembershipGrant.id).where(
+                MembershipGrant.membership_id == membership_id
+            )
         )
+    ).one()
+
+    async def actions() -> list[str]:
+        rows = await db_async.scalars(
+            select(AuditEntry.action)
+            .where(
+                AuditEntry.record_type == "organisation_membership_grant",
+                AuditEntry.record_id == grant_id,
+            )
+            .order_by(AuditEntry.created_at)
+        )
+        return list(rows)
+
+    assert await actions() == ["create"]
+
+    await apply_removal(
+        db_async, org_id, membership_id, actor_id=owner_id, actor_may_grant_owner=True
     )
-    assert entry is not None
-    assert membership.id
+    await db_async.commit()
+
+    assert await actions() == ["create", "delete"]
 
 
 # --- the migration ---------------------------------------------------------------------
@@ -384,3 +406,74 @@ async def test_the_migration_backfills_existing_members_and_its_downgrade_undoes
         _run(raw.execution_options(isolation_level="AUTOCOMMIT"), migration.upgrade)
     db_async.expire_all()
     assert await _live_grants(db_async, org_id, ids[member]) == [BUNDLE]
+
+
+async def test_an_admin_revoked_member_stays_without_the_bundle_after_downgrade_and_upgrade(
+    db_async: AsyncSession, migration: ModuleType
+) -> None:
+    owner, member = await make_user(db_async), await make_user(db_async)
+    org = await make_org(
+        db_async,
+        "Revoked Roundtrip Co",
+        members=((owner, MembershipRole.OWNER), (member, MembershipRole.MEMBER)),
+        apps=("bookings",),
+    )
+    org_id, member_id = org.id, member.id
+    membership = await _membership_of(db_async, org_id, member_id)
+    grant = (
+        await db_async.scalars(
+            select(MembershipGrant).where(
+                MembershipGrant.membership_id == membership.id
+            )
+        )
+    ).one()
+    grant.revoked_at = utc_now()  # an admin took the bundle away from this member
+    await db_async.commit()
+    await db_async.rollback()
+    require_owned_database(settings.POSTGRES_DB, os.environ)
+
+    with engine.connect() as raw:
+        connection = raw.execution_options(isolation_level="AUTOCOMMIT")
+        _run(connection, migration.downgrade)
+        _run(connection, migration.upgrade)
+
+    assert await _live_grants(db_async, org_id, member_id) == []
+
+
+async def test_a_grant_another_request_wrote_first_is_skipped_not_a_500(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner, member = await make_user(db_async), await make_user(db_async)
+    owner_id, member_id = owner.id, member.id
+    org = await make_org(
+        db_async,
+        "Race Co",
+        members=((owner, MembershipRole.OWNER), (member, MembershipRole.MEMBER)),
+        apps=("bookings",),
+    )
+    org_id = org.id
+    owner_membership = await _membership_of(db_async, org_id, owner_id)
+    member_membership = await _membership_of(db_async, org_id, member_id)
+    taken = (
+        await db_async.scalars(
+            select(MembershipGrant.id).where(
+                MembershipGrant.membership_id == owner_membership.id
+            )
+        )
+    ).one()
+    await db_async.execute(
+        delete(MembershipGrant).where(
+            MembershipGrant.membership_id == member_membership.id
+        )
+    )
+    # The id this write would use is already taken, so the insert is refused as the
+    # unique index refuses a duplicate written by a racing request.
+    monkeypatch.setattr(grants, "new_grant_id", lambda: taken)
+
+    written = await grants.ensure_default_grants(
+        db_async, organisation_id=org_id, membership_id=None
+    )
+    await db_async.commit()
+
+    assert written == 0
+    assert await _live_grants(db_async, org_id, member_id) == []
