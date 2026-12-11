@@ -63,6 +63,40 @@ beforeEach(() => {
   redirect.mockClear();
 });
 
+describe("onboarding steps (#3427)", () => {
+  it("goes on to the phone step after a name saved in the flow", async () => {
+    authApiFetch.mockResolvedValue({});
+
+    await expect(
+      saveNameAction(
+        NAME_START,
+        form({ first_name: "Kezia", last_name: "", onboarding: "1" })
+      )
+    ).rejects.toThrow("REDIRECT /welcome?step=phone");
+  });
+
+  it("goes on to the photo step after a phone saved in the flow", async () => {
+    authApiFetch.mockResolvedValue({});
+
+    await expect(
+      savePhoneAction(
+        PHONE_START,
+        form({ onboarding: "1", phone: "+1 473 440 1234" })
+      )
+    ).rejects.toThrow("REDIRECT /welcome?step=photo");
+  });
+
+  it("keeps a refused step on the form with its error", async () => {
+    const state = await savePhoneAction(
+      PHONE_START,
+      form({ onboarding: "1", phone: "abc" })
+    );
+
+    expect(state.fieldErrors.phone).toBe(PHONE_SENTENCE);
+    expect(redirect).not.toHaveBeenCalled();
+  });
+});
+
 describe("saveNameAction", () => {
   it("saves both names with a PATCH and returns to the profile", async () => {
     authApiFetch.mockResolvedValue({});

@@ -4179,6 +4179,7 @@ export type { CheckInCreate } from "./CheckInCreate.js";
 export type { CheckInPublic } from "./CheckInPublic.js";
 export type { CheckoutSessionPublic } from "./CheckoutSessionPublic.js";
 export type { CleanerArea } from "./CleanerArea.js";
+export type { CleanerClockIn } from "./CleanerClockIn.js";
 export type { CleanerProblem } from "./CleanerProblem.js";
 export type { CleanerProblemPropertiesCategoryEnum } from "./CleanerProblemPropertiesCategoryEnum.js";
 export { cleanerProblemPropertiesCategoryEnum } from "./CleanerProblemPropertiesCategoryEnum.js";
@@ -4189,6 +4190,7 @@ export type { CleanerVisit } from "./CleanerVisit.js";
 export type { ClientErrorApp } from "./ClientErrorApp.js";
 export { clientErrorApp } from "./ClientErrorApp.js";
 export type { ClientErrorReport } from "./ClientErrorReport.js";
+export type { ClockInRequest } from "./ClockInRequest.js";
 export type { ClockPunchApprove } from "./ClockPunchApprove.js";
 export type { ClockPunchApproveBody } from "./ClockPunchApproveBody.js";
 export type { ClockPunchesPublic } from "./ClockPunchesPublic.js";
@@ -9146,6 +9148,21 @@ export type { JanitorialBundle } from "./JanitorialBundle.js";
 export type { JanitorialBundleItem } from "./JanitorialBundleItem.js";
 export type { JanitorialCatalogue } from "./JanitorialCatalogue.js";
 export type {
+  JanitorialClockInBody,
+  JanitorialClockInOptions,
+  JanitorialClockInPath,
+  JanitorialClockInResponse,
+  JanitorialClockInResponses,
+  JanitorialClockInStatus200,
+  JanitorialClockInStatus201,
+  JanitorialClockInStatus401,
+  JanitorialClockInStatus403,
+  JanitorialClockInStatus404,
+  JanitorialClockInStatus409,
+  JanitorialClockInStatus422,
+  JanitorialClockInStatus503,
+} from "./JanitorialClockIn.js";
+export type {
   JanitorialCompleteVisitOptions,
   JanitorialCompleteVisitPath,
   JanitorialCompleteVisitResponse,
@@ -9336,6 +9353,18 @@ export type {
   JanitorialGetShiftBoardStatus422,
   JanitorialGetShiftBoardStatus503,
 } from "./JanitorialGetShiftBoard.js";
+export type {
+  JanitorialGetSiteLinksOptions,
+  JanitorialGetSiteLinksPath,
+  JanitorialGetSiteLinksResponse,
+  JanitorialGetSiteLinksResponses,
+  JanitorialGetSiteLinksStatus200,
+  JanitorialGetSiteLinksStatus401,
+  JanitorialGetSiteLinksStatus403,
+  JanitorialGetSiteLinksStatus404,
+  JanitorialGetSiteLinksStatus422,
+  JanitorialGetSiteLinksStatus503,
+} from "./JanitorialGetSiteLinks.js";
 export type { JanitorialGrant } from "./JanitorialGrant.js";
 export type {
   JanitorialListGrantsOptions,
@@ -9485,12 +9514,42 @@ export type {
   JanitorialSetContractorOrganisationStatus422,
   JanitorialSetContractorOrganisationStatus503,
 } from "./JanitorialSetContractorOrganisation.js";
+export type {
+  JanitorialSetSiteClientBody,
+  JanitorialSetSiteClientOptions,
+  JanitorialSetSiteClientPath,
+  JanitorialSetSiteClientResponse,
+  JanitorialSetSiteClientResponses,
+  JanitorialSetSiteClientStatus200,
+  JanitorialSetSiteClientStatus401,
+  JanitorialSetSiteClientStatus403,
+  JanitorialSetSiteClientStatus404,
+  JanitorialSetSiteClientStatus409,
+  JanitorialSetSiteClientStatus422,
+  JanitorialSetSiteClientStatus503,
+} from "./JanitorialSetSiteClient.js";
+export type {
+  JanitorialSetSiteContractorBody,
+  JanitorialSetSiteContractorOptions,
+  JanitorialSetSiteContractorPath,
+  JanitorialSetSiteContractorResponse,
+  JanitorialSetSiteContractorResponses,
+  JanitorialSetSiteContractorStatus200,
+  JanitorialSetSiteContractorStatus401,
+  JanitorialSetSiteContractorStatus403,
+  JanitorialSetSiteContractorStatus404,
+  JanitorialSetSiteContractorStatus409,
+  JanitorialSetSiteContractorStatus422,
+  JanitorialSetSiteContractorStatus503,
+} from "./JanitorialSetSiteContractor.js";
 export type { JanitorialShiftAssignment } from "./JanitorialShiftAssignment.js";
 export type { JanitorialShiftAssignmentPropertiesStatusEnum } from "./JanitorialShiftAssignmentPropertiesStatusEnum.js";
 export { janitorialShiftAssignmentPropertiesStatusEnum } from "./JanitorialShiftAssignmentPropertiesStatusEnum.js";
 export type { JanitorialShiftBoard } from "./JanitorialShiftBoard.js";
 export type { JanitorialShiftPattern } from "./JanitorialShiftPattern.js";
 export type { JanitorialSite } from "./JanitorialSite.js";
+export type { JanitorialSiteContractor } from "./JanitorialSiteContractor.js";
+export type { JanitorialSiteLinks } from "./JanitorialSiteLinks.js";
 export type {
   JanitorialSpecOptions,
   JanitorialSpecResponse,
@@ -12172,6 +12231,8 @@ export type { SignaturePublic } from "./SignaturePublic.js";
 export type { SignedDocumentList } from "./SignedDocumentList.js";
 export type { SignedDocumentPublic } from "./SignedDocumentPublic.js";
 export type { SignInSetupIssue } from "./SignInSetupIssue.js";
+export type { SiteClientSet } from "./SiteClientSet.js";
+export type { SiteContractorSet } from "./SiteContractorSet.js";
 export type { SiteSubscribeRequest } from "./SiteSubscribeRequest.js";
 export type { SocialInsuranceSchemeCreate } from "./SocialInsuranceSchemeCreate.js";
 export type { SocialInsuranceSchemePublic } from "./SocialInsuranceSchemePublic.js";

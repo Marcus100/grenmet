@@ -93,7 +93,12 @@ export async function saveNameAction(
     };
   }
   revalidateProfilePages();
-  redirect("/profile?saved=name");
+  // Inside the first-sign-in flow (#3427) go on to the next step; the target is fixed.
+  redirect(
+    readField(formData, "onboarding")
+      ? "/welcome?step=phone"
+      : "/profile?saved=name"
+  );
 }
 
 /**
@@ -137,6 +142,7 @@ export async function savePhoneAction(
     };
   }
   revalidateProfilePages();
+  if (readField(formData, "onboarding")) redirect("/welcome?step=photo");
   redirect(
     values.phone ? "/profile?saved=phone" : "/profile?saved=phone-removed"
   );

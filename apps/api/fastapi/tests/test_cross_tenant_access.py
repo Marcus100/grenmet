@@ -216,6 +216,13 @@ ALLOWED: dict[tuple[str, str], str] = {
     "client's (tests/janitorial/test_problems_api.py)",
     (
         "POST",
+        "/janitorial/me/shift-assignments/{assignment_id}/clock-in",
+    ): "janitorial is a separate database with no organisations; the assignment "
+    "is matched to the caller's own staff record in the query, and another "
+    "cleaner's shift answers 404 with nothing written "
+    "(tests/janitorial/test_cleaner_api.py)",
+    (
+        "POST",
         "/janitorial/me/problems/{problem_id}/photos",
     ): "same as the visit photo: the report is matched to the caller's own staff "
     "record in the query and another cleaner's report answers 404 "
