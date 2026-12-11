@@ -80,6 +80,51 @@ stops with a clear error if it is missing. A GitHub App token works the same
 way. The smoke workflow only comments and opens issues, so the default token is
 enough there.
 
+## Cloudflare cron trigger (#3421)
+
+GitHub's scheduler drops or delays `promote-staging.yml` runs by hours (10 Dec
+2026). The Worker `infra/workers/promote-trigger/` dispatches the workflow
+(`POST .../actions/workflows/promote-staging.yml/dispatches`, `{"ref":"main"}`)
+at 13:17 and 21:17 UTC (09:17 and 17:17 in Grenada). The GitHub schedule stays
+as a fallback; the workflow is idempotent, so a double run is harmless. The
+Worker has no fetch handler, never logs the token (the status code is in the error), and a non-204 answer
+fails the cron invocation so it shows in Cloudflare. Nothing deploys it from CI.
+
+Owner steps (once):
+
+0. Do not create the token until #3426 is merged.
+1. Create a dedicated fine-grained token on GitHub (not one shared with
+   anything else): repository `barrels-grenada/grenmet` only, permission
+   Actions read and write, nothing else (Metadata read is automatic). Set a
+   90-day expiry and diarise the renewal.
+2. From `infra/workers/promote-trigger/`, store it:
+   `pnpm exec wrangler secret put GITHUB_DISPATCH_TOKEN` (paste at the prompt).
+3. Deploy: `pnpm exec wrangler deploy`.
+4. Check: Cloudflare, Workers, `promote-trigger`, Triggers shows both crons.
+   The Worker writes no success log line: after the next slot, a successful
+   cron invocation in Cloudflare and a `workflow_dispatch` run of
+   `promote-staging.yml` in the Actions tab mean it worked. A failure shows as
+   a failed invocation with the status code in the error.
+
+What the token can do. Actions write is wider than "promote staging": the
+holder can dispatch any `workflow_dispatch` workflow in this repository, with
+any inputs, on any branch, and can cancel or re-run runs. A dispatched
+workflow that targets an environment with no required reviewers runs with that
+environment's secrets without a human click (check Settings, Environments for
+which ones have reviewers; every environment except `production` has no
+required reviewers, with these branch policies: `build` (dev), `staging`
+(staging), and `cloudflare-preview`, `production-backup`,
+`production-monitoring`, `staging-backup`, `staging-monitoring` and
+`staging-promotion` (main)). The restore-drill dispatch input risk is tracked in
+#3426. The Worker only ever sends `{"ref":"main"}` to
+`promote-staging.yml`, but anyone with Workers edit rights on the Cloudflare
+account can redeploy the Worker or read the secret's use, so treat that
+permission as equal to this token. Keep the token dedicated, expiry at 90 days,
+and revoke it on any doubt.
+
+Token expired: the cron fails with status 401 in Cloudflare; create a new token
+and repeat step 2.
+
 ## Owner one-time setup
 
 - [ ] Settings, Environments: create `staging-promotion`, restrict it to the
