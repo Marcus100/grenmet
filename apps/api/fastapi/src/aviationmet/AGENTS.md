@@ -36,6 +36,11 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   the old warning, marks the old `superseded` and publishes `…_amended` (key
   `<new id>:amend`, `supersedes_id` in the payload) instead of `…_issued`; if the old
   warning was cancelled or expired meanwhile the issue is a 409.
+- **Consumers of `…_amended`** replace the warning named by `supersedes_id` with this
+  one: no `…_cancelled` or `…_expired` event is ever sent for the superseded warning.
+- **Discard** (`POST .../discard`, the write key): a draft only, by its drafter only
+  (403 otherwise, 409 once checked); the row is kept as `discarded`, so an abandoned
+  amendment draft stops blocking a new amendment. No event.
 - **Cancel has its own key** (`aviationmet.warnings.cancel`), separate from issue.
   Every default bundle holding issue also holds cancel (a test enforces it), so a
   false warning is always cancellable; a custom role with issue only cannot cancel.

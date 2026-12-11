@@ -134,6 +134,7 @@ export { aviationmetAmendWarning } from "./aviationmetAmendWarning.js";
 export { aviationmetCancelWarning } from "./aviationmetCancelWarning.js";
 export { aviationmetCheckWarning } from "./aviationmetCheckWarning.js";
 export { aviationmetCreateWarning } from "./aviationmetCreateWarning.js";
+export { aviationmetDiscardWarning } from "./aviationmetDiscardWarning.js";
 export { aviationmetGetMyAccess } from "./aviationmetGetMyAccess.js";
 export { aviationmetGetWarning } from "./aviationmetGetWarning.js";
 export { aviationmetIssueWarning } from "./aviationmetIssueWarning.js";

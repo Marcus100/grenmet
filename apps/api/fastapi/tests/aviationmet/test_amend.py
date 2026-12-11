@@ -302,3 +302,54 @@ async def test_another_organisation_cannot_amend(
         f"{API}/warnings/{old_id}/amend", headers=other.h(other.forecaster)
     )
     assert refused.status_code in {403, 404}, refused.text
+
+
+async def test_a_discarded_amendment_frees_the_warning_for_a_new_one(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    old_id = await _issued(async_client, world)
+    first = (await _amend(async_client, world, old_id)).json()["id"]
+    assert (await _amend(async_client, world, old_id)).status_code == 409
+    # Only the drafter discards; a second forecaster cannot.
+    other = await async_client.post(
+        f"{API}/warnings/{first}/discard", headers=world.h(world.other_forecaster)
+    )
+    assert other.status_code == 403, other.text
+    gone = await async_client.post(
+        f"{API}/warnings/{first}/discard", headers=world.h(world.forecaster)
+    )
+    assert gone.status_code == 200, gone.text
+    assert gone.json()["status"] == "discarded"
+    again = await _amend(async_client, world, old_id)
+    assert again.status_code == 201, again.text
+    assert again.json()["id"] != first
+
+
+async def test_only_a_draft_is_discarded_and_it_needs_the_write_key(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    issued_id = await _issued(async_client, world)
+    refused = await async_client.post(
+        f"{API}/warnings/{issued_id}/discard", headers=world.h(world.forecaster)
+    )
+    assert refused.status_code == 409, refused.text
+    draft = str((await _draft(async_client, world))["id"])
+    no_key = await async_client.post(
+        f"{API}/warnings/{draft}/discard", headers=world.h(world.checker)
+    )
+    assert no_key.status_code == 403, no_key.text
+    assert (
+        await async_client.post(
+            f"{API}/warnings/{draft}/discard", headers=world.h(world.forecaster)
+        )
+    ).status_code == 200
+    twice = await async_client.post(
+        f"{API}/warnings/{draft}/discard", headers=world.h(world.forecaster)
+    )
+    assert twice.status_code == 409, twice.text
+    edit = await async_client.put(
+        f"{API}/warnings/{draft}", headers=world.h(world.forecaster), json=_body()
+    )
+    assert edit.status_code == 409, edit.text

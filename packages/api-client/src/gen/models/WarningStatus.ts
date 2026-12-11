@@ -10,6 +10,7 @@ export const warningStatus = {
   cancelled: "cancelled",
   expired: "expired",
   superseded: "superseded",
+  discarded: "discarded",
 } as const;
 
 export type WarningStatus = (typeof warningStatus)[keyof typeof warningStatus];

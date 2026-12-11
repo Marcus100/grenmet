@@ -1667,6 +1667,20 @@ export type {
   AviationmetCreateWarningStatus422,
 } from "./AviationmetCreateWarning.js";
 export type {
+  AviationmetDiscardWarningHeaders,
+  AviationmetDiscardWarningOptions,
+  AviationmetDiscardWarningPath,
+  AviationmetDiscardWarningResponse,
+  AviationmetDiscardWarningResponses,
+  AviationmetDiscardWarningStatus200,
+  AviationmetDiscardWarningStatus400,
+  AviationmetDiscardWarningStatus401,
+  AviationmetDiscardWarningStatus403,
+  AviationmetDiscardWarningStatus404,
+  AviationmetDiscardWarningStatus409,
+  AviationmetDiscardWarningStatus422,
+} from "./AviationmetDiscardWarning.js";
+export type {
   AviationmetGetMyAccessHeaders,
   AviationmetGetMyAccessOptions,
   AviationmetGetMyAccessResponse,

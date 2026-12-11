@@ -1518,6 +1518,7 @@ CASES: list[Case] = [
     Case("POST", f"{AW}/issue", aviationmet_checked),
     Case("POST", f"{AW}/cancel", aviationmet_issued),
     Case("POST", f"{AW}/amend", aviationmet_issued),
+    Case("POST", f"{AW}/discard", aviationmet_owned_draft),
     # incidents
     Case(
         "PATCH",

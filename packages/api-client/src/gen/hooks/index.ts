@@ -679,6 +679,11 @@ export {
   useAviationmetCreateWarning,
 } from "./useAviationmetCreateWarning.js";
 export {
+  aviationmetDiscardWarningMutationKey,
+  aviationmetDiscardWarningMutationOptions,
+  useAviationmetDiscardWarning,
+} from "./useAviationmetDiscardWarning.js";
+export {
   aviationmetGetMyAccessQueryKey,
   aviationmetGetMyAccessQueryOptions,
   useAviationmetGetMyAccess,

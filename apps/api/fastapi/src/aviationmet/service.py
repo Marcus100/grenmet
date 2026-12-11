@@ -191,6 +191,19 @@ async def update_warning(
     return warning
 
 
+async def discard_warning(
+    session: AsyncSession, *, organisation_id: str, warning_id: str, actor: User
+) -> AviationWarning:
+    """Set a draft aside (its row is kept). An abandoned amendment draft stops
+    blocking a new amendment of the same warning."""
+    warning = await get_warning(
+        session, organisation_id=organisation_id, warning_id=warning_id, lock=True
+    )
+    transitions.discard_warning(warning, actor_id=actor.id)
+    await session.flush()
+    return warning
+
+
 async def check_warning(
     session: AsyncSession,
     *,

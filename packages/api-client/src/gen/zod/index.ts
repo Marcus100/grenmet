@@ -1610,6 +1610,21 @@ export {
   aviationmetCreateWarningStatus422Schema,
 } from "./aviationmetCreateWarningSchema.js";
 export {
+  aviationmetDiscardWarningErrorSchema,
+  aviationmetDiscardWarningHeadersSchema,
+  aviationmetDiscardWarningHeaderXBarrelsOrganisationSchema,
+  aviationmetDiscardWarningPathSchema,
+  aviationmetDiscardWarningPathWarningIdSchema,
+  aviationmetDiscardWarningResponseSchema,
+  aviationmetDiscardWarningStatus200Schema,
+  aviationmetDiscardWarningStatus400Schema,
+  aviationmetDiscardWarningStatus401Schema,
+  aviationmetDiscardWarningStatus403Schema,
+  aviationmetDiscardWarningStatus404Schema,
+  aviationmetDiscardWarningStatus409Schema,
+  aviationmetDiscardWarningStatus422Schema,
+} from "./aviationmetDiscardWarningSchema.js";
+export {
   aviationmetGetMyAccessErrorSchema,
   aviationmetGetMyAccessHeadersSchema,
   aviationmetGetMyAccessHeaderXBarrelsOrganisationSchema,

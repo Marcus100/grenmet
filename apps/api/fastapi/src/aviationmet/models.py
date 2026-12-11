@@ -33,6 +33,8 @@ class WarningStatus(str, Enum):
     EXPIRED = "expired"
     #: Replaced by an amendment that was issued after it.
     SUPERSEDED = "superseded"
+    #: A draft its drafter set aside before it was checked or issued.
+    DISCARDED = "discarded"
 
 
 class Phenomenon(str, Enum):
