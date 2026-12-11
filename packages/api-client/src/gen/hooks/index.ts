@@ -3544,6 +3544,11 @@ export {
   useJanitorialGetShiftBoard,
 } from "./useJanitorialGetShiftBoard.js";
 export {
+  janitorialGetSiteLinksQueryKey,
+  janitorialGetSiteLinksQueryOptions,
+  useJanitorialGetSiteLinks,
+} from "./useJanitorialGetSiteLinks.js";
+export {
   janitorialListGrantsQueryKey,
   janitorialListGrantsQueryOptions,
   useJanitorialListGrants,
@@ -3608,6 +3613,16 @@ export {
   janitorialSetContractorOrganisationMutationOptions,
   useJanitorialSetContractorOrganisation,
 } from "./useJanitorialSetContractorOrganisation.js";
+export {
+  janitorialSetSiteClientMutationKey,
+  janitorialSetSiteClientMutationOptions,
+  useJanitorialSetSiteClient,
+} from "./useJanitorialSetSiteClient.js";
+export {
+  janitorialSetSiteContractorMutationKey,
+  janitorialSetSiteContractorMutationOptions,
+  useJanitorialSetSiteContractor,
+} from "./useJanitorialSetSiteContractor.js";
 export {
   janitorialSpecQueryKey,
   janitorialSpecQueryOptions,

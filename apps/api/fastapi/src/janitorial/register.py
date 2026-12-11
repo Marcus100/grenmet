@@ -27,9 +27,11 @@ DOMAIN = Domain(
         ),
         PermissionDef(
             "janitorial.scope.manage",
-            "Grant buildings to supervisors; act on every building",
+            "Grant buildings to supervisors; act on every building; link contractors "
+            "to organisations and set a site's client organisation and contractor links",
             # Holders choose which organisation's members read the proof photos
-            # (PUT /contractors/{id}/organisation): two-step sign-in (ADR-0080).
+            # (PUT /contractors/{id}/organisation) and which organisation is a
+            # site's client (PUT /sites/{id}/client): two-step sign-in (ADR-0080).
             risk="elevated",
         ),
         PermissionDef("janitorial.work", "Record cleaning work in the janitor app"),

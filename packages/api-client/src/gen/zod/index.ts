@@ -9392,6 +9392,18 @@ export {
   janitorialGetShiftBoardStatus422Schema,
   janitorialGetShiftBoardStatus503Schema,
 } from "./janitorialGetShiftBoardSchema.js";
+export {
+  janitorialGetSiteLinksErrorSchema,
+  janitorialGetSiteLinksPathSchema,
+  janitorialGetSiteLinksPathSiteIdSchema,
+  janitorialGetSiteLinksResponseSchema,
+  janitorialGetSiteLinksStatus200Schema,
+  janitorialGetSiteLinksStatus401Schema,
+  janitorialGetSiteLinksStatus403Schema,
+  janitorialGetSiteLinksStatus404Schema,
+  janitorialGetSiteLinksStatus422Schema,
+  janitorialGetSiteLinksStatus503Schema,
+} from "./janitorialGetSiteLinksSchema.js";
 export { janitorialGrantSchema } from "./janitorialGrantSchema.js";
 export {
   janitorialListGrantsErrorSchema,
@@ -9539,10 +9551,41 @@ export {
   janitorialSetContractorOrganisationStatus422Schema,
   janitorialSetContractorOrganisationStatus503Schema,
 } from "./janitorialSetContractorOrganisationSchema.js";
+export {
+  janitorialSetSiteClientBodySchema,
+  janitorialSetSiteClientErrorSchema,
+  janitorialSetSiteClientPathSchema,
+  janitorialSetSiteClientPathSiteIdSchema,
+  janitorialSetSiteClientResponseSchema,
+  janitorialSetSiteClientStatus200Schema,
+  janitorialSetSiteClientStatus401Schema,
+  janitorialSetSiteClientStatus403Schema,
+  janitorialSetSiteClientStatus404Schema,
+  janitorialSetSiteClientStatus409Schema,
+  janitorialSetSiteClientStatus422Schema,
+  janitorialSetSiteClientStatus503Schema,
+} from "./janitorialSetSiteClientSchema.js";
+export {
+  janitorialSetSiteContractorBodySchema,
+  janitorialSetSiteContractorErrorSchema,
+  janitorialSetSiteContractorPathContractorIdSchema,
+  janitorialSetSiteContractorPathSchema,
+  janitorialSetSiteContractorPathSiteIdSchema,
+  janitorialSetSiteContractorResponseSchema,
+  janitorialSetSiteContractorStatus200Schema,
+  janitorialSetSiteContractorStatus401Schema,
+  janitorialSetSiteContractorStatus403Schema,
+  janitorialSetSiteContractorStatus404Schema,
+  janitorialSetSiteContractorStatus409Schema,
+  janitorialSetSiteContractorStatus422Schema,
+  janitorialSetSiteContractorStatus503Schema,
+} from "./janitorialSetSiteContractorSchema.js";
 export { janitorialShiftAssignmentPropertiesStatusEnumSchema } from "./janitorialShiftAssignmentPropertiesStatusEnumSchema.js";
 export { janitorialShiftAssignmentSchema } from "./janitorialShiftAssignmentSchema.js";
 export { janitorialShiftBoardSchema } from "./janitorialShiftBoardSchema.js";
 export { janitorialShiftPatternSchema } from "./janitorialShiftPatternSchema.js";
+export { janitorialSiteContractorSchema } from "./janitorialSiteContractorSchema.js";
+export { janitorialSiteLinksSchema } from "./janitorialSiteLinksSchema.js";
 export { janitorialSiteSchema } from "./janitorialSiteSchema.js";
 export {
   janitorialSpecErrorSchema,
@@ -12201,6 +12244,8 @@ export { signaturePublicSchema } from "./signaturePublicSchema.js";
 export { signedDocumentListSchema } from "./signedDocumentListSchema.js";
 export { signedDocumentPublicSchema } from "./signedDocumentPublicSchema.js";
 export { signInSetupIssueSchema } from "./signInSetupIssueSchema.js";
+export { siteClientSetSchema } from "./siteClientSetSchema.js";
+export { siteContractorSetSchema } from "./siteContractorSetSchema.js";
 export { siteSubscribeRequestSchema } from "./siteSubscribeRequestSchema.js";
 export { socialInsuranceSchemeCreateSchema } from "./socialInsuranceSchemeCreateSchema.js";
 export { socialInsuranceSchemePublicSchema } from "./socialInsuranceSchemePublicSchema.js";

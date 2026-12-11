@@ -3197,6 +3197,9 @@ anyone else only on granted buildings (none by default).
 | --- | --- | --- |
 | `GET /janitorial/access` | signed in | Portal flags plus `buildingIds` (null = every building); UI hint only |
 | `GET /janitorial/catalogue?site=` | `janitorial.view` | Sites, then buildings in scope with sections, areas (`code`, `spaceType`, `cleanlinessLevel`, `quantity`), tasks and bundles; inactive rows included |
+| `GET /janitorial/sites/{id}/links` | superuser or `janitorial.scope.manage` | A site's client organisation and serving contractors with dates (#2926) |
+| `PUT /janitorial/sites/{id}/client` | superuser or `janitorial.scope.manage` | Sets or clears the site's client organisation (`organisationSlug`, `expectedRevision`); unknown or inactive slug 422, history row written |
+| `PUT /janitorial/sites/{id}/contractors/{contractorId}` | superuser or `janitorial.scope.manage` | Links a contractor to a site from `startsOn` to `endsOn`; repeat to change dates (one row per pair) |
 | `POST /janitorial/buildings` | `janitorial.catalogue.manage` + all-building scope | New building at a site |
 | `PATCH /janitorial/buildings/{id}`, `POST/PATCH /janitorial/sections[/{id}]` | `janitorial.catalogue.manage` + building in scope | |
 | `POST/PATCH /janitorial/areas[/{id}]` | `janitorial.catalogue.manage` + building in scope | Code assigned on create (`GND-A0010`); omitted space type and level inferred from the name |

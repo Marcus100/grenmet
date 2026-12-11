@@ -974,7 +974,7 @@
       "risk": "elevated",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Grant buildings to supervisors; act on every building"
+      "description": "Grant buildings to supervisors; act on every building; link contractors to organisations and set a site's client organisation and contractor links"
     },
     "janitorial.shifts.manage": {
       "binding": "global",
