@@ -25,6 +25,7 @@ multi-ecosystem-groups:
       day: monday
       time: "06:00"
       timezone: America/Grenada
+    target-branch: dev
     commit-message:
       prefix: ⬆
 
@@ -108,7 +109,6 @@ updates:
   # Docker (API)
   - package-ecosystem: docker
     directory: /apps/api/fastapi
-    target-branch: dev
     multi-ecosystem-group: docker-images
     patterns:
       - "*"
@@ -130,7 +130,6 @@ updates:
   - package-ecosystem: docker
     directories:
       - /apps/web/*
-    target-branch: dev
     multi-ecosystem-group: docker-images
     patterns:
       - "*"
@@ -148,7 +147,6 @@ updates:
   # Docker (weather collectors image — same Python as the API)
   - package-ecosystem: docker
     directory: /infra/weather
-    target-branch: dev
     multi-ecosystem-group: docker-images
     patterns:
       - "*"
@@ -166,7 +164,6 @@ updates:
   # Docker (devcontainer image)
   - package-ecosystem: docker
     directory: /.devcontainer
-    target-branch: dev
     multi-ecosystem-group: docker-images
     patterns:
       - "*"
@@ -186,7 +183,6 @@ updates:
       - /surface
       - /surface/api
       - /surface/nginx
-    target-branch: dev
     multi-ecosystem-group: docker-images
     patterns:
       - "*"
@@ -212,7 +208,6 @@ updates:
   # (Elasticsearch 8, Loki 2, Prometheus 2, Traefik v2): no major bumps by bot.
   - package-ecosystem: docker-compose
     directory: /wis2box
-    target-branch: dev
     multi-ecosystem-group: docker-images
     patterns:
       - "*"
@@ -227,7 +222,6 @@ updates:
       - /infra/weather
       - /surface
       - /scripts/verification
-    target-branch: dev
     multi-ecosystem-group: docker-images
     patterns:
       - "*"
@@ -276,7 +270,6 @@ updates:
   # Docker Compose (API)
   - package-ecosystem: docker-compose
     directory: /apps/api/fastapi
-    target-branch: dev
     multi-ecosystem-group: docker-images
     patterns:
       - "*"
@@ -300,7 +293,6 @@ updates:
   # Docker Compose (infra — postgres, traefik, adminer)
   - package-ecosystem: docker-compose
     directory: /infra/docker
-    target-branch: dev
     multi-ecosystem-group: docker-images
     patterns:
       - "*"
