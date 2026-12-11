@@ -318,9 +318,9 @@ export const ENFORCED_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
  * sends no CSP header for them, because a static header could not carry the
  * nonce. Nonces make every page of the app dynamically rendered (#2348):
  * admin from slice 2, account and auth from slice 3, bookings from slice 4,
- * gaa-admin and hr from slice 6 (Report-Only first: they are not yet in
- * `ENFORCED_APPS`). An inline `<script>` the app renders itself (next-themes'
- * or the theme boot script) must carry the nonce, read with
+ * gmsdash from slice 5, gaa-admin and hr from slice 6 (Report-Only first: they
+ * are not yet in `ENFORCED_APPS`). An inline `<script>` the app renders itself
+ * (next-themes' or the theme boot script) must carry the nonce, read with
  * `scriptNonceFromHeaders`.
  */
 export const NONCE_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
@@ -329,6 +329,7 @@ export const NONCE_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
   "auth",
   "bookings",
   "gaa-admin",
+  "gmsdash",
   "hr",
 ]);
 

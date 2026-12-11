@@ -104,6 +104,25 @@ async def report_as_cleaner(
     session: AsyncSession, user: User, payload: schemas.ProblemCreate
 ) -> schemas.CleanerProblem:
     staff = await service.cleaner(session, user)
+    key = payload.idempotencyKey
+    if key is not None:
+        earlier = await session.scalar(
+            select(Problem).where(
+                Problem.reported_by_staff_id == staff.id,
+                Problem.idempotency_key == key,
+            )
+        )
+        if earlier is not None:
+            if (
+                earlier.area_id != payload.areaId
+                or earlier.category != payload.category
+                or earlier.description != payload.description.strip()
+            ):
+                raise JanitorialConflict("This key was used for another report")
+            repeated = await session.get(Area, earlier.area_id)
+            if repeated is not None:
+                shown = await _photos(session, [earlier.id])
+                return _cleaner_view(earlier, repeated, shown.get(earlier.id, []))
     area = await session.scalar(
         select(Area)
         .join(Building, Building.id == Area.building_id)
@@ -123,6 +142,7 @@ async def report_as_cleaner(
         source="cleaner",
         reported_by_staff_id=staff.id,
         shift_assignment_id=assignment.id,
+        idempotency_key=key,
     )
     session.add(problem)
     await history.flush(session, "This problem was already reported")
@@ -152,7 +172,7 @@ def address_key(address: str) -> str:
 
 async def report_public(
     session: AsyncSession, payload: schemas.PublicProblemCreate, address: str
-) -> None:
+) -> UUID:
     """Record a report from a public label scan; every bad token looks alike."""
     code = qr.verify_area(payload.qrToken)
     area = None
@@ -209,7 +229,9 @@ async def report_public(
     )
     session.add(problem)
     await session.flush()
+    problem_id = problem.id
     await session.commit()
+    return problem_id
 
 
 async def my_problems(

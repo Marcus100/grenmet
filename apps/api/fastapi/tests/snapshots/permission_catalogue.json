@@ -136,6 +136,14 @@
       "audit_reads": false,
       "description": "See the values of sensitive fields (medical, address, contact) in change history"
     },
+    "auth.roles.read": {
+      "binding": "global",
+      "entitlement": "auth",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List the roles you may assign in the organisation you administer (never roles above your own access)"
+    },
     "aviationmet.team.manage": {
       "binding": "organisation",
       "entitlement": "aviationmet",
@@ -848,6 +856,14 @@
       "audit_reads": false,
       "description": "Read raw model guidance meteograms without an organisation entitlement"
     },
+    "hr.catalogue.apply": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Import the missing GMS reference data (grades, approval policies, workflow templates) for a department"
+    },
     "hr.document.create": {
       "binding": "global",
       "entitlement": "hr",
@@ -959,6 +975,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Set up HR for the organisation you administer: staff onboarding, grades, approval policies, leave balances and the GMS catalogue"
+    },
+    "hr.staff.approve_registration": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Approve a verified staff registration in the organisation you administer (also needed to add a staff member in one step)"
+    },
+    "hr.staff.offboard": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Offboard a staff member in the organisation you administer: invalidate the credential and revoke access"
     },
     "hr.training.manage": {
       "binding": "global",
@@ -1239,6 +1271,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "API key: change Barrels Operations Log data"
+    },
+    "opspicture.read": {
+      "binding": "organisation",
+      "entitlement": "opspicture",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Ops picture: read the organisation's current operations picture"
+    },
+    "opspicture.team.manage": {
+      "binding": "organisation",
+      "entitlement": "opspicture",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Give organisation members ops picture roles you hold yourself"
     },
     "organisations.api_keys.read": {
       "binding": "global",
@@ -1950,6 +1998,7 @@
       "keys": [
         "absentee.report.create",
         "absentee.report.read.department",
+        "auth.roles.read",
         "calendar.event.create",
         "calendar.manage",
         "calendar.view",
@@ -1984,6 +2033,7 @@
       "keys": [
         "absentee.report.create",
         "absentee.report.read.department",
+        "auth.roles.read",
         "calendar.event.create",
         "calendar.manage",
         "calendar.view",
@@ -2126,15 +2176,19 @@
       "keys": [
         "absentee.report.read.department",
         "audit.view_sensitive",
+        "auth.roles.read",
         "calendar.event.create",
         "calendar.manage",
         "calendar.view",
+        "hr.catalogue.apply",
         "hr.document.create",
         "hr.document.manage",
         "hr.document.read.department",
         "hr.document.read.restricted",
         "hr.employment.manage",
         "hr.setup.manage",
+        "hr.staff.approve_registration",
+        "hr.staff.offboard",
         "hr.training.manage",
         "hr.training.read.department",
         "leave.request.action",
@@ -2438,6 +2492,7 @@
     "hr.training.read.department",
     "calendar.manage",
     "user.manage",
+    "auth.roles.read",
     "hr.employment.manage",
     "roster.manage",
     "roster.import",

@@ -61,6 +61,7 @@ from src.nhc.register import DOMAIN as NHC
 from src.notifications.register import DOMAIN as NOTIFICATIONS
 from src.operations.register import DOMAIN as OPERATIONS
 from src.opslog.register import DOMAIN as OPSLOG
+from src.opspicture.register import DOMAIN as OPSPICTURE
 from src.organisations.register import DOMAIN as ORGANISATIONS
 from src.payments.register import DOMAIN as PAYMENTS
 from src.profile_images.register import DOMAIN as PROFILE_IMAGES
@@ -92,6 +93,7 @@ DOMAINS: tuple[Domain, ...] = (
     OPSLOG,
     INCIDENTS,
     AVIATIONMET,
+    OPSPICTURE,
     CASES,
     COMMERCE,
     SALESBUS,
@@ -140,6 +142,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "auth.users",
     "auth.twofa",
     "auth.roles",
+    "auth.org_roles",
     "auth.permissions",
     "auth.role_assignments",
     "auth.admin",
@@ -234,6 +237,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "commerce.me",
     "salesbus.org",
     "aviationmet.org",
+    "opspicture.org",
 )
 
 

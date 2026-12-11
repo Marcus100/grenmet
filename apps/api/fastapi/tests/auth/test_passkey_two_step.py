@@ -60,7 +60,7 @@ ADMIN_APP = "barrels-admin"
 def notices(monkeypatch: pytest.MonkeyPatch) -> list[account_notices.Change]:
     sent: list[account_notices.Change] = []
     monkeypatch.setattr(
-        account_notices, "notify", lambda _s, *, email, change: sent.append(change)
+        account_notices, "notify", lambda _s, **fields: sent.append(fields["change"])
     )
     return sent
 
