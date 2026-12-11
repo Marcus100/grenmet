@@ -111,7 +111,7 @@ The following are not globally implemented yet:
 
 Do not document these as complete controls until code or infrastructure exists.
 
-The [secure development gap check](operations/ssdf-gap-check.md) compares the repository with the NIST SSDF and ranks further gaps. Secret scanning with push protection, Dependabot alerts and Dependabot security updates were switched on after that assessment.
+The [secure development gap check](archive/ssdf-gap-check.md) compares the repository with the NIST SSDF and ranks further gaps. Secret scanning with push protection, Dependabot alerts and Dependabot security updates were switched on after that assessment.
 
 ## Supply-chain checks
 

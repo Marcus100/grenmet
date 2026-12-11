@@ -1,5 +1,7 @@
 # Branch ruleset for `dev`
 
+> Archived 2026-12-11: the proposal was applied: the "Protect dev" ruleset is active; current source: `infra/github/rulesets.json` (kept in step by `rulesets-drift.yml`).
+
 **Status:** Applied: the "Protect dev" ruleset is active (checked 8 Dec 2026)  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-10-21

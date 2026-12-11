@@ -1,5 +1,7 @@
 # GMS operating baseline and acceptance checklist
 
+> Archived 2026-12-11: working record of 10 to 23 Sep 2026; current source: [GMS weather requirements](../operations/gms-weather-requirements.md).
+
 **Recorded:** 2026-09-10  
 **Status:** User-confirmed operating facts and proposed acceptance work; not operational sign-off  
 **Client:** GAA; meteorological department: GMS; software delivery partner: Barrels  
@@ -12,7 +14,7 @@ This is the first delivery step under the [GAA/GMS programme](../portfolio/gaa-g
 
 Operating facts below were supplied by the user in this conversation. Repository implementation, deployment and institutional acceptance are separate evidence categories. No live EDIS submission, ADDS lookup, CMO exchange, hardware inspection or recovery exercise was performed for this document.
 
-See also the [weather operations requirements](gms-weather-requirements.md), which restates the services below as functional and non-functional requirements with their sources.
+See also the [weather operations requirements](../operations/gms-weather-requirements.md), which restates the services below as functional and non-functional requirements with their sources.
 
 ## Current service register
 
@@ -25,7 +27,7 @@ See also the [weather operations requirements](gms-weather-requirements.md), whi
 | Surface observations | One known automatic weather station, with existing MBIA Sutron data and collector work. | Confirm sensors, timestamps, units, sampling/aggregation, durable storage, export, freshness and recovery on actual equipment. |
 | SURFACE | User explicitly confirms experimental status. Repository stack and integration work exist. | Evaluate metadata, ingestion, QC, raw-data preservation and independent recovery before operational adoption. Preserve current operations during evaluation. |
 | Hydromet takeover | GMS is taking over an existing hydro-meteorological project. Kenton's application and the current network inventory remain unconfirmed. | Inventory equipment, software, database, licensing, interfaces, historical data and migration size. Do not equate this application with SURFACE, wis2box or the MBIA collector. |
-| Routine forecasts | Code and [authored-product documentation](gms-products.md) specify 07:00, 12:00 and 18:00 Grenada time. | Repository evidence only for these schedules: confirm activation, review rules, coverage and operational acceptance. Track individual expected issues and preserve published revisions. |
+| Routine forecasts | Code and [authored-product documentation](../operations/gms-products.md) specify 07:00, 12:00 and 18:00 Grenada time. | Repository evidence only for these schedules: confirm activation, review rules, coverage and operational acceptance. Track individual expected issues and preserve published revisions. |
 | Marine / tropical outlook | Repository schedule: marine 05:00; tropical outlook 02:00, 08:00, 14:00 and 20:00 Grenada time. | Confirm active coverage, sources, validity, approval and fallback. Authored-product schedules do not guarantee external source issuance. |
 | Model and satellite products | Separate local model-processing and GEONETCast workstations are planned. Model notebooks, NHC ingestion and WxWatch collection exist. | Select and benchmark one representative cycle. Validate provenance, units, times and completeness; queue uploads and publish complete runs. Continuous operation is not established here. |
 
@@ -111,7 +113,7 @@ This is the first proposed implementation boundary. No schema migration, route, 
 
 ## IBF and CAP reconciliation
 
-The [warning/IBF framework](warning-ibf-framework.md), [warning operations plan](../internal/warning-operations.md) and [CAP lifecycle ADR](../adr/0007-cap-warning-lifecycle.md) provide material to review. They do not establish that the user's schema has been received or implemented.
+The [warning/IBF framework](../operations/warning-ibf-framework.md), [warning operations plan](../internal/warning-operations.md) and [CAP lifecycle ADR](../adr/0007-cap-warning-lifecycle.md) provide material to review. They do not establish that the user's schema has been received or implemented.
 
 The shared [product fields](../../packages/gms/src/products.ts) include impact, response, likelihood and some threshold-related fields. The [visibility filter](../../apps/web/gaa-admin/src/lib/wxproducts/visible-fields.ts) deliberately hides selected impact/risk sections and alert fields from authoring and PDF output while retaining schema and stored data. Do not re-enable them merely to simulate integration.
 
@@ -237,7 +239,7 @@ Reuse local equipment after inventory. Model processing and GEONETCast reception
 
 Decide retention for finished outputs, reproducibility inputs and station records. Inventory NAS, internet, backup connectivity, UPS and independent backups before buying equipment. Mirroring or synchronization is not independent backup. Experimental AI is low priority; consuming ECMWF AIFS output does not establish a local inference or GPU requirement.
 
-The [infrastructure guide](../infrastructure.md), [continuity plan](cybersecurity-continuity.md), [weather infrastructure](../../infra/weather/README.md) and [release verification](gms-release-verification.md) contain tooling, intentions and recorded checks. Assertions of operational controls require current evidence. Agree acceptable data loss and recovery time per service; no recovery target or automatic failover is accepted by this baseline. Staging is not an accepted production standby.
+The [infrastructure guide](../infrastructure.md), [continuity plan](../operations/cybersecurity-continuity.md), [weather infrastructure](../../infra/weather/README.md) and [release verification](gms-release-verification.md) contain tooling, intentions and recorded checks. Assertions of operational controls require current evidence. Agree acceptable data loss and recovery time per service; no recovery target or automatic failover is accepted by this baseline. Staging is not an accepted production standby.
 
 ## Ordered acceptance checklist
 

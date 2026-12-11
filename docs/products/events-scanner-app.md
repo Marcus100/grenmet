@@ -23,7 +23,7 @@ build without `VITE_API_URL` shows "not connected" and checks nothing;
 create Pages projects through the Cloudflare API, since `wrangler pages
 project create` now tries to convert the app to a Worker). See "Address and API
 origin" below. Response headers live in `public/_headers`. Lane spec:
-`docs/design/printix.md`. Rehearsal and event-day steps: `docs/operations/printix-rehearsal-checklist.md`. Decision record: `docs/adr/0060-printix-ticket-registry-and-pairing-auth.md`.
+`docs/design/printix.md`. Rehearsal and event-day steps: `docs/archive/printix-rehearsal-checklist.md`. Decision record: `docs/adr/0060-printix-ticket-registry-and-pairing-auth.md`.
 
 The Printix brand was retired on 7 Dec 2026 (ADR-0076): this is the Barrels
 Events Scanner, security-printed event tickets and the gate scanner, owned and run
