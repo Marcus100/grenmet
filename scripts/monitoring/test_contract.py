@@ -3,13 +3,14 @@
 import copy
 import json
 import unittest
+from typing import ClassVar
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
 import contract
 from contract import (
-    CHECKS,
     APP_SIGN_IN_PATH,
+    CHECKS,
     CONTRACT,
     REFRESH_PATH,
     SIGN_IN_PATH,
@@ -410,7 +411,7 @@ class PlanTests(unittest.TestCase):
         )
         config = copy.deepcopy(CONFIG)
         config["sweep"]["params"] = {path: {"path": {name: "a/b@evil.example"}}}
-        planned, left_out, _ = sweep_plan(SPEC, config)
+        planned, _, _ = sweep_plan(SPEC, config)
         self.assertNotIn(path, [check["path"] for check in planned], "not reviewed")
         config["sweep"]["approved"].append(path)
         planned, _, _ = sweep_plan(SPEC, config)
@@ -716,10 +717,9 @@ class SweepTests(unittest.TestCase):
         entry = next(e for e in report["roles"] if e["role"] == role)
         found = {}
         for r in entry["results"]:
-            if (
-                r["path"] in CONFIG["sweep"]["appSessions"]["events"]["paths"]
-                and not r.get("accountToken")
-            ):
+            if r["path"] in CONFIG["sweep"]["appSessions"]["events"][
+                "paths"
+            ] and not r.get("accountToken"):
                 found[r["path"]] = r
         return found
 
@@ -734,11 +734,14 @@ class SweepTests(unittest.TestCase):
             self.assertEqual(member[path]["status"], expect[0], path)
         # Each path is called with the app token, never the account token.
         for _method, url, headers, _data in api.gets():
-            refusal = urlsplit(url).path == CONFIG["sweep"]["appSessions"]["events"][
-                "accountTokenRefused"
-            ]
-            if urlsplit(url).path in paths and headers.get("Authorization") and not (
-                refusal and headers["Authorization"] == f"Bearer {TOKEN}"
+            refusal = (
+                urlsplit(url).path
+                == CONFIG["sweep"]["appSessions"]["events"]["accountTokenRefused"]
+            )
+            if (
+                urlsplit(url).path in paths
+                and headers.get("Authorization")
+                and not (refusal and headers["Authorization"] == f"Bearer {TOKEN}")
             ):
                 self.assertEqual(headers["Authorization"], f"Bearer {APP_TOKEN}")
         # Sign-in is read-only and sends only the email and password.
@@ -792,9 +795,11 @@ class SweepTests(unittest.TestCase):
                 raise KeyError(app)
             return real(spec, origin, creds, transport)
 
-        with patch.object(contract, "sign_in", crashing):
-            with self.assertRaises(KeyError):
-                self.run_sweep(api, MEMBER)
+        with (
+            patch.object(contract, "sign_in", crashing),
+            self.assertRaises(KeyError),
+        ):
+            self.run_sweep(api, MEMBER)
         logouts = [c for c in api.calls if c[1].endswith(SIGN_OUT_PATH)]
         self.assertEqual(len(logouts), 1)
         self.assertEqual(json.loads(logouts[0][3]), {"session_token": SECRET})
@@ -876,7 +881,7 @@ class SweepTests(unittest.TestCase):
 
 
 class RequiredRolesTests(unittest.TestCase):
-    REPORT = {
+    REPORT: ClassVar = {
         "roles": [
             {"role": "anonymous", "configured": True},
             {"role": "member", "configured": True},
@@ -900,9 +905,7 @@ class RequiredRolesTests(unittest.TestCase):
             patch.object(contract, "sweep_failures", return_value=[]),
             patch.object(contract, "render_sweep", return_value="summary"),
         ):
-            self.assertEqual(
-                contract.main(["--environment", "staging"]), 0
-            )
+            self.assertEqual(contract.main(["--environment", "staging"]), 0)
             self.assertEqual(
                 contract.main(
                     ["--environment", "staging", "--require-roles", "member,staff"]
@@ -915,7 +918,7 @@ class ProductionSweepTests(unittest.TestCase):
     """Production gets a short read-only sweep as the member account only (#2927)."""
 
     PRODUCTION = "https://api.barrels.gd"
-    ENVIRON = {
+    ENVIRON: ClassVar = {
         **MEMBER,
         "CONTRACT_STAFF_EMAIL": "contract-staff@example.test",
         "CONTRACT_STAFF_PASSWORD": "contract-test-password-02",
@@ -991,7 +994,11 @@ class ProductionSweepTests(unittest.TestCase):
         api = FakeApi()
         report = self.run_production(api)
         self.assertEqual({e["role"] for e in report["roles"]}, {"anonymous", "member"})
-        sent = {json.loads(c[3])["email"] for c in api.calls if c[0] == "POST" and c[3] and "email" in json.loads(c[3])}
+        sent = {
+            json.loads(c[3])["email"]
+            for c in api.calls
+            if c[0] == "POST" and c[3] and "email" in json.loads(c[3])
+        }
         self.assertEqual(sent, {EMAIL})
 
     def test_a_listed_path_missing_from_the_contract_is_warned_about(self):
@@ -1008,7 +1015,9 @@ class ProductionSweepTests(unittest.TestCase):
         )
         self.assertEqual(
             report["warnings"],
-            ["/api/v1/push/vapid-public-key is on the production list but not in the contract"],
+            [
+                "/api/v1/push/vapid-public-key is on the production list but not in the contract"
+            ],
         )
         summary = render_sweep(report, environment="production")
         self.assertIn("Warning (not failing)", summary)
@@ -1075,9 +1084,7 @@ class SignOutAlwaysTests(unittest.TestCase):
         calls = []
         # Wrong shape: no access_token, but a session token is present.
         send = self.transport(calls, {"session_token": SECRET})
-        report = run_sweep(
-            SPEC, CONFIG, STAGING, send, MEMBER, sleep=lambda _: None
-        )
+        report = run_sweep(SPEC, CONFIG, STAGING, send, MEMBER, sleep=lambda _: None)
         member = next(e for e in report["roles"] if e["role"] == "member")
         self.assertTrue(member["signIn"])
         self.assertEqual(self.signed_out(calls), [{"session_token": SECRET}])
@@ -1091,7 +1098,9 @@ class SignOutAlwaysTests(unittest.TestCase):
         schema.pop("$ref", None)
         schema.clear()
         send = self.transport(calls, {"session_token": SECRET})
-        session = contract.sign_in(spec, STAGING, contract.account("member", MEMBER), send)
+        session = contract.sign_in(
+            spec, STAGING, contract.account("member", MEMBER), send
+        )
         self.assertTrue(session.problems)
         self.assertEqual(session.secret, SECRET)
         report = run_sweep(spec, CONFIG, STAGING, send, MEMBER, sleep=lambda _: None)
@@ -1104,10 +1113,10 @@ class SignOutAlwaysTests(unittest.TestCase):
         calls = []
         spec = copy.deepcopy(SPEC)
         del spec["paths"][SIGN_IN_PATH]
-        send = self.transport(
-            calls, {"access_token": TOKEN, "session_token": SECRET}
+        send = self.transport(calls, {"access_token": TOKEN, "session_token": SECRET})
+        session = contract.sign_in(
+            spec, STAGING, contract.account("member", MEMBER), send
         )
-        session = contract.sign_in(spec, STAGING, contract.account("member", MEMBER), send)
         self.assertTrue(session.problems)
         self.assertEqual(session.secret, SECRET)
         report = run_sweep(spec, CONFIG, STAGING, send, MEMBER, sleep=lambda _: None)
@@ -1152,9 +1161,7 @@ class SubsetTests(unittest.TestCase):
         self.assertTrue(all(r["ok"] for r in results), results)
         tickets = [c for c in api.gets() if c[1].endswith("/events/me/tickets")]
         self.assertEqual(tickets[0][2]["Authorization"], f"Bearer {APP_TOKEN}")
-        self.assertEqual(
-            len([c for c in api.calls if c[1].endswith(SIGN_OUT_PATH)]), 2
-        )
+        self.assertEqual(len([c for c in api.calls if c[1].endswith(SIGN_OUT_PATH)]), 2)
 
     def test_a_failed_events_sign_in_fails_only_the_events_check(self):
         api = FakeApi(events_login_status=403)
