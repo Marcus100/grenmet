@@ -102,6 +102,18 @@ DOMAIN = Domain(
             "payments.connect.fees",
             "Set the Barrels platform fee on an organisation's card payments (New Zealand only)",
         ),
+        # Barrels-side, platform-wide (#3424 B5): were superuser-only. A superuser holds every
+        # global key; elevated, so holders sign in with two-step verification.
+        PermissionDef(
+            "payments.admin.read",
+            "See every organisation's payments, ledger, balances and reconciliation",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "payments.payouts.create",
+            "Record a payout to an organisation (needs a fresh step-up)",
+            risk="elevated",
+        ),
         # Barrels-side: switch a business's WiPay live payments on or off (the owner only;
         # approval needs a verified sandbox payment first; ADR-0027 amendment, 21 Nov 2026).
         PermissionDef(

@@ -13454,7 +13454,7 @@
           "payments"
         ],
         "summary": "List every payment",
-        "description": "Superusers see all organisations' payments, optionally for one.",
+        "description": "Needs `payments.admin.read` (superusers hold it). All organisations' payments, optionally for one.",
         "operationId": "paymentsAdminListIntents",
         "security": [
           {
@@ -13574,7 +13574,7 @@
           "payments"
         ],
         "summary": "List ledger entries",
-        "description": "The append-only ledger, newest first.",
+        "description": "Needs `payments.admin.read` (superusers hold it). The append-only ledger, newest first.",
         "operationId": "paymentsAdminListLedger",
         "security": [
           {
@@ -13694,7 +13694,7 @@
           "payments"
         ],
         "summary": "What Barrels holds for each organisation",
-        "description": "Ledger balances per organisation and currency.",
+        "description": "Needs `payments.admin.read` (superusers hold it). Ledger balances per organisation and currency.",
         "operationId": "paymentsAdminListBalances",
         "responses": {
           "200": {
@@ -13849,7 +13849,7 @@
           "payments"
         ],
         "summary": "Record a payout to an organisation",
-        "description": "Appends a payout entry after Barrels has paid the organisation. It cannot exceed what the organisation is owed.",
+        "description": "Needs `payments.payouts.create` (superusers hold it), an MFA session and a fresh step-up (403 `step_up_required`). Appends a payout entry after Barrels has paid the organisation. It cannot exceed what the organisation is owed.",
         "operationId": "paymentsAdminCreatePayout",
         "requestBody": {
           "content": {
@@ -13946,7 +13946,7 @@
           "payments"
         ],
         "summary": "Reconcile the ledger for a period",
-        "description": "Per organisation and currency: opening balance, charges, refunds, fees, adjustments, payouts and closing balance for Grenada days start to end inclusive.",
+        "description": "Needs `payments.admin.read` (superusers hold it). Per organisation and currency: opening balance, charges, refunds, fees, adjustments, payouts and closing balance for Grenada days start to end inclusive.",
         "operationId": "paymentsAdminGetReconciliation",
         "security": [
           {
@@ -14052,7 +14052,7 @@
           "payments"
         ],
         "summary": "Export the reconciliation as CSV",
-        "description": "The reconciliation report as a spreadsheet-ready CSV download.",
+        "description": "Needs `payments.admin.read` (superusers hold it). The reconciliation report as a spreadsheet-ready CSV download.",
         "operationId": "paymentsAdminGetReconciliationCsv",
         "security": [
           {

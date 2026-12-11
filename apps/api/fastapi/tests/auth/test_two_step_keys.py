@@ -35,6 +35,8 @@ TWO_STEP_KEYS = {
     "contacts.admin.read",  # elevated for #3424 (was superuser-only)
     "events.organisers.approve",  # elevated for #3424 (was superuser-only)
     "app_waitlists.app_open.send",
+    "payments.admin.read",  # elevated for #3424 B5 (was superuser-only)
+    "payments.payouts.create",
 }
 
 
@@ -66,6 +68,8 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
         "contacts.admin.read": "elevated",
         "events.organisers.approve": "elevated",
         "app_waitlists.app_open.send": "elevated",
+        "payments.admin.read": "elevated",
+        "payments.payouts.create": "elevated",
     }
 
 

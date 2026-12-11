@@ -1480,6 +1480,14 @@
       "audit_reads": false,
       "description": "Read parking permits across a department"
     },
+    "payments.admin.read": {
+      "binding": "global",
+      "entitlement": "payments",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "See every organisation's payments, ledger, balances and reconciliation"
+    },
     "payments.balance.read": {
       "binding": "organisation",
       "entitlement": "payments",
@@ -1559,6 +1567,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Start a WiPay test checkout for the organisation"
+    },
+    "payments.payouts.create": {
+      "binding": "global",
+      "entitlement": "payments",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Record a payout to an organisation (needs a fresh step-up)"
     },
     "payments.read": {
       "binding": "organisation",
