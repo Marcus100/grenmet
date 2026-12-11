@@ -4,10 +4,13 @@
 // attaching one waits for the contractor's organisation (#2926).
 
 import {
+  type CleanerClockIn,
   type CleanerProblem,
   type CleanerProblemPropertiesCategoryEnum,
   type CleanerShift,
   type CleanerVisit,
+  janitorialClockIn,
+  janitorialClockInResponseSchema,
   janitorialCompleteVisit,
   janitorialCompleteVisitResponseSchema,
   janitorialListMyShifts,
@@ -236,5 +239,48 @@ export async function reportProblem(
     return { ok: true, value: parsed.data };
   } catch (error) {
     return { ok: false, problem: reportFailure(error) };
+  }
+}
+
+/** What a refused clock-in means: 403 is outside the window, 409 is a clock-in already recorded. */
+function clockInFailure(error: unknown) {
+  if (isHttpError(error)) {
+    if (error.status === 403) {
+      return { kind: "clock-in-closed" } as const;
+    }
+    if (error.status === 409) {
+      return { kind: "already-clocked-in" } as const;
+    }
+  }
+  return problemOf(error, "janitor-clock-in");
+}
+
+/**
+ * Clocks the cleaner in on one of their own shifts. The key makes a retry after a
+ * lost answer safe: the server returns the same record with `duplicate` set. The
+ * phone's clock goes along as evidence only; the server sets the time.
+ */
+export async function clockIn(
+  session: JanitorSession,
+  shiftId: string,
+  idempotencyKey: string,
+  deviceTime: Date
+): Promise<Outcome<CleanerClockIn>> {
+  try {
+    const data = await session.call(async () => {
+      const response = await janitorialClockIn({
+        path: { assignment_id: shiftId },
+        body: { idempotencyKey, deviceTime: deviceTime.toISOString() },
+        signal: signal(),
+      });
+      return response.data;
+    });
+    const parsed = janitorialClockInResponseSchema.safeParse(data);
+    if (!parsed.success) {
+      throw invalidResponse();
+    }
+    return { ok: true, value: parsed.data };
+  } catch (error) {
+    return { ok: false, problem: clockInFailure(error) };
   }
 }

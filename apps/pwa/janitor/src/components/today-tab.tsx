@@ -8,9 +8,11 @@ import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/buttons";
 import { ProblemForm } from "@/components/problem-form";
 import { ScanPanel } from "@/components/scan-panel";
 import {
+  clockIn,
   completeVisit,
   loadToday,
   reportProblem,
+  shiftIsOn,
   startVisit,
   type TodayData,
 } from "@/lib/cleaner-api";
@@ -90,7 +92,16 @@ export function TodayTab(props: {
   const [doneId, setDoneId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [actionProblem, setActionProblem] = useState<Problem | null>(null);
+  const [clockedIn, setClockedIn] = useState<ReadonlySet<string>>(new Set());
+  const [clockingId, setClockingId] = useState<string | null>(null);
+  const [clockProblem, setClockProblem] = useState<{
+    readonly shiftId: string;
+    readonly problem: Problem;
+  } | null>(null);
   const busy = useRef(false);
+  // One key per shift until the server has answered, so a retry after a lost
+  // answer returns the same record. Memory only: nothing is stored on the phone.
+  const clockKeys = useRef(new Map<string, string>());
 
   const refresh = useCallback(async () => {
     const outcome = await loadToday(session, clock ? clock() : new Date());
@@ -130,6 +141,38 @@ export function TodayTab(props: {
     if (outcome.problem.kind === "visit-open") {
       await refresh();
     }
+  }
+
+  async function onClockIn(shiftId: string) {
+    if (busy.current) {
+      return;
+    }
+    busy.current = true;
+    setClockingId(shiftId);
+    setNotice(null);
+    setClockProblem(null);
+    let key = clockKeys.current.get(shiftId);
+    if (key === undefined) {
+      key = crypto.randomUUID();
+      clockKeys.current.set(shiftId, key);
+    }
+    const outcome = await clockIn(
+      session,
+      shiftId,
+      key,
+      clock ? clock() : new Date()
+    );
+    busy.current = false;
+    setClockingId(null);
+    if (outcome.ok || outcome.problem.kind === "already-clocked-in") {
+      clockKeys.current.delete(shiftId);
+      setClockedIn((previous) => new Set(previous).add(shiftId));
+      return;
+    }
+    if (outcome.problem.kind === "clock-in-closed") {
+      clockKeys.current.delete(shiftId);
+    }
+    setClockProblem({ shiftId, problem: outcome.problem });
   }
 
   async function markDone(visit: CleanerVisit) {
@@ -255,6 +298,27 @@ export function TodayTab(props: {
                 </p>
                 {shift.note ? <p className="text-base">{shift.note}</p> : null}
               </div>
+              {clockedIn.has(shift.id) ? (
+                <p className="text-lg font-semibold" role="status">
+                  You are clocked in.
+                </p>
+              ) : null}
+              {!clockedIn.has(shift.id) &&
+              shiftIsOn(shift, clock ? clock() : new Date()) ? (
+                <button
+                  className={PRIMARY_BUTTON}
+                  disabled={clockingId !== null}
+                  onClick={() => void onClockIn(shift.id)}
+                  type="button"
+                >
+                  {clockingId === shift.id ? "Clocking in…" : "Clock in"}
+                </button>
+              ) : null}
+              {clockProblem?.shiftId === shift.id ? (
+                <p className="text-pwa-bad text-lg" role="alert">
+                  {problemMessage(clockProblem.problem)}
+                </p>
+              ) : null}
               <ul className="flex flex-col gap-2">
                 {shift.areas.map((area) => {
                   const visit = visitFor(load.data.visits, shift, area.id);
