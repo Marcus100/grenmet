@@ -300,7 +300,7 @@ folder of `apps/web/bookings` (or `apps/web/hr`) is missing from the list.
 - **Files and static:** cdn, static, assets, media, files, uploads, images, storage, s3.
 - **Help and legal:** help, support, legal, privacy, terms, security, abuse, postmaster, hostmaster, webmaster.
 - **Money:** billing, pay, payments, checkout, invoices.
-- **Machine endpoints:** webhooks, hooks, callback, ws, mcp, ai, api, developers.
+- **Machine endpoints:** webhooks, hooks, callback, ws, mcp, ai, api, csp-report, developers.
 - **Product and client hosts:** bookings, events, hr, shop, shopkeeper, salesbus, signal, elections, gmsdash, cap, weather, docs, cms, mbia, babydoll, commit, gms, janitor.
 - **Reserved sector products (not built):** education, automotive, delivery, bus, park, taxi, homegrown, shopkeeping.
 - **Retired hosts:** gmsadmin, gaa-admin, wxwatch, wxproducts, sales, hurricane, spice, proxy, grenmet.

@@ -5,6 +5,7 @@ import { InstallHint } from "@barrelsgd/pwa-kit/components/install-hint";
 import { markInstallValue } from "@barrelsgd/pwa-kit/lib/install-state";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/buttons";
+import { MyReports } from "@/components/my-reports";
 import { ProblemForm } from "@/components/problem-form";
 import { ScanPanel } from "@/components/scan-panel";
 import {
@@ -24,7 +25,7 @@ type Load =
   | { readonly name: "failed"; readonly problem: Problem }
   | { readonly name: "ready"; readonly data: TodayData };
 
-type Panel = "none" | "scan" | "problem";
+type Panel = "none" | "scan" | "problem" | "reports";
 
 function visitFor(
   visits: readonly CleanerVisit[],
@@ -407,6 +408,10 @@ export function TodayTab(props: {
         />
       ) : null}
 
+      {panel === "reports" ? (
+        <MyReports onClose={() => setPanel("none")} session={session} />
+      ) : null}
+
       {panel === "none" && load.name === "ready" ? (
         <div className="flex flex-col gap-3">
           <button
@@ -436,6 +441,16 @@ export function TodayTab(props: {
               You can report a problem when you have a shift with areas.
             </p>
           )}
+          <button
+            className={SECONDARY_BUTTON}
+            onClick={() => {
+              setNotice(null);
+              setPanel("reports");
+            }}
+            type="button"
+          >
+            My reports
+          </button>
         </div>
       ) : null}
 

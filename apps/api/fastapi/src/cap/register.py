@@ -52,7 +52,17 @@ DOMAIN = Domain(
         PermissionDef("cap.alert.edit", "Edit CAP alerts"),
         PermissionDef("cap.alert.submit", "Submit CAP alerts for approval"),
         PermissionDef("cap.alert.approve", "Approve CAP alerts", risk="elevated"),
+        PermissionDef(
+            "cap.alert.review",
+            "Record a review of a CAP alert (split from cap.alert.approve, #3424)",
+            risk="elevated",
+        ),
         PermissionDef("cap.alert.publish", "Publish CAP alerts", risk="elevated"),
+        PermissionDef("cap.alert.import", "Import a CAP alert from XML or a URL"),
+        PermissionDef(
+            "cap.alert.escalate",
+            "Raise a saved GMS alert revision to a CAP warning draft",
+        ),
         PermissionDef(
             "cap.alert.cancel",
             "Cancel a published CAP alert (withdraw a false or superseded warning)",
@@ -71,13 +81,19 @@ DOMAIN = Domain(
         PermissionDef("cap.alert.read", "Read CAP alerts"),
         # CAP — administration
         PermissionDef("cap.integrations.manage", "Manage CAP integrations"),
+        PermissionDef("cap.integrations.read", "Read the CAP integrations status page"),
+        PermissionDef(
+            "cap.webhooks.manage", "Register, change and disable CAP webhooks"
+        ),
         PermissionDef("cap.settings.manage", "Manage CAP settings"),
+        PermissionDef("cap.areas.manage", "Manage the saved CAP predefined areas"),
         PermissionDef(
             "cap.library.manage",
             "Edit the hazard library and impact-based matrix (impacts, responses, thresholds); approval needs a different reviewer holding cap.library.manage and cap.alert.approve",
             risk="elevated",
         ),
         PermissionDef("cap.feed.manage", "Manage external CAP feed sources"),
+        PermissionDef("cap.feed.delete", "Delete an external CAP feed source"),
     ),
     # Time-based GMS notifications, every five minutes (run_gms_notification_sweeps).
     notification_sweeps=("src.cap.gms_sweeps:run",),

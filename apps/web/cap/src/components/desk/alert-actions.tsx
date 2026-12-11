@@ -338,7 +338,7 @@ export function AlertActions({
                 Approve
               </Button>
             ) : null}
-            {permissions.approve && !isAuthor && awaitingReview ? (
+            {permissions.review && !isAuthor && awaitingReview ? (
               <>
                 <Button
                   onClick={() => run("reviewed")}

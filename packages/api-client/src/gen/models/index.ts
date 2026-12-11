@@ -1563,6 +1563,7 @@ export type {
   AuthUpdateMyProfileStatus200,
   AuthUpdateMyProfileStatus401,
   AuthUpdateMyProfileStatus403,
+  AuthUpdateMyProfileStatus409,
   AuthUpdateMyProfileStatus422,
   AuthUpdateMyProfileStatus429,
 } from "./AuthUpdateMyProfile.js";
@@ -8566,6 +8567,7 @@ export type {
   HrUpdateHrProfileMeStatus401,
   HrUpdateHrProfileMeStatus403,
   HrUpdateHrProfileMeStatus404,
+  HrUpdateHrProfileMeStatus409,
   HrUpdateHrProfileMeStatus422,
 } from "./HrUpdateHrProfileMe.js";
 export type {

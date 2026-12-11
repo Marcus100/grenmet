@@ -83,6 +83,7 @@ async def test_seeding_is_idempotent(db_async: AsyncSession) -> None:
 
 NEW_ORGANISATION_KEYS = {
     "events.listings.manage",
+    "events.listings.cancel_refund",
     "events.door.scan",
     "events.tickets.sell",
     "events.refunds.issue",
