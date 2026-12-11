@@ -75,7 +75,7 @@
 
 | Requirement | GMS implication | Digital feature | Owner | Status | Evidence |
 |---|---|---|---|---|---|
-| Standard format for all-hazard alerts | Public warnings should be machine-readable CAP messages | CAP alert generator; approval before publish (draft → submit → approve → publish → cancel/expire; the author may approve their own alert; duty-supervisor emergency publish), per ADR-0023 | Warning lead | Implemented | CAP XML feed, audit trail |
+| Standard format for all-hazard alerts | Public warnings should be machine-readable CAP messages | CAP alert generator; approval before publish (draft → submit → approve → publish → cancel/expire; approval by a user other than the author; audited duty-supervisor emergency publish), per ADR-0023 | Warning lead | Implemented | CAP XML feed, audit trail |
 | Multi-channel dissemination | CAP enables consistent message across web, mobile, radio, SMS | CAP feeds; webhook, email and push side effects queued for the ARQ worker (`src/cap/tasks.py`); WIS2 waits for the local wis2box; MQTT is not planned | DTO | Partial | Feed endpoints and side-effect job records |
 | Alert area definition | Affected area defined as polygon, circle, or geocode | Area fields in CAP schema: polygon, multipolygon, circle, geocode | Warning lead | Implemented | CAP XML output |
 | Alert validity and expiry | Effective and expiry times required | `onset`, `expires` fields; worker job `expire_cap_alerts` expires an alert once every info block has ended | Warning lead | Implemented | CAP schema, `src/cap/expiry.py` |
