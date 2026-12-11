@@ -161,12 +161,14 @@ async def test_worker_cron_is_noop_when_flag_off(
 _URL = "/api/v1/flights/board"
 
 
-async def test_the_board_may_be_cached_for_five_minutes(
+async def test_the_board_may_be_cached_by_browser_and_edge(
     async_client: httpx.AsyncClient,
 ) -> None:
     response = await async_client.get(_URL, params={"board": "arrivals"})
     assert response.status_code == 200
-    assert response.headers["cache-control"] == "public, max-age=300"
+    assert response.headers["cache-control"] == (
+        "public, max-age=300, s-maxage=120, stale-while-revalidate=300"
+    )
 
 
 async def test_endpoint_unavailable_when_flag_off(

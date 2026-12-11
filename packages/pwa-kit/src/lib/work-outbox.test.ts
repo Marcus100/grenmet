@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   createWorkOutbox,
+  isWorkJobExpired,
   PENDING_WORK_MAX_AGE_MS,
   type WorkJob,
   type WorkResult,
@@ -193,5 +194,22 @@ describe("web storage store", () => {
     );
     full.save([job]);
     expect(full.load()).toEqual([job]);
+  });
+});
+
+describe("isWorkJobExpired", () => {
+  it("expires pending jobs after 12 hours and refused ones after 24", () => {
+    const stored = "2026-12-11T00:00:00Z";
+    const at = (hours: number) =>
+      new Date(Date.parse(stored) + hours * 3_600_000 + 1000);
+    const pending = { status: "pending", storedAt: stored } as const;
+    const refused = { status: "rejected", storedAt: stored } as const;
+    expect(isWorkJobExpired(pending, at(11))).toBe(false);
+    expect(isWorkJobExpired(pending, at(13))).toBe(true);
+    expect(isWorkJobExpired(refused, at(13))).toBe(false);
+    expect(isWorkJobExpired(refused, at(25))).toBe(true);
+    expect(isWorkJobExpired({ ...pending, storedAt: "nope" }, at(0))).toBe(
+      true
+    );
   });
 });

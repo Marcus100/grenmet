@@ -5,6 +5,7 @@
 
 import type { CleanerProblemPropertiesCategoryEnum } from "@barrelsgd/api-client";
 import {
+  isWorkJobExpired,
   type WorkJob,
   type WorkResult,
   webStorageWorkStore,
@@ -139,7 +140,7 @@ export function workSender(session: JanitorSession) {
       const outcome = await completeVisit(session, payload.visitId);
       return outcome.ok
         ? { outcome: "sent" }
-        : decide(outcome.problem, ["forbidden"]);
+        : decide(outcome.problem, ["forbidden", "visit-gone"]);
     }
     const outcome = await reportProblem(session, {
       areaId: payload.areaId,
@@ -178,11 +179,54 @@ export function refusalMessage(code: string | undefined): string {
       return "The label was not recognised, so no visit was recorded.";
     case "not-on-shift":
       return "The area was not on your shift when this was sent.";
+    case "visit-gone":
+      return "That visit was no longer there, so it could not be marked done.";
     case "visit-open":
       return "You already had a visit open at this area, so no new one was recorded.";
     case "report-invalid":
       return "The report could not be sent.";
     default:
       return "This could not be sent.";
+  }
+}
+
+/**
+ * Drops expired jobs of every person from this phone and any key left empty, at
+ * app start, so waiting work (area names, descriptions, label tokens) does not
+ * sit on a shared phone for good. Unexpired jobs stay for their owner.
+ */
+export function purgeExpiredWork(
+  now: Date,
+  storage = localStorageOrNull()
+): void {
+  if (!storage) {
+    return;
+  }
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < storage.length; i += 1) {
+      const key = storage.key(i);
+      if (key?.startsWith(STORAGE_PREFIX)) {
+        keys.push(key);
+      }
+    }
+    for (const key of keys) {
+      const parsed: unknown = JSON.parse(storage.getItem(key) ?? "[]");
+      const kept = Array.isArray(parsed)
+        ? parsed.filter(
+            (job) =>
+              typeof job === "object" &&
+              job !== null &&
+              !isWorkJobExpired(job as WorkJobOf, now)
+          )
+        : [];
+      if (kept.length === 0) {
+        storage.removeItem(key);
+      } else if (kept.length !== (parsed as unknown[]).length) {
+        storage.setItem(key, JSON.stringify(kept));
+      }
+    }
+  } catch {
+    // An unreadable key is wiped with the next sign-out.
   }
 }
