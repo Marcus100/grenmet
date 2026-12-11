@@ -40,7 +40,7 @@ include GMS Weather, Bus, Parking, Taxi and Traveler.
 - `lib/work-outbox.ts`: a generic offline job queue (ADR-0079 offline amendment) for
   staff work other than punches: ordered, one run at a time, stops at the first job
   that cannot be decided, `retry` may carry a new payload (a job remembers a finished
-  step); `skip` leaves a job for the next run without holding the jobs behind it (a photo); after `clear()` `isClosed()` is true and a late `enqueue` writes nothing; refused jobs stay until dismissed, expiry 12 h pending and 24 h refused. The
+  step); `skip` leaves a job for the next run without holding the jobs behind it (a photo), and may carry `retryAfterMs`: the started outbox then runs again after that wait (clamped to 1 s to 1 h, earliest ask wins, cancelled on `clear()` or when the last `start()` stops); after `clear()` `isClosed()` is true and a late `enqueue` writes nothing; refused jobs stay until dismissed, expiry 12 h pending and 24 h refused. The
   host injects `send` and a store (`webStorageWorkStore`, per person; the host picks session or local storage) and calls
   `clear()` on sign-out. Used by Janitor (`apps/pwa/janitor`).
 - `src/styles/base.css`: the colour names below, body defaults and the
