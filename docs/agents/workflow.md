@@ -129,16 +129,17 @@ Every PR, in this order:
    `true`, stop and report it under step 5.
 1. CI is green on the PR head.
 2. A fresh-context review of that head has no open blocking finding, posted as
-   a PR comment in the record format below. A `risk:high` PR also has a clean
-   `security-reviewer` pass named in the PR body. A cross-family review is
-   advisory and never gates a merge.
+   a PR comment in the record format below. Every PR also has a clean
+   `security-reviewer` pass (owner, 11 Dec 2026; `docs/scrum.md` → Definition of
+   Done), named in the PR body for `risk:high` and agent-rules PRs and recorded
+   as a review comment for the rest. A cross-family review is advisory and
+   never gates a merge.
 3. Run `node scripts/agents/review-gate.mjs <num>` (`pnpm agents:review-gate`)
    and continue only on exit 0 (an agent-rules PR passes with a Security review
    line for the head; enforcement files give exit 3, owner-merge). For a covered
    web app the gate does not read the UI smoke comment: check it for that head
    (`land-flow.mjs` does) before merging. The script is the only rule: it reads the
-   cross-family review as advisory and CodeRabbit as set in `review-gate.json`
-   (`off`, retired), and no prose overrides it (#3269, #3282). Merge pinned to the reviewed head, alone in its command:
+   cross-family review as advisory, and no prose overrides it (#3269, #3282). Merge pinned to the reviewed head, alone in its command:
    `gh pr merge <num> --repo barrels-grenada/grenmet --merge --match-head-commit <full head sha>`
    (cloud: `gh api -X PUT repos/barrels-grenada/grenmet/pulls/<num>/merge -f sha=<full head sha> -f merge_method=merge`;
    other REST forms: [tool-usage.md](tool-usage.md) → Cloud sessions).
@@ -170,7 +171,7 @@ Unattended routines do the same from their own `agent/<n>-<slug>` branch
 
 ### Staging and production
 
-`promote-staging.yml` cuts `dev → staging` at 09:00 and 17:00 Grenada
+`promote-staging.yml` cuts `dev → staging` at 09:17 and 17:17 Grenada
 (`PROMOTE_STAGING_HOLD` pauses it; `docs/operations/staging-promotion-automation.md`).
 While it is on, agents never open, update or merge that PR by hand and never arm
 auto-merge; only when the owner has turned it off or held it and asks for a
@@ -223,12 +224,9 @@ pinned to the PR head.
 
 - **CI:** required checks, `CI Success` and `Build Web Apps` green.
 - **`code-reviewer`:** intent, scope, tests. **`security-reviewer`:** abuse;
-  required for `risk:high` and agent-rules PRs.
-- **CodeRabbit was retired on 10 Dec 2026 for cost** (owner decision; its
-  trial ends 23 Dec). `review-gate.json` sets `coderabbit` to `off`, so a PR
-  with no CodeRabbit review passes that line; every other gate check is
-  unchanged. On standard-risk PRs the fresh-context `code-reviewer` now also
-  covers what CodeRabbit used to catch, by path:
+  required on every PR (owner, 11 Dec 2026).
+- **CodeRabbit was retired on 10 Dec 2026 for cost.** The fresh-context
+  `code-reviewer` covers what it used to catch, by path:
   - **Migrations** (`apps/api/fastapi/**/alembic/versions/**`): production
     safety. `lock_timeout` set, CHECK constraints added `NOT VALID` then
     validated, indexes built `CONCURRENTLY`, backfills batched in short
@@ -293,7 +291,7 @@ prints as a PR comment ([roles.md](roles.md)). `SESSION_LOG.md` (main checkout
 root, gitignored, shared by every worktree) is large: read the newest entries,
 which the `SessionStart` hook shows, never the whole file. After meaningful work
 append one entry (timestamp, tool, summary, files, friction issues, next step,
-newest at the bottom). A read-only reviewer appends nothing; the author records
+newest at the top, as the `session-log` skill says). A read-only reviewer appends nothing; the author records
 the review outcome. If you worked around anything, run the `file-friction`
 skill. Tool switches: [tool-usage.md](tool-usage.md).
 
