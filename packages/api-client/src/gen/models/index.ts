@@ -1652,6 +1652,20 @@ export type { AviationIssue } from "./AviationIssue.js";
 export type { AviationIssuePropertiesSeverityEnum } from "./AviationIssuePropertiesSeverityEnum.js";
 export { aviationIssuePropertiesSeverityEnum } from "./AviationIssuePropertiesSeverityEnum.js";
 export type {
+  AviationmetAmendWarningHeaders,
+  AviationmetAmendWarningOptions,
+  AviationmetAmendWarningPath,
+  AviationmetAmendWarningResponse,
+  AviationmetAmendWarningResponses,
+  AviationmetAmendWarningStatus201,
+  AviationmetAmendWarningStatus400,
+  AviationmetAmendWarningStatus401,
+  AviationmetAmendWarningStatus403,
+  AviationmetAmendWarningStatus404,
+  AviationmetAmendWarningStatus409,
+  AviationmetAmendWarningStatus422,
+} from "./AviationmetAmendWarning.js";
+export type {
   AviationmetCancelWarningBody,
   AviationmetCancelWarningHeaders,
   AviationmetCancelWarningOptions,
@@ -1694,6 +1708,20 @@ export type {
   AviationmetCreateWarningStatus404,
   AviationmetCreateWarningStatus422,
 } from "./AviationmetCreateWarning.js";
+export type {
+  AviationmetDiscardWarningHeaders,
+  AviationmetDiscardWarningOptions,
+  AviationmetDiscardWarningPath,
+  AviationmetDiscardWarningResponse,
+  AviationmetDiscardWarningResponses,
+  AviationmetDiscardWarningStatus200,
+  AviationmetDiscardWarningStatus400,
+  AviationmetDiscardWarningStatus401,
+  AviationmetDiscardWarningStatus403,
+  AviationmetDiscardWarningStatus404,
+  AviationmetDiscardWarningStatus409,
+  AviationmetDiscardWarningStatus422,
+} from "./AviationmetDiscardWarning.js";
 export type {
   AviationmetGetMyAccessHeaders,
   AviationmetGetMyAccessOptions,

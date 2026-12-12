@@ -679,6 +679,11 @@ export {
   useAuthUpdateUserMe,
 } from "./useAuthUpdateUserMe.js";
 export {
+  aviationmetAmendWarningMutationKey,
+  aviationmetAmendWarningMutationOptions,
+  useAviationmetAmendWarning,
+} from "./useAviationmetAmendWarning.js";
+export {
   aviationmetCancelWarningMutationKey,
   aviationmetCancelWarningMutationOptions,
   useAviationmetCancelWarning,
@@ -693,6 +698,11 @@ export {
   aviationmetCreateWarningMutationOptions,
   useAviationmetCreateWarning,
 } from "./useAviationmetCreateWarning.js";
+export {
+  aviationmetDiscardWarningMutationKey,
+  aviationmetDiscardWarningMutationOptions,
+  useAviationmetDiscardWarning,
+} from "./useAviationmetDiscardWarning.js";
 export {
   aviationmetGetMyAccessQueryKey,
   aviationmetGetMyAccessQueryOptions,

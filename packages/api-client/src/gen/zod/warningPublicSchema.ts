@@ -26,6 +26,7 @@ export const warningPublicSchema = z.object({
   valid_from: z.iso.datetime(),
   valid_to: z.iso.datetime(),
   status: warningStatusSchema,
+  supersedes_id: z.union([z.string(), z.null()]),
   revision: z.int(),
   sequence: z.union([z.int(), z.null()]),
   text: z.string(),
