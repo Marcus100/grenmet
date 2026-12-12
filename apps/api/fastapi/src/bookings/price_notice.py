@@ -6,7 +6,11 @@ subscriptions the owner will move to the new prices. The mail is the React Email
 template ``bookings-price-notice``, filled from ``src/billing/bookings_pricing.py``,
 the business's active staff logins (as the seat sync counts them) and the old flat
 price. It is queued on the outbox once per owner and first-invoice date, so a repeat
-run sends nothing new. Suppressed addresses are skipped and listed.
+run sends nothing new. Suppressed addresses are skipped and listed. Only subscriptions
+still on the old flat price (no bought logins recorded, no Premium) are mailed; any
+other is skipped and listed to contact directly, so no letter states a wrong figure.
+Addresses are masked in the output unless ``--show-emails``. A send is refused when
+notices were already queued for another first-invoice date, unless ``--force-new-date``.
 
 A send is refused unless the first invoice is at least 14 days away and the React
 renderer (``EMAIL_RENDER_URL``) and the studio address (``BOOKINGS_APP_URL``) are set:
@@ -34,6 +38,7 @@ from src.auth.models import User
 from src.billing import bookings_pricing
 from src.billing.models import AppSubscription, AppSubscriptionStatus
 from src.email_config import email_settings
+from src.notifications.models import OutboundEmail
 from src.notifications.service import enqueue_email_once, is_suppressed
 from src.organisations.models import (
     Membership,
@@ -77,6 +82,16 @@ class Recipient:
     email: str
     first_name: str
     staff_logins: int
+    #: From the subscription: set once it was bought or synced on the new items.
+    bought_logins: int | None = None
+    premium: bool = False
+
+    @property
+    def on_old_flat_price(self) -> bool:
+        """True for a subscription still on the single flat XCD 30 item: no bought
+        logins recorded and no Premium. Only these get the notice, because only for
+        them are both figures in the letter known to be right."""
+        return self.bought_logins is None and not self.premium
 
     @property
     def previous_minor(self) -> int:
@@ -94,7 +109,16 @@ class NoticeReport:
     sent: bool
     recipients: list[Recipient]
     suppressed: list[Recipient] = field(default_factory=list)
+    #: On the new items or Premium already: the letter's figures would be wrong, so
+    #: they are never mailed and are listed to contact directly.
+    skipped: list[Recipient] = field(default_factory=list)
     queued: int = 0
+
+
+def mask_email(email: str) -> str:
+    """``a***@example.com``: enough to check a list without printing the address."""
+    local, _, domain = email.partition("@")
+    return f"{local[:1]}***@{domain}" if domain else "***"
 
 
 def format_day(day: date) -> str:
@@ -123,6 +147,8 @@ async def recipients(session: AsyncSession) -> list[Recipient]:
             User.email,
             User.first_name,
             logins,
+            AppSubscription.bought_logins,
+            AppSubscription.premium,
         )
         .join(
             AppSubscription, AppSubscription.organisation_id == PlatformOrganisation.id
@@ -149,8 +175,20 @@ async def recipients(session: AsyncSession) -> list[Recipient]:
             email=email,
             first_name=first_name,
             staff_logins=int(count),
+            bought_logins=bought,
+            premium=bool(premium),
         )
-        for org_id, name, slug, user_id, email, first_name, count in rows.all()
+        for (
+            org_id,
+            name,
+            slug,
+            user_id,
+            email,
+            first_name,
+            count,
+            bought,
+            premium,
+        ) in rows.all()
     ]
 
 
@@ -184,16 +222,49 @@ def _refusal(options: NoticeOptions) -> str | None:
     return None
 
 
+def _dedupe_key(options: NoticeOptions, recipient: Recipient) -> str:
+    return (
+        f"{TEMPLATE}:{options.first_invoice_date.isoformat()}:"
+        f"{recipient.organisation_id}:{recipient.user_id}"
+    )
+
+
+async def other_dates_sent(
+    session: AsyncSession, first_invoice_date: date
+) -> list[str]:
+    """First-invoice dates of notices already queued for another date."""
+    keys = await session.scalars(
+        select(OutboundEmail.dedupe_key).where(
+            OutboundEmail.dedupe_key.like(f"{TEMPLATE}:%")
+        )
+    )
+    dates = {key.split(":")[1] for key in keys if key and key.count(":") >= 3}
+    return sorted(dates - {first_invoice_date.isoformat()})
+
+
 async def run(
-    session: AsyncSession, options: NoticeOptions, *, send: bool
+    session: AsyncSession,
+    options: NoticeOptions,
+    *,
+    send: bool,
+    force_new_date: bool = False,
 ) -> NoticeReport:
     """List the recipients; queue the notices only when ``send`` is True."""
     if send and (reason := _refusal(options)):
         raise NoticeRefusedError(reason)
+    if send and not force_new_date:
+        earlier = await other_dates_sent(session, options.first_invoice_date)
+        if earlier:
+            raise NoticeRefusedError(
+                f"notices were already queued for {', '.join(earlier)}; a new date "
+                "mails every owner again (pass --force-new-date if that is intended)"
+            )
     found = await recipients(session)
     report = NoticeReport(sent=send, recipients=found)
     for recipient in found:
-        if await is_suppressed(session=session, email=recipient.email):
+        if not recipient.on_old_flat_price:
+            report.skipped.append(recipient)
+        elif await is_suppressed(session=session, email=recipient.email):
             report.suppressed.append(recipient)
     if not send:
         return report
@@ -202,16 +273,13 @@ async def run(
         raise NoticeRefusedError("BOOKINGS_APP_URL is not set")
     day = format_day(options.first_invoice_date)
     for recipient in found:
-        if recipient in report.suppressed:
+        if recipient in report.suppressed or recipient in report.skipped:
             continue
         if await enqueue_email_once(
             session=session,
             to_email=recipient.email,
             subject=f"Barrels Bookings pricing from {day}",
-            dedupe_key=(
-                f"{TEMPLATE}:{options.first_invoice_date.isoformat()}:"
-                f"{recipient.organisation_id}:{recipient.user_id}"
-            ),
+            dedupe_key=_dedupe_key(options, recipient),
             template=TEMPLATE,
             props=_props(recipient, options, plan_urls[recipient.slug] or ""),
             organisation_id=recipient.organisation_id,
@@ -221,39 +289,53 @@ async def run(
     return report
 
 
-def _print(report: NoticeReport, options: NoticeOptions) -> None:
+def _print(
+    report: NoticeReport, options: NoticeOptions, *, show_emails: bool = False
+) -> None:
     out = sys.stdout
     mode = "SEND" if report.sent else "DRY RUN (nothing sent; add --send)"
     out.write(f"{mode}: first new invoice {format_day(options.first_invoice_date)}\n")
     for r in report.recipients:
-        mark = (
-            " [suppressed: not sent, contact directly]"
-            if r in report.suppressed
-            else ""
-        )
+        if r in report.skipped:
+            mark = " [skipped: new items or Premium, not sent, contact directly]"
+            price = "price not stated"
+        else:
+            mark = (
+                " [suppressed: not sent, contact directly]"
+                if r in report.suppressed
+                else ""
+            )
+            price = f"XCD {r.previous_minor / 100:g} -> XCD {r.new_minor / 100:g}"
+        who = f"{r.first_name} <{r.email}>" if show_emails else mask_email(r.email)
         out.write(
-            f"- {r.business_name} | {r.first_name} <{r.email}> | "
-            f"{r.staff_logins} logins | XCD {r.previous_minor / 100:g} -> "
-            f"XCD {r.new_minor / 100:g}{mark}\n"
+            f"- {r.business_name} | {who} | {r.staff_logins} logins | {price}{mark}\n"
         )
     out.write(
         f"{len(report.recipients)} recipients, {len(report.suppressed)} suppressed, "
-        f"{report.queued} queued\n"
+        f"{len(report.skipped)} skipped, {report.queued} queued\n"
     )
     if not report.sent and (reason := _refusal(options)):
         out.write(f"A send would be refused: {reason}\n")
 
 
-async def main(options: NoticeOptions, *, send: bool) -> int:
+async def main(
+    options: NoticeOptions,
+    *,
+    send: bool,
+    force_new_date: bool = False,
+    show_emails: bool = False,
+) -> int:
     from src.database import async_session_factory
 
     async with async_session_factory() as session:
         try:
-            report = await run(session, options, send=send)
+            report = await run(
+                session, options, send=send, force_new_date=force_new_date
+            )
         except NoticeRefusedError as error:
             sys.stderr.write(f"Refused, nothing sent: {error}\n")
             return 2
-    _print(report, options)
+    _print(report, options, show_emails=show_emails)
     return 0
 
 
@@ -266,6 +348,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--send",
         action="store_true",
         help="queue the notices (owner-approved); without it nothing is sent",
+    )
+    parser.add_argument(
+        "--force-new-date",
+        action="store_true",
+        help="send although notices were queued for another first-invoice date",
+    )
+    parser.add_argument(
+        "--show-emails",
+        action="store_true",
+        help="print full addresses and first names (masked by default)",
     )
     return parser
 
@@ -281,6 +373,8 @@ if __name__ == "__main__":
                     postal_address=args.postal_address,
                 ),
                 send=args.send,
+                force_new_date=args.force_new_date,
+                show_emails=args.show_emails,
             )
         )
     )

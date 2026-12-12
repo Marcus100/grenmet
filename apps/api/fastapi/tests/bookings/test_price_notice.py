@@ -54,6 +54,8 @@ async def _business(
     logins: int,
     status: str | None = "active",
     sub_id: str | None = "",
+    bought_logins: int | None = None,
+    premium: bool = False,
 ) -> tuple[str, str]:
     """A business whose first login is the owner; returns (org id, owner email)."""
     await _plan(db)
@@ -80,6 +82,8 @@ async def _business(
                 channel="stripe",
                 currency="XCD",
                 status=status,
+                bought_logins=bought_logins,
+                premium=premium,
                 stripe_subscription_id=(
                     f"sub_test_notice_{uuid.uuid4().hex[:8]}"
                     if sub_id == ""
@@ -200,6 +204,59 @@ async def test_dry_run_prints_each_recipient_and_the_totals(
 
     out = capsys.readouterr().out
     assert out.startswith("DRY RUN (nothing sent; add --send)")
-    assert "- Printed Salon | " in out
-    assert f"<{owner}> | 3 logins | XCD 30 -> XCD 40\n" in out
-    assert out.endswith("1 recipients, 0 suppressed, 0 queued\n")
+    masked = price_notice.mask_email(owner)
+    assert masked.endswith("@" + owner.split("@")[1])
+    assert f"- Printed Salon | {masked} | 3 logins | XCD 30 -> XCD 40\n" in out
+    assert owner not in out
+    assert out.endswith("1 recipients, 0 suppressed, 0 skipped, 0 queued\n")
+
+    price_notice._print(report, _options(), show_emails=True)
+    assert f"<{owner}> | 3 logins" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("bought_logins", "premium"), [(3, False), (None, True), (2, True)]
+)
+async def test_subscriptions_on_new_items_or_premium_are_never_mailed(
+    db_async: AsyncSession,
+    capsys: pytest.CaptureFixture[str],
+    bought_logins: int | None,
+    premium: bool,
+) -> None:
+    await _business(
+        db_async, "New Items", logins=3, bought_logins=bought_logins, premium=premium
+    )
+
+    report = await price_notice.run(db_async, _options(), send=True)
+
+    assert report.queued == 0
+    assert len(report.skipped) == 1
+    assert await _queued(db_async) == 0
+    price_notice._print(report, _options())
+    out = capsys.readouterr().out
+    assert (
+        "price not stated [skipped: new items or Premium, not sent, contact directly]"
+        in out
+    )
+    assert "XCD" not in out
+
+
+async def test_a_send_for_another_date_is_refused_unless_forced(
+    db_async: AsyncSession,
+) -> None:
+    await _business(db_async, "Twice Salon", logins=2)
+    first = await price_notice.run(db_async, _options(), send=True)
+    later = FIRST_INVOICE + timedelta(days=7)
+
+    with pytest.raises(price_notice.NoticeRefusedError, match="force-new-date"):
+        await price_notice.run(db_async, _options(later), send=True)
+    forced = await price_notice.run(
+        db_async, _options(later), send=True, force_new_date=True
+    )
+
+    assert (first.queued, forced.queued) == (1, 1)
+
+
+def test_mask_email_keeps_the_first_letter_and_domain() -> None:
+    assert price_notice.mask_email("ann@example.test") == "a***@example.test"
+    assert price_notice.mask_email("not-an-address") == "***"

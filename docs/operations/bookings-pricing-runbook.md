@@ -46,7 +46,16 @@ id set; active, past due or unpaid), once per owner and first-invoice date, so a
 run queues nothing new. It is a **dry run unless `--send` is given**. A send is refused,
 with nothing queued, when the first invoice is under 14 days away, or `EMAIL_RENDER_URL`
 or `BOOKINGS_APP_URL` is unset (the template has no Jinja fallback). Suppressed
-addresses are skipped and listed: reach those owners directly.
+addresses are skipped and listed: reach those owners directly. Only subscriptions still
+on the old flat price (no bought logins recorded, no Premium) are mailed; one already on
+the new items or with Premium is skipped and listed as "contact directly", because the
+letter's figures would be wrong for it. The output masks addresses (`a***@domain`);
+add `--show-emails` to print them in full.
+
+**Pick the date once.** A send is deduplicated per owner and first-invoice date, so a
+send with a different date mails every owner again. The sender refuses a `--send` when
+notices were already queued for another date; pass `--force-new-date` only for a
+deliberate corrected notice.
 
 1. Pick the first-invoice date, at least 14 days after the send.
 2. Dry run in the production API container (from `apps/api/fastapi`), and check the list:
@@ -56,8 +65,9 @@ addresses are skipped and listed: reach those owners directly.
      --sender-first-name <name> --postal-address "<postal address>"
    ```
 
-   It prints one line per recipient (business, owner, staff logins, old and new monthly
-   price) and the totals, and says if a send would be refused.
+   It prints one line per recipient (business, masked owner address, staff logins, old
+   and new monthly price, or why it is skipped) and the totals, and says if a send would
+   be refused.
 3. Preview the mail for a one-, two- and three-login business with
    `renderTemplate("bookings-price-notice", props)` (the `PreviewProps` in the template).
 4. With the owner's approval, run the same command with `--send`. The notices go out
