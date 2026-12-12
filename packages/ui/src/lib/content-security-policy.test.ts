@@ -177,7 +177,7 @@ describe("bookings policy", () => {
     );
   });
 
-  it("is Report-Only in production and absent in development", () => {
+  it("is enforced in production and absent in development", () => {
     // Bookings is a nonce app: the proxy sends the policy, not next.config.
     expect(
       contentSecurityPolicyNonceHeaders({
@@ -185,7 +185,7 @@ describe("bookings policy", () => {
         isProduction: true,
         nonce: "n",
       }).map((h) => h.key)
-    ).toEqual(["Content-Security-Policy-Report-Only"]);
+    ).toEqual(["Content-Security-Policy"]);
     expect(
       contentSecurityPolicyNonceHeaders({
         app: "bookings",
@@ -675,9 +675,9 @@ describe("nonce apps (admin, account, auth)", () => {
     }
   );
 
-  it("sends bookings a nonced Report-Only policy only, until it is enforced", () => {
-    // Slice 4 of #2348: enforcing waits for a clean 7-day report window.
-    expect(ENFORCED_APPS.has("bookings")).toBe(false);
+  it("sends bookings a nonced enforcing policy and a Report-Only copy", () => {
+    // #2348: enforced after a clean 7-day report window.
+    expect(ENFORCED_APPS.has("bookings")).toBe(true);
     const headers = contentSecurityPolicyNonceHeaders({
       app: "bookings",
       dsn: DSN,
@@ -685,6 +685,7 @@ describe("nonce apps (admin, account, auth)", () => {
       nonce: "abc123==",
     });
     expect(headers.map((h) => h.key)).toEqual([
+      "Content-Security-Policy",
       "Content-Security-Policy-Report-Only",
     ]);
     const sources = scriptSources(headers[0]?.value ?? "");
@@ -856,8 +857,13 @@ describe("the enforcing apps send an enforcing policy", () => {
       .filter((directive) => !directive.startsWith("report-"))
       .join("; ");
 
-  it("lists admin, account and auth in ENFORCED_APPS", () => {
-    expect([...ENFORCED_APPS].sort()).toEqual(["account", "admin", "auth"]);
+  it("lists admin, account, auth and bookings in ENFORCED_APPS", () => {
+    expect([...ENFORCED_APPS].sort()).toEqual([
+      "account",
+      "admin",
+      "auth",
+      "bookings",
+    ]);
   });
 
   it("enforces script-src without unsafe-inline on every enforced app", () => {
