@@ -4,10 +4,10 @@
 // state, risk label, check counts, the Security review line, inline review
 // comments on the head, owner-merge and agent-rules paths, one verdict line.
 //
-// Usage: node scripts/agents/land.mjs <pr> [--gate] [--merge] [--json]
+// Usage: node scripts/agents/land.mjs <pr> [--gate] [--merge] [--json] [--head <sha>]
 //          [--repo owner/name]
 //
-// Read-only unless --merge is given. The line after the verdict says what the
+// Read-only unless --merge is given (only --merge ever disarms auto-merge). The line after the verdict says what the
 // review gate (scripts/agents/review-gate.mjs) found: `--gate` runs it,
 // otherwise it reads "Gate: not run".
 //
@@ -15,7 +15,10 @@
 // for the same head; there are no exceptions: the gate's own verdict decides.
 // It then reads base and head once more, runs
 // `gh pr merge <pr> --repo <repo> --merge --match-head-commit <full head sha>`,
-// re-reads the PR and prints `MERGED <time>`. It never merges a PR that
+// re-reads the PR and prints `MERGED <time>`. Where dev has a merge queue that
+// command enqueues the PR; land then waits (up to 9 min, under the
+// 10-minute foreground limit) for the queue to
+// merge it and prints `QUEUED ...` (exit 4) if it is still queued. It never merges a PR that
 // touches an owner-merge path, never arms auto-merge and never merges into
 // anything but dev. Every GitHub call goes through `gh`.
 //
@@ -67,6 +70,13 @@ const BASE = "dev";
 const PULL_FIELDS =
   "number,title,state,isDraft,baseRefName,headRefOid,mergeStateStatus,labels,body,changedFiles,mergedAt";
 const CHECK_FIELDS = "name,state,bucket,workflow,startedAt,link";
+// With a merge queue on dev the merge command enqueues; wait this long for the
+// queue to merge the PR (group build time dominates), then report QUEUED.
+const QUEUE_WAIT_MINUTES = 9;
+const QUEUE_POLL_SECONDS = 30;
+// Right after the command GitHub can lag before it shows the queue entry.
+const QUEUE_GRACE_POLLS = 2;
+const QUEUE_GRACE_SECONDS = 3;
 const GH_TIMEOUT_MS = 60_000;
 const GH_MAX_BUFFER = 64 * 1024 * 1024;
 // GitHub works out a PR's merge state on first request and answers UNKNOWN
@@ -169,6 +179,12 @@ function ghJson(gh, args, what) {
   }
 }
 
+function reviewedHead(value) {
+  if (!FULL_SHA.test(value ?? ""))
+    throw new Error("--head takes the full 40-character reviewed head sha");
+  return value;
+}
+
 export function parseArgs(argv) {
   const options = {
     gate: false,
@@ -183,6 +199,7 @@ export function parseArgs(argv) {
     else if (arg === "--json") options.json = true;
     else if (arg === "--gate") options.gate = true;
     else if (arg === "--repo") options.repo = argv[++index] ?? "";
+    else if (arg === "--head") options.head = reviewedHead(argv[++index]);
     else if (number === undefined && PR_NUMBER.test(arg)) number = Number(arg);
     else throw new Error(`unexpected argument '${clean(arg)}'`);
   }
@@ -805,7 +822,7 @@ function gateFor(report, gate) {
  * and head are read again immediately before the merge command; any change
  * since the report stops it.
  */
-export function merge(report, gh = defaultGh) {
+export function merge(report, gh = defaultGh, wait = pause) {
   const target = [String(report.number), "--repo", report.repo];
   let now;
   try {
@@ -836,29 +853,168 @@ export function merge(report, gh = defaultGh) {
       exitCode: EXIT.MERGE_UNCONFIRMED,
       line: `MERGE FAILED: ${firstLine(result.stderr) || "gh pr merge exited non-zero"}`,
     };
-  let after;
+  return confirmMerged(report, gh, wait);
+}
+
+/**
+ * {queued, armed} from GitHub; null when it cannot be read (an API error is
+ * unknown, never "not queued"). `armed` is auto-merge requested while the PR
+ * is not in the queue: with a required queue, `gh pr merge` arms auto-merge
+ * when checks are not green yet, and a later push would then merge unreviewed.
+ */
+function queueState(gh, report) {
+  const result = gh([
+    "api",
+    "graphql",
+    "-f",
+    "query=query($u:URI!){resource(url:$u){... on PullRequest{isInMergeQueue autoMergeRequest{enabledAt}}}}",
+    "-f",
+    `u=https://github.com/${report.repo}/pull/${report.number}`,
+  ]);
+  if (result.status !== 0) return null;
   try {
-    after = ghJson(
-      gh,
-      ["pr", "view", ...target, "--json", "state,mergedAt"],
-      "gh pr view"
-    );
-  } catch (error) {
+    const pull = JSON.parse(result.stdout)?.data?.resource;
+    if (!pull) return null;
+    const queued = Boolean(pull.isInMergeQueue);
+    return { queued, armed: !queued && Boolean(pull.autoMergeRequest) };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Turns auto-merge off, then re-reads it: the words to append to a refusal
+ * line. Never trusts the command's exit status alone.
+ */
+function disarm(gh, report) {
+  const target = [String(report.number), "--repo", report.repo];
+  gh(["pr", "merge", ...target, "--disable-auto"]);
+  const stuck = "auto-merge may STILL be armed; disable it by hand now";
+  const result = gh(["pr", "view", ...target, "--json", "autoMergeRequest"]);
+  if (result.status !== 0) return `${stuck} (could not re-read the PR)`;
+  try {
+    return JSON.parse(result.stdout).autoMergeRequest
+      ? "auto-merge is STILL armed; disable it by hand now"
+      : "auto-merge was disabled";
+  } catch {
+    return `${stuck} (could not re-read the PR)`;
+  }
+}
+
+/** Disarms auto-merge; a PR that is still queued must be removed by hand. */
+function disarmedNote(gh, report) {
+  const note = disarm(gh, report);
+  const state = queueState(gh, report);
+  if (state === null)
+    return `${note}; the merge queue could not be read, check by hand whether the PR is still queued and remove it if so`;
+  return state.queued
+    ? `${note}; the PR is still queued, remove it from the merge queue by hand now`
+    : note;
+}
+
+function armedLine(note) {
+  return `REFUSED: the PR is armed for auto-merge but not in the merge queue (a later push would merge unreviewed); ${note}; wait for green checks, run land again`;
+}
+
+function unreadableLine(note) {
+  return `NOT MERGED: GitHub could not say whether the PR is queued after the merge command, so it may be armed for auto-merge instead (a later push would merge unreviewed); ${note}; run land again`;
+}
+
+/** Updates what the polls have seen; returns a final outcome when the PR must stop waiting. */
+function trackQueue(state, gh, report, seen) {
+  if (state?.armed) {
+    if (++seen.armed > QUEUE_GRACE_POLLS)
+      return {
+        exitCode: EXIT.MERGE_UNCONFIRMED,
+        line: `NOT MERGED: ${armedLine(disarm(gh, report)).replace("REFUSED: ", "")}`,
+      };
+    return null;
+  }
+  if (state === null) {
+    // Unreadable after the merge command: it may be armed, not queued. Never
+    // leave that to chance: disarm and report NOT MERGED.
+    if (++seen.unknown > QUEUE_GRACE_POLLS)
+      return {
+        exitCode: EXIT.MERGE_UNCONFIRMED,
+        line: unreadableLine(disarm(gh, report)),
+      };
+    return null;
+  }
+  if (state.queued) {
+    seen.queued = true;
+    seen.missing = 0;
+    seen.armed = 0;
+    seen.unknown = 0;
+    return null;
+  }
+  if (++seen.missing > QUEUE_GRACE_POLLS)
     return {
       exitCode: EXIT.MERGE_UNCONFIRMED,
-      line: `NOT CONFIRMED: ${clean(error.message)}; check the PR by hand`,
+      line: droppedLine(seen.queued),
     };
-  }
-  return after.state === "MERGED"
-    ? { exitCode: EXIT.READY, line: `MERGED ${clean(after.mergedAt)}` }
-    : {
+  return null;
+}
+
+function droppedLine(sawQueue) {
+  return sawQueue
+    ? "NOT MERGED: the PR left the merge queue without merging (the queued checks failed or it was removed); read the queue run, fix, run land again"
+    : "NOT MERGED: the PR state is OPEN after the merge command";
+}
+
+/**
+ * Confirms the merge from GitHub. Where dev has a merge queue the command only
+ * enqueues the PR: the PR stays OPEN while the queue tests it together with
+ * the PRs ahead of it, so wait (bounded) for MERGED, and report QUEUED when
+ * the wait ends with the PR still queued.
+ */
+function confirmMerged(report, gh, wait) {
+  const target = [String(report.number), "--repo", report.repo];
+  const maxPolls = Math.ceil((QUEUE_WAIT_MINUTES * 60) / QUEUE_POLL_SECONDS);
+  const seen = { armed: 0, missing: 0, queued: false, unknown: 0 };
+  for (let poll = 0; poll <= maxPolls; poll++) {
+    let after;
+    try {
+      after = ghJson(
+        gh,
+        ["pr", "view", ...target, "--json", "state,mergedAt,headRefOid"],
+        "gh pr view"
+      );
+    } catch (error) {
+      return {
+        exitCode: EXIT.MERGE_UNCONFIRMED,
+        line: `NOT CONFIRMED: ${clean(error.message)}; check the PR by hand`,
+      };
+    }
+    // What merged, or what the queue is now testing, must be the head that was
+    // reviewed and pinned; a push after the merge command is not that head.
+    if (after.headRefOid !== report.head) {
+      const note =
+        after.state === "OPEN" ? disarmedNote(gh, report) : "nothing to disarm";
+      return {
+        exitCode: EXIT.MERGE_UNCONFIRMED,
+        line: `NOT CONFIRMED: the PR head is ${clean(after.headRefOid)} (state ${clean(after.state)}), not the reviewed ${clean(report.head)}; ${note}; check by hand and review the new head`,
+      };
+    }
+    if (after.state === "MERGED")
+      return { exitCode: EXIT.READY, line: `MERGED ${clean(after.mergedAt)}` };
+    if (after.state !== "OPEN")
+      return {
         exitCode: EXIT.MERGE_UNCONFIRMED,
         line: `NOT MERGED: the PR state is ${clean(after.state)} after the merge command`,
       };
+    const stop = trackQueue(queueState(gh, report), gh, report, seen);
+    if (stop) return stop;
+    if (poll < maxPolls)
+      wait((seen.queued ? QUEUE_POLL_SECONDS : QUEUE_GRACE_SECONDS) * 1000);
+  }
+  return {
+    exitCode: EXIT.WAIT,
+    line: `QUEUED: the PR is still in the merge queue after ${QUEUE_WAIT_MINUTES} min (or GitHub could not say); the queue merges it when its checks pass, check again with: node scripts/agents/land.mjs ${report.number} --head ${report.head}`,
+  };
 }
 
 /** What --merge does: only a READY PR whose review gate passed is merged. */
-function mergeOutcome(report, gateResult, gh) {
+function mergeOutcome(report, gateResult, gh, wait) {
   if (report.verdictKind !== "READY")
     return {
       exitCode: report.exitCode,
@@ -869,7 +1025,50 @@ function mergeOutcome(report, gateResult, gh) {
       exitCode: gateResult.exitCode,
       line: "REFUSED: the review gate did not pass; fix what it names, or the merge needs a person; nothing was changed",
     };
-  return merge(report, gh);
+  return merge(report, gh, wait);
+}
+
+/** MERGED or QUEUED for a PR that needs no merge command, else null. */
+function settledState(pull, options, gh) {
+  // --head <sha>: the head that was reviewed. A merged or queued PR whose head
+  // is another commit is never reported as landed.
+  if (
+    options.head !== undefined &&
+    (pull.state === "MERGED" || pull.state === "OPEN") &&
+    pull.headRefOid !== options.head
+  )
+    return {
+      exitCode: EXIT.BLOCKED,
+      line: `REFUSED: the PR head is ${clean(pull.headRefOid)}, not the reviewed ${clean(options.head)}; review the current head`,
+    };
+  if (pull.state === "MERGED")
+    return { exitCode: EXIT.READY, line: `MERGED ${clean(pull.mergedAt)}` };
+  if (pull.state === "OPEN" && pull.baseRefName === BASE) {
+    const target = { number: options.number, repo: options.repo };
+    const state = queueState(gh, target);
+    // Armed but not queued: never merge over it. Only --merge disarms; a
+    // read-only run leaves an owner's merge-when-ready alone.
+    if (state?.armed)
+      return {
+        exitCode: EXIT.BLOCKED,
+        line: options.merge
+          ? armedLine(disarm(gh, target))
+          : "ARMED: the PR is armed for auto-merge but not in the merge queue (a later push would merge unreviewed); nothing was changed. Run with --merge to disarm, or disarm by hand: gh pr merge <pr> --disable-auto",
+      };
+    const queued = state === null ? null : state.queued;
+    if (queued === true)
+      return {
+        exitCode: EXIT.WAIT,
+        line: `QUEUED: the PR is in the merge queue; nothing was changed. The queue merges it when its checks pass; check again with: node scripts/agents/land.mjs ${options.number} --head ${options.head ?? "<reviewed sha>"}`,
+      };
+    // --merge must not guess: an unreadable queue state could re-issue the merge.
+    if (queued === null && options.merge)
+      return {
+        exitCode: EXIT.WAIT,
+        line: `QUEUED-UNKNOWN: GitHub could not say whether the PR is queued; nothing was changed. Check again with: node scripts/agents/land.mjs ${options.number} --head ${options.head ?? "<reviewed sha>"}`,
+      };
+  }
+  return null;
 }
 
 export function run(
@@ -884,7 +1083,19 @@ export function run(
   } = {}
 ) {
   const options = parseArgs(argv);
-  const report = evaluate(loadPull(options.number, options.repo, gh, wait), {
+  const loaded = loadPull(options.number, options.repo, gh, wait);
+  // Already merged, or waiting in the merge queue: say so, and never run the
+  // merge command again (the way back from exit 4).
+  const settled = settledState(loaded.pull, options, gh);
+  if (settled) {
+    log(
+      options.json
+        ? JSON.stringify({ number: options.number, merge: settled.line })
+        : settled.line
+    );
+    return settled.exitCode;
+  }
+  const report = evaluate(loaded, {
     find,
     repo: options.repo,
   });
@@ -893,7 +1104,9 @@ export function run(
     options.gate || (options.merge && ready)
       ? gateFor(report, gate)
       : GATE_NOT_RUN;
-  const outcome = options.merge ? mergeOutcome(report, gateResult, gh) : null;
+  const outcome = options.merge
+    ? mergeOutcome(report, gateResult, gh, wait)
+    : null;
   // Tidy the merged PR's local worktree; a failure here never changes the exit.
   let cleanupLine = null;
   if (outcome?.line.startsWith("MERGED ")) {
@@ -954,7 +1167,7 @@ if (invokedDirectly()) {
   } catch (error) {
     console.error(`land: ${error instanceof Error ? error.message : error}`);
     console.error(
-      "Usage: node scripts/agents/land.mjs <pr> [--gate] [--merge] [--json] [--repo owner/name]"
+      "Usage: node scripts/agents/land.mjs <pr> [--gate] [--merge] [--json] [--head <sha>] [--repo owner/name]"
     );
     process.exitCode = EXIT.USAGE;
   }
