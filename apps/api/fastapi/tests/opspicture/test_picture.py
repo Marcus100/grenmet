@@ -84,6 +84,7 @@ async def test_the_manifest_follows_the_six_declared_warning_events() -> None:
     assert {c.handler for c in DOMAIN.consumes} == {
         "src.opspicture.handlers:on_aviationmet_warning",
         "src.opspicture.handlers:on_incident",
+        "src.opspicture.handlers:on_opslog_entry",
     }
 
 
@@ -244,6 +245,7 @@ async def test_a_switched_off_module_leaves_its_section_empty(
     assert response.json()["sections"] == [
         {"key": "aviationmet", "enabled": False, "items": []},
         {"key": "incidents", "enabled": False, "items": []},
+        {"key": "opslog", "enabled": False, "items": []},
     ]
 
 
@@ -255,7 +257,8 @@ async def test_another_organisations_items_never_appear(
     await _add(db_async, other, "theirs")
     await _add(db_async, mine, "mine")
     response = await async_client.get(URL, headers=headers_for(owner, mine))
-    ids = [i["id"] for i in response.json()["sections"][0]["items"]]
+    sections = {s["key"]: s for s in response.json()["sections"]}
+    ids = [i["id"] for i in sections["aviationmet"]["items"]]
     assert ids == ["mine"]
 
 

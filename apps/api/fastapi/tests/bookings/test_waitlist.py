@@ -1131,9 +1131,13 @@ async def test_a_switch_off_waits_for_the_notices_it_races(
     assert await waitlist.notify_opened(db_async, message) == 1
     async with async_session_factory() as other:
         await other.execute(text("SET lock_timeout = '300ms'"))
-        with pytest.raises(DBAPIError):
+
+        async def disable_and_commit() -> None:
             await waitlist.set_enabled(other, studio.org_id, False)
             await other.commit()
+
+        with pytest.raises(DBAPIError):
+            await disable_and_commit()
     await db_async.rollback()
 
 

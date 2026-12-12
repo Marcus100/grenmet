@@ -309,7 +309,13 @@ async def update_user(
     return db_user
 
 
-PROFILE_AUDIT_FIELDS = ("first_name", "middle_name", "last_name", "title")
+PROFILE_AUDIT_FIELDS = (
+    "first_name",
+    "middle_name",
+    "last_name",
+    "title",
+    "preferred_name",
+)
 #: The person's own postal address columns (#3427). Audited with the profile edit.
 ADDRESS_FIELDS = ("address_line_1", "address_line_2", "address_town", "address_parish")
 
@@ -326,6 +332,7 @@ async def _lock_for_edit(session: AsyncSession, user: User) -> None:
             "email",
             "date_of_birth",
             "date_of_birth_ever_set",
+            "onboarding_skipped_at",
             *PROFILE_AUDIT_FIELDS,
             *ADDRESS_FIELDS,
         ],
@@ -634,6 +641,14 @@ async def update_account_profile(
         user.middle_name = profile_in.middle_name
     if "phone" in fields:
         user.contact_phone = profile_in.phone
+    if "preferred_name" in fields:
+        user.preferred_name = profile_in.preferred_name
+    if profile_in.onboarding_skipped is not None:
+        skipped = profile_in.onboarding_skipped
+        if skipped and user.onboarding_skipped_at is None:
+            user.onboarding_skipped_at = utc_now()
+        elif not skipped:
+            user.onboarding_skipped_at = None
     if "address" in fields:
         address = profile_in.address
         user.address_line_1 = address.line_1 if address else None
@@ -917,6 +932,8 @@ def _anonymise_fields(user: User, token: str, now: datetime) -> None:
     user.first_name = "Deleted"
     user.last_name = "user"
     user.middle_name = None
+    user.preferred_name = None
+    user.onboarding_skipped_at = None
     user.title = None
     for column in ADDRESS_FIELDS:
         setattr(user, column, None)
@@ -935,6 +952,8 @@ def _anonymise_fields(user: User, token: str, now: datetime) -> None:
     user.hashed_password = ANONYMISED_PASSWORD_MARKER
     user.totp_secret = None
     user.totp_enabled = False
+    user.totp_last_step = None
+    user.known_device_keys = []
     user.mfa_recovery_hashes = []
     user.is_active = False
     user.is_superuser = False
@@ -1111,8 +1130,19 @@ async def delete_user(
         .values(
             contact_phone=None,
             middle_name=None,
+            preferred_name=None,
+            onboarding_skipped_at=None,
             title=None,
             date_of_birth=None,
+            # Sign-in factors and remembered devices, also written by other
+            # sessions after the unlocked read (#3509).
+            phone_e164=None,
+            phone_verified_at=None,
+            totp_secret=None,
+            totp_enabled=False,
+            totp_last_step=None,
+            mfa_recovery_hashes=[],
+            known_device_keys=[],
             **dict.fromkeys(ADDRESS_FIELDS),
         )
     )

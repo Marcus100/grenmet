@@ -164,7 +164,7 @@ async def plan_seed(db_async: AsyncSession) -> AsyncGenerator[None]:
     )
     db_async.add(PlanPrice(plan_key=PLAN, currency="XCD", amount_minor=3000))
     await db_async.commit()
-    yield
+    return
 
 
 async def _org(
@@ -1490,6 +1490,41 @@ def test_checkout_session_column_is_added_and_removed(
     assert not has_column()
 
 
+BOUGHT_LOGINS_REVISION = "billingboughtlogins20261215"
+BOUGHT_LOGINS_CHECK = "app_subscription_bought_logins_min_check"
+
+
+def test_bought_logins_revision_round_trips(before_migration: Any) -> None:
+    """#3460: upgrade, downgrade, upgrade again; the check keeps its model name."""
+    connection, base = before_migration
+    base.upgrade()
+    scripts = ScriptDirectory.from_config(Config("alembic.ini"))
+    mine = scripts.get_revision(BOUGHT_LOGINS_REVISION)
+    assert mine is not None
+    # Only the revisions that touch the table; the others in between do not matter here.
+    checkout = scripts.get_revision(CHECKOUT_REVISION)
+    assert checkout is not None
+    checkout.module.upgrade()
+    mine.module.upgrade()
+
+    def check_exists() -> bool:
+        return bool(
+            connection.execute(
+                text(
+                    "SELECT 1 FROM pg_constraint WHERE conname = :n AND conrelid = "
+                    "'billing.app_subscription'::regclass"
+                ),
+                {"n": BOUGHT_LOGINS_CHECK},
+            ).scalar()
+        )
+
+    assert check_exists()
+    mine.module.downgrade()
+    assert not check_exists()
+    mine.module.upgrade()
+    assert check_exists()
+
+
 # --- Live-mode switch (ADR-0065 "Going live") ---------------------------------------
 # BILLING_STRIPE_LIVE_ENABLED is OFF by default. Off: test keys only and live events
 # refused (today's behaviour). On: live keys only and live events only. A mixed state
@@ -1771,6 +1806,12 @@ async def test_checkout_bills_extra_logins_as_quantity_and_premium_flat(
         {"price": price, "quantity": quantity} for price, quantity in items
     ]
     assert ("premium" in params["metadata"]) is premium
+    stored = await db_async.scalar(
+        select(AppSubscription.bought_logins).where(
+            AppSubscription.organisation_id == org.id
+        )
+    )
+    assert stored == logins
     if logins > 1:
         assert params["metadata"]["extra_logins"] == str(logins - 1)
     else:
@@ -2182,3 +2223,94 @@ async def test_invoice_events_never_change_the_flag(
     )
     assert response.status_code == 200
     assert (await _fresh(db_async, row_id)).premium is True
+
+
+@pytest.mark.usefixtures("plan_seed", "premium_prices")
+@pytest.mark.parametrize(
+    "stripe_status",
+    ["canceled", "unpaid", "paused", "incomplete", "trialing"],
+)
+async def test_only_active_keeps_premium_through_a_status_that_is_not_paying(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    real_gateway: StripeSdkGateway,
+    stripe_status: str,
+) -> None:
+    """Every status except ``active`` and a dunning ``past_due`` clears Premium, even
+    while the Premium item is still on the subscription (#2898, #3536)."""
+    _ = real_gateway
+    both = (PRICE_ID, PREMIUM_PRICE_ID)
+    now = int(time.time())
+    _, org = await _org(db_async, MembershipRole.ADMIN)
+    row_id = await _row(db_async, org.id)
+    assert await _send(async_client, db_async, row_id, "evt_st_1", now, price_ids=both)
+    cleared = await _send(
+        async_client,
+        db_async,
+        row_id,
+        "evt_st_2",
+        now + 10,
+        price_ids=both,
+        status=stripe_status,
+    )
+    assert cleared is False
+
+
+@pytest.mark.usefixtures("plan_seed", "premium_prices")
+async def test_deleting_a_subscription_clears_premium_even_with_the_item(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    real_gateway: StripeSdkGateway,
+) -> None:
+    _ = real_gateway
+    both = (PRICE_ID, PREMIUM_PRICE_ID)
+    now = int(time.time())
+    _, org = await _org(db_async, MembershipRole.ADMIN)
+    row_id = await _row(db_async, org.id)
+    assert await _send(
+        async_client, db_async, row_id, "evt_del_p1", now, price_ids=both
+    )
+    obj = _subscription(row_id, sub_id="sub_premium_1", status="canceled")
+    obj["items"] = _items(*both)
+    response = await _post_event(
+        async_client,
+        _event(
+            "evt_del_p2",
+            "customer.subscription.deleted",
+            obj,
+            created=now + 10,
+        ),
+    )
+    assert response.status_code == 200
+    fresh = await _fresh(db_async, row_id)
+    assert (fresh.status, fresh.premium) == ("canceled", False)
+
+
+@pytest.mark.usefixtures("plan_seed", "premium_prices")
+async def test_a_refused_active_event_on_a_canceled_row_does_not_grant_premium(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    real_gateway: StripeSdkGateway,
+) -> None:
+    """A canceled row is terminal: the transition table refuses a later ``active``
+    event, and the stored Premium flag must not be turned on by that refused event."""
+    _ = real_gateway
+    both = (PRICE_ID, PREMIUM_PRICE_ID)
+    now = int(time.time())
+    _, org = await _org(db_async, MembershipRole.ADMIN)
+    row_id = await _row(db_async, org.id)
+    await _send(async_client, db_async, row_id, "evt_term_1", now, price_ids=both)
+    await _send(
+        async_client,
+        db_async,
+        row_id,
+        "evt_term_2",
+        now + 10,
+        price_ids=both,
+        status="canceled",
+    )
+    refused = await _send(
+        async_client, db_async, row_id, "evt_term_3", now + 20, price_ids=both
+    )
+    fresh = await _fresh(db_async, row_id)
+    assert (fresh.status, refused) == ("canceled", False)

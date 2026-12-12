@@ -97,7 +97,10 @@ function outboxFor(active: JanitorSession): PunchOutbox {
   });
 }
 
-function renderMe(active: JanitorSession, onSignOut = vi.fn()) {
+const RE_WAITING_WARNING = /2 waiting to send. Signing out deletes it/u;
+const RE_WAITING = /waiting to send/u;
+
+function renderMe(active: JanitorSession, onSignOut = vi.fn(), waiting = 0) {
   render(
     <MeTab
       busy={false}
@@ -105,6 +108,7 @@ function renderMe(active: JanitorSession, onSignOut = vi.fn()) {
       outbox={outboxFor(active)}
       person={PERSON}
       session={active}
+      waiting={waiting}
     />
   );
   return onSignOut;
@@ -135,6 +139,18 @@ describe("Me tab in Janitor", () => {
     expect(await screen.findByText("Rota change")).toBeInTheDocument();
     expect(await screen.findByText("High wind")).toBeInTheDocument();
     expect(screen.getByText("Gusts to 60 km/h (Grenada)")).toBeInTheDocument();
+  });
+
+  it("warns before sign-out when work is still waiting to send", () => {
+    routeFetch(allRoutes);
+    renderMe(session(), vi.fn(), 2);
+    expect(screen.getByText(RE_WAITING_WARNING)).toBeInTheDocument();
+  });
+
+  it("says nothing about waiting work when there is none", () => {
+    routeFetch(allRoutes);
+    renderMe(session());
+    expect(screen.queryByText(RE_WAITING)).toBeNull();
   });
 
   it("gives a contractor no payslip section and calls no HR route", async () => {

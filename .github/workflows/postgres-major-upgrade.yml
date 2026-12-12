@@ -118,6 +118,10 @@ jobs:
           ADMINER_BASIC_AUTH_USERS: ${{ inputs.environment == 'staging' && secrets.ADMINER_BASIC_AUTH_USERS || '' }}
           # The smoke checks after the services reopen pass the staging gate with it.
           STAGING_PROBE_CREDENTIALS: ${{ inputs.environment == 'staging' && secrets.STAGING_PROBE_CREDENTIALS || '' }}
+          # Cloudflare Access service token for events.<domain> on staging (#3429);
+          # smoke.mjs sends it only to https://events.<domain>, without following redirects. Unset on production.
+          CF_ACCESS_CLIENT_ID: ${{ inputs.environment == 'staging' && secrets.CF_ACCESS_CLIENT_ID || '' }}
+          CF_ACCESS_CLIENT_SECRET: ${{ inputs.environment == 'staging' && secrets.CF_ACCESS_CLIENT_SECRET || '' }}
           # Production backup recency, list-only (the read key, never the write key).
           BACKUP_GATE_BUCKET: ${{ secrets.DO_SPACES_BUCKET }}
           BACKUP_GATE_ENDPOINT: ${{ secrets.DO_SPACES_ENDPOINT }}
