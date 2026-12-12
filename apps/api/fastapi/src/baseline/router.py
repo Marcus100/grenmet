@@ -10,7 +10,13 @@ from src.auth.models import User
 from src.auth.routers.governance import SETUP_RESPONSES
 from src.baseline import add_staff, catalogue, product_access, service
 from src.baseline.console_guard import ConsoleGuard
-from src.baseline.dependencies import AdminUser, HrSetupUser
+from src.baseline.dependencies import (
+    AdminUser,
+    HrCatalogueApplier,
+    HrOffboarder,
+    HrRegistrationApprover,
+    HrSetupUser,
+)
 from src.baseline.models import ApprovalPolicy
 from src.baseline.schemas import (
     CatalogueApply,
@@ -128,7 +134,7 @@ def _console_guard(session: AsyncSession, user: User, token: str) -> ConsoleGuar
     response_model=Message,
     summary="Invalidate staff credential and revoke access",
     status_code=200,
-    description="Invalidate staff credential and revoke access. Needs hr.setup.manage for the organisation; superusers may act for any organisation. Offboarding a superuser needs a superuser whose session passed two-step sign-in (403 otherwise). The last active superuser cannot be offboarded (409, generic text). Offboarding someone who holds a console role needs a fresh console step-up (403).",
+    description="Invalidate staff credential and revoke access. Needs hr.staff.offboard for the organisation; superusers may act for any organisation. Offboarding a superuser needs a superuser whose session passed two-step sign-in (403 otherwise). The last active superuser cannot be offboarded (409, generic text). Offboarding someone who holds a console role needs a fresh console step-up (403).",
     responses={
         status.HTTP_409_CONFLICT: {
             "model": ApiError,
@@ -139,7 +145,7 @@ def _console_guard(session: AsyncSession, user: User, token: str) -> ConsoleGuar
 async def offboard_staff(
     *,
     session: SessionDep,
-    current_user: HrSetupUser,
+    current_user: HrOffboarder,
     user_id: uuid.UUID,
     token: TokenDep,
 ) -> Message:
@@ -257,10 +263,10 @@ registration_router = APIRouter(prefix="/hr", tags=["staff-setup"], responses=RE
     response_model=Message,
     summary="Approve a verified staff registration",
     status_code=200,
-    description="Administrator approves a registration after email verification or completed administrator-mediated activation and staff membership linkage. Grants only the staff role; elevated roles remain separately managed. Needs hr.setup.manage for the organisation; superusers may act for any organisation.",
+    description="Administrator approves a registration after email verification or completed administrator-mediated activation and staff membership linkage. Grants only the staff role; elevated roles remain separately managed. Needs hr.staff.approve_registration for the organisation; superusers may act for any organisation.",
 )
 async def approve_staff_registration(
-    *, session: SessionDep, current_user: HrSetupUser, user_id: uuid.UUID
+    *, session: SessionDep, current_user: HrRegistrationApprover, user_id: uuid.UUID
 ) -> Message:
     await service.approve_registration(session, current_user, user_id)
     return Message(message="Staff registration approved")
@@ -382,10 +388,10 @@ async def preview_catalogue(
     "/setup/catalogue",
     response_model=CataloguePreview,
     summary="Import missing GMS reference data",
-    description="Add only missing GMS reference data atomically; preserve existing records and reject conflicts. Needs hr.setup.manage for the organisation; superusers may act for any organisation.",
+    description="Add only missing GMS reference data atomically; preserve existing records and reject conflicts. Needs hr.catalogue.apply for the organisation; superusers may act for any organisation.",
     status_code=200,
 )
 async def import_catalogue(
-    *, session: SessionDep, current_user: HrSetupUser, body: CatalogueApply
+    *, session: SessionDep, current_user: HrCatalogueApplier, body: CatalogueApply
 ) -> CataloguePreview:
     return await catalogue.apply(session, current_user, body.department_id)

@@ -5,7 +5,10 @@
 Accepted 4 December 2026 by the owner. Amends ADR-0036 (hosting split): rule 2
 no longer puts every Next.js app that signs people in on the droplets. Leaves
 ADR-0054 (the CAP desk stays on its own host on the droplets) and ADR-0061
-(browser-only sign-in) unchanged; this ADR builds on ADR-0061.
+(browser-only sign-in) unchanged; this ADR builds on ADR-0061. Amended 10 Dec
+2026 (last section) together with
+[ADR-0083](0083-cloudflare-configuration-as-code.md). Progress per phase is in
+the phase sections below.
 
 Owner decisions, 4 December 2026:
 
@@ -128,6 +131,14 @@ off (private booking links carry a token in the path, and Traefik turns access
 logs off for them). Additive
 and off until the owner deploys it. Runbook:
 `docs/operations/bookings-on-workers.md`.
+
+### Phase 4, admin (11 December 2026, #2654)
+
+admin builds for Workers like account. Workers observability is off (staff
+pages and redirects carry user ids, emails and organisation ids in paths and
+queries). Additive and off until the owner deploys it. The Cloudflare Access
+application for the admin hosts is created before any domain is attached.
+Runbook: `docs/operations/admin-on-workers.md`.
 
 ### Rollback
 

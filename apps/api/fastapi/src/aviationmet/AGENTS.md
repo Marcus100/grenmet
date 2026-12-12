@@ -47,7 +47,7 @@ processes it. Module notes and what is not built yet: `__init__.py`.
 - **Issue and cancel** each write one `transmission` row and publish one
   `aviationmet.*` integration event in the caller's transaction (expiry publishes
   the `_expired` event); the key is `<warning id>:<issue|cancel|expire|amend>`,
-  so a repeat adds nothing. Nothing consumes them yet, so no outbox row exists. The text as sent is kept on the warning.
+  so a repeat adds nothing. The ops picture (`opspicture`, #2887) consumes the first three steps; `.amended` needs a handler there (it must also end the superseded item). The text as sent is kept on the warning.
 - **Transmission log is insert only:** a database trigger refuses UPDATE and DELETE,
   and its foreign keys restrict. Test cleanup lifts the trigger in `tests/conftest.py`.
 - **Free text** (`remarks`, `runway`, the cancel reason) is limited to the AFTN character set (no `=`,

@@ -1,8 +1,8 @@
 # CI base images (GHCR mirror)
 
-**Status:** Mirror workflow and script in place; rollout in progress ([#816](https://github.com/barrels-grenada/grenmet/issues/816))  
+**Status:** Rollout in progress ([#816](https://github.com/barrels-grenada/grenmet/issues/816)). Steps 1 and 2 are done: **Mirror base images** runs green on `dev` pushes and is on `main` since 4 Dec 2026. On 11 Dec 2026 only two workflow service images (Mailpit in `e2e.yml`, PostGIS in `ci-web.yml`) pull from the mirror; the Dockerfiles still pull from Docker Hub (steps 3 and 4 open)  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-04
+**Last updated:** 2026-12-11
 
 Docker Hub limits how many images one account (or one runner address) may pull.
 About 15 open pull requests build 13 or more images at once, so CI and staging
@@ -80,7 +80,7 @@ The mirror must hold an image before anything builds from it. Merge in this orde
    Manage Actions access, and add this repository with the Write role.
 3. **Dockerfiles** (agent merge). Re-run the pull request's checks; its builds now
    pull from the mirror. Merge into `dev`. Open Dependabot pull requests that touch
-   `FROM` lines will conflict; Dependabot rebases or recreates them.
+   `FROM` lines will conflict; Dependabot rebases or recreates them. Digest bumps arrive as one weekly `docker-images` pull request.
 4. **Workflows** (owner merge): service containers, BuildKit builder image and the
    repository guard test point at the mirror. Merge after step 3 is green on `dev`.
 5. Promote `dev` to `staging` and `main` as usual. The nightly schedule starts once the

@@ -175,8 +175,12 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         "HR administrator: full HR + workflow management",
         (
             "user.manage",
+            "auth.roles.read",
             "hr.employment.manage",
             "hr.setup.manage",
+            "hr.staff.offboard",
+            "hr.staff.approve_registration",
+            "hr.catalogue.apply",
             "hr.document.create",
             "hr.document.read.department",
             "hr.training.read.department",
@@ -285,6 +289,12 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "cap.alert.approve",
             "cap.alert.review",
             "cap.library.manage",
+            # Split from wxproducts.systems.manage (#3424). In the default role, not
+            # LATE_BUNDLE_KEYS: the seeder would hand a late key to an existing
+            # gms-lead that an organisation had already narrowed. Existing roles got
+            # them from migration wxsystemsplits20261214, only where manage was held.
+            "wxproducts.systems.merge",
+            "wxproducts.systems.close",
         ),
     ),
     "events-member": (
@@ -483,6 +493,7 @@ DEPARTMENT_AUTHORITY_KEYS = tuple(
             *DEFAULT_ROLES["staff"][1],
             *DEFAULT_ROLES["hr-supervisor"][1],
             "user.manage",
+            "auth.roles.read",
             "hr.employment.manage",
             "roster.manage",
             "roster.import",

@@ -68,7 +68,8 @@ async def test_issue_and_deactivate_do_not_deadlock(db_async: AsyncSession) -> N
                 )
             except AppException as exc:
                 # The account was deactivated first: refused, not deadlocked.
-                assert exc.status_code == 409
+                refused_status = exc.status_code
+                assert refused_status == 409
                 return "refused"
             return "issued"
 
@@ -77,3 +78,49 @@ async def test_issue_and_deactivate_do_not_deadlock(db_async: AsyncSession) -> N
     assert outcomes[0] == "deactivated"
     assert outcomes[1] in {"issued", "refused"}
     assert isinstance(issuer_id, uuid.UUID)
+
+
+async def test_issue_locks_superusers_then_accounts_in_id_order(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The global order, checked without timing: the superuser locks come first,
+    then the account rows, each in id order, whichever of the two ids is lower."""
+    issuer, target = await _issuer_and_lower_target(db_async)
+    account_ids = {issuer.id, target.id}
+    events: list[str] = []
+    real_lock = superuser_invitation.lock_active_superusers
+    real_execute = AsyncSession.execute
+
+    async def spy_lock(session):
+        events.append("superusers")
+        return await real_lock(session)
+
+    async def spy_execute(self, statement, *args, **kwargs):
+        if getattr(statement, "_for_update_arg", None) is not None:
+            for value in statement.compile().params.values():
+                if value in account_ids:
+                    events.append(str(value))
+        return await real_execute(self, statement, *args, **kwargs)
+
+    monkeypatch.setattr(superuser_invitation, "lock_active_superusers", spy_lock)
+    monkeypatch.setattr(AsyncSession, "execute", spy_execute)
+    async with async_session_factory() as session:
+        actor = await session.get(User, issuer.id)
+        assert actor is not None
+        try:
+            await sign_in_setup.issue(
+                session,
+                actor,
+                target.id,
+                identity_confirmed=True,
+                reason="Work mailbox not live yet",
+            )
+        except AppException:
+            # A refusal (for example a rate limit) still shows the lock order taken.
+            await session.rollback()
+
+    # The target is locked again by the scope check, so the first appearance of
+    # each account is what the order is about.
+    assert events[0] == "superusers"
+    first_locks = list(dict.fromkeys(events[1:]))
+    assert first_locks == [str(user_id) for user_id in sorted(account_ids)]

@@ -12,6 +12,7 @@ export { accessStatusPublicSchema } from "./accessStatusPublicSchema.js";
 export { accountAppPublicPropertiesSourceAnyOfEnumSchema } from "./accountAppPublicPropertiesSourceAnyOfEnumSchema.js";
 export { accountAppPublicSchema } from "./accountAppPublicSchema.js";
 export { accountEmailCodeStartSchema } from "./accountEmailCodeStartSchema.js";
+export { accountGoogleStartSchema } from "./accountGoogleStartSchema.js";
 export { accountProfilePublicSchema } from "./accountProfilePublicSchema.js";
 export { accountProfileUpdateSchema } from "./accountProfileUpdateSchema.js";
 export { accountSecurityPublicSchema } from "./accountSecurityPublicSchema.js";
@@ -24,6 +25,7 @@ export { activationLinkSchema } from "./activationLinkSchema.js";
 export { activityEntryPropertiesActorCapacityEnumSchema } from "./activityEntryPropertiesActorCapacityEnumSchema.js";
 export { activityEntrySchema } from "./activityEntrySchema.js";
 export { addPasswordSchema } from "./addPasswordSchema.js";
+export { addressParishSchema } from "./addressParishSchema.js";
 export { addressPublicSchema } from "./addressPublicSchema.js";
 export { addressUpdateSchema } from "./addressUpdateSchema.js";
 export { adjustmentCreateSchema } from "./adjustmentCreateSchema.js";
@@ -163,6 +165,17 @@ export {
   auditListAdminAuditEntriesStatus403Schema,
   auditListAdminAuditEntriesStatus422Schema,
 } from "./auditListAdminAuditEntriesSchema.js";
+export {
+  authAcceptMyTermsBodySchema,
+  authAcceptMyTermsErrorSchema,
+  authAcceptMyTermsResponseSchema,
+  authAcceptMyTermsStatus200Schema,
+  authAcceptMyTermsStatus401Schema,
+  authAcceptMyTermsStatus403Schema,
+  authAcceptMyTermsStatus409Schema,
+  authAcceptMyTermsStatus422Schema,
+  authAcceptMyTermsStatus429Schema,
+} from "./authAcceptMyTermsSchema.js";
 export {
   authAcceptSuperuserInvitationBodySchema,
   authAcceptSuperuserInvitationErrorSchema,
@@ -706,6 +719,13 @@ export {
   authCreateUserStatus422Schema,
 } from "./authCreateUserSchema.js";
 export {
+  authCurrentTermsErrorSchema,
+  authCurrentTermsResponseSchema,
+  authCurrentTermsStatus200Schema,
+  authCurrentTermsStatus422Schema,
+  authCurrentTermsStatus429Schema,
+} from "./authCurrentTermsSchema.js";
+export {
   authDeleteRoleAssignmentErrorSchema,
   authDeleteRoleAssignmentPathAssignmentIdSchema,
   authDeleteRoleAssignmentPathSchema,
@@ -838,6 +858,14 @@ export {
   authGetMyProfileStatus403Schema,
   authGetMyProfileStatus422Schema,
 } from "./authGetMyProfileSchema.js";
+export {
+  authGetMyTermsErrorSchema,
+  authGetMyTermsResponseSchema,
+  authGetMyTermsStatus200Schema,
+  authGetMyTermsStatus401Schema,
+  authGetMyTermsStatus403Schema,
+  authGetMyTermsStatus422Schema,
+} from "./authGetMyTermsSchema.js";
 export {
   authGetMyUsernameErrorSchema,
   authGetMyUsernameResponseSchema,
@@ -1047,6 +1075,16 @@ export {
   authListAccountAppsStatus401Schema,
   authListAccountAppsStatus422Schema,
 } from "./authListAccountAppsSchema.js";
+export {
+  authListAssignableRolesErrorSchema,
+  authListAssignableRolesQueryOrganisationIdSchema,
+  authListAssignableRolesQuerySchema,
+  authListAssignableRolesResponseSchema,
+  authListAssignableRolesStatus200Schema,
+  authListAssignableRolesStatus401Schema,
+  authListAssignableRolesStatus403Schema,
+  authListAssignableRolesStatus422Schema,
+} from "./authListAssignableRolesSchema.js";
 export {
   authListPasskeysErrorSchema,
   authListPasskeysResponseSchema,
@@ -1351,10 +1389,10 @@ export {
   authSendConfirmIdentityCodeStatus429Schema,
 } from "./authSendConfirmIdentityCodeSchema.js";
 export {
+  authSendEmailChangeCodeBodySchema,
   authSendEmailChangeCodeErrorSchema,
   authSendEmailChangeCodeResponseSchema,
   authSendEmailChangeCodeStatus200Schema,
-  authSendEmailChangeCodeStatus400Schema,
   authSendEmailChangeCodeStatus401Schema,
   authSendEmailChangeCodeStatus403Schema,
   authSendEmailChangeCodeStatus422Schema,
@@ -4917,6 +4955,7 @@ export { documentEmployeePublicSchema } from "./documentEmployeePublicSchema.js"
 export { documentSensitivitySchema } from "./documentSensitivitySchema.js";
 export { editionAssetSchema } from "./editionAssetSchema.js";
 export { effectiveAccessSchema } from "./effectiveAccessSchema.js";
+export { emailChangeCodeRequestSchema } from "./emailChangeCodeRequestSchema.js";
 export { emailConfirmSchema } from "./emailConfirmSchema.js";
 export { emailOutboxBacklogSchema } from "./emailOutboxBacklogSchema.js";
 export { emailRequestSchema } from "./emailRequestSchema.js";
@@ -6360,6 +6399,7 @@ export { gradeSetupSchema } from "./gradeSetupSchema.js";
 export { grantCreateSchema } from "./grantCreateSchema.js";
 export { grantInactiveReasonSchema } from "./grantInactiveReasonSchema.js";
 export { grantRevokePublicSchema } from "./grantRevokePublicSchema.js";
+export { grenadaAddressSchema } from "./grenadaAddressSchema.js";
 export { groupDetailPropertiesCategoryEnumSchema } from "./groupDetailPropertiesCategoryEnumSchema.js";
 export { groupDetailPropertiesJoinPolicyEnumSchema } from "./groupDetailPropertiesJoinPolicyEnumSchema.js";
 export { groupDetailPropertiesParishEnumSchema } from "./groupDetailPropertiesParishEnumSchema.js";
@@ -10395,6 +10435,18 @@ export {
   opslogUpdateLogStatus409Schema,
   opslogUpdateLogStatus422Schema,
 } from "./opslogUpdateLogSchema.js";
+export { opsPictureSchema } from "./opsPictureSchema.js";
+export {
+  opspictureGetPictureErrorSchema,
+  opspictureGetPictureHeadersSchema,
+  opspictureGetPictureHeaderXBarrelsOrganisationSchema,
+  opspictureGetPictureResponseSchema,
+  opspictureGetPictureStatus200Schema,
+  opspictureGetPictureStatus400Schema,
+  opspictureGetPictureStatus401Schema,
+  opspictureGetPictureStatus403Schema,
+  opspictureGetPictureStatus422Schema,
+} from "./opspictureGetPictureSchema.js";
 export { orderCreateSchema } from "./orderCreateSchema.js";
 export { orderItemInputSchema } from "./orderItemInputSchema.js";
 export { orderPublicPropertiesStatusEnumSchema } from "./orderPublicPropertiesStatusEnumSchema.js";
@@ -11362,6 +11414,8 @@ export { phenomenonSchema } from "./phenomenonSchema.js";
 export { photoAttachSchema } from "./photoAttachSchema.js";
 export { photoLinkSchema } from "./photoLinkSchema.js";
 export { photoUploadSetupSchema } from "./photoUploadSetupSchema.js";
+export { pictureItemPublicSchema } from "./pictureItemPublicSchema.js";
+export { pictureSectionSchema } from "./pictureSectionSchema.js";
 export { plansPublicSchema } from "./plansPublicSchema.js";
 export { platformMemberAddSchema } from "./platformMemberAddSchema.js";
 export { platformMemberRemoveSchema } from "./platformMemberRemoveSchema.js";
@@ -12196,6 +12250,7 @@ export { roleConfigurationSchema } from "./roleConfigurationSchema.js";
 export { roleCreateSchema } from "./roleCreateSchema.js";
 export { rolePermissionsInputSchema } from "./rolePermissionsInputSchema.js";
 export { rolePublicSchema } from "./rolePublicSchema.js";
+export { rolesPublicSchema } from "./rolesPublicSchema.js";
 export { roleUpdateSchema } from "./roleUpdateSchema.js";
 export { rosterAssignmentBulkCreateSchema } from "./rosterAssignmentBulkCreateSchema.js";
 export { rosterAssignmentInputSchema } from "./rosterAssignmentInputSchema.js";
@@ -12860,6 +12915,9 @@ export { terminalReprocessRequestSchema } from "./terminalReprocessRequestSchema
 export { terminalUserCreateSchema } from "./terminalUserCreateSchema.js";
 export { terminalUserPublicSchema } from "./terminalUserPublicSchema.js";
 export { terminalUsersPublicSchema } from "./terminalUsersPublicSchema.js";
+export { termsAcceptSchema } from "./termsAcceptSchema.js";
+export { termsStatusSchema } from "./termsStatusSchema.js";
+export { termsVersionsSchema } from "./termsVersionsSchema.js";
 export { threadCreateSchema } from "./threadCreateSchema.js";
 export { threadDetailPropertiesKindEnumSchema } from "./threadDetailPropertiesKindEnumSchema.js";
 export { threadDetailSchema } from "./threadDetailSchema.js";

@@ -286,9 +286,7 @@ async def test_acting_on_a_person_has_pinned_answers(db_async: AsyncSession) -> 
                 db_async,
                 people[holder],
                 KEY,
-                scope=AccessScope(
-                    target_user_id=target_user.id, allow_self=allow_self
-                ),
+                scope=AccessScope(target_user_id=target_user.id, allow_self=allow_self),
             )
             is expected
         ), (holder, target, allow_self)
@@ -324,9 +322,11 @@ async def test_an_organisation_scoped_question_matches(db_async: AsyncSession) -
             )
             allowed = True
         except AppException as refused:
-            assert refused.status_code == 403
-            assert refused.message == "Insufficient scope for this organisation"
+            refused_status = refused.status_code
+            refused_message = refused.message
             allowed = False
+            assert refused_status == 403
+            assert refused_message == "Insufficient scope for this organisation"
         assert allowed == expected
     assert seen == {True, False}, "the matrix must contain both answers"
 
@@ -421,9 +421,7 @@ async def test_holders_whose_employment_ended_match(db_async: AsyncSession) -> N
         )
         answers.append(expected_org)
         assert (
-            await can(
-                db_async, person, KEY, organisation="gaa", scope=AccessScope()
-            )
+            await can(db_async, person, KEY, organisation="gaa", scope=AccessScope())
             == expected_org
         )
         assert (

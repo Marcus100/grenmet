@@ -19,6 +19,7 @@ from src.auth.schemas import AccountProfileUpdate, UserUpdate, UserUpdateMe
 from src.auth.service import update_account_profile, update_user_me
 from src.auth.utils import create_access_token
 from src.exceptions import AppException
+from tests.email_change_proof import code_for
 from tests.factories import make_user
 from tests.utils.utils import random_email
 
@@ -82,7 +83,9 @@ async def test_email_change_is_audited_and_sensitive(db_async):
     await update_user_me(
         session=db_async,
         current_user=user,
-        user_in=UserUpdateMe(email=new, current_password="password123"),
+        user_in=UserUpdateMe(
+            email=new, email_code=await code_for(db_async, user.id, new)
+        ),
     )
     rows = await _rows(db_async, user, "account_email")
     assert len(rows) == 1
@@ -125,17 +128,21 @@ async def test_title_edit_is_audited(db_async):
     )
     (row,) = await _all_rows(db_async, user.id)
     (change,) = row.changes
-    assert change["field"] == "title" and change["new"] == "DR"
+    assert change["field"] == "title"
+    assert change["new"] == "DR"
     assert change["sensitive"] is True
 
 
 async def test_email_and_name_edit_writes_one_row_for_each(db_async):
     user = await make_user(db_async)
+    new = random_email()
     await update_user_me(
         session=db_async,
         current_user=user,
         user_in=UserUpdateMe(
-            email=random_email(), first_name="Grace", current_password="password123"
+            email=new,
+            first_name="Grace",
+            email_code=await code_for(db_async, user.id, new),
         ),
     )
     kinds = sorted(r.record_type for r in await _all_rows(db_async, user.id))
@@ -156,7 +163,8 @@ async def test_a_reader_without_view_sensitive_sees_the_values_masked(db_async):
     mine = [e for e in page.data if e.entity_id == str(user.id)]
     assert mine
     changes = [c for e in mine for c in e.changes]
-    assert changes and all(c.masked for c in changes)
+    assert changes
+    assert all(c.masked for c in changes)
     assert all(c.old is None and c.new is None for c in changes)
     admin = await make_user(db_async, superuser=True)
     seen = await audit_service.list_admin_entries(
@@ -194,11 +202,14 @@ async def test_a_failed_commit_keeps_neither_the_edit_nor_its_audit_row(
 async def test_deleting_the_account_redacts_the_edit_rows(db_async):
     user = await make_user(db_async)
     user_id = user.id
+    new = random_email()
     await update_user_me(
         session=db_async,
         current_user=user,
         user_in=UserUpdateMe(
-            email=random_email(), first_name="Grace", current_password="password123"
+            email=new,
+            first_name="Grace",
+            email_code=await code_for(db_async, user.id, new),
         ),
     )
     await service.delete_user(session=db_async, user=user)

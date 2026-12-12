@@ -6,8 +6,9 @@
 
 Agents merge their own PRs into `dev` once CI is green on the head and a
 fresh-context review has no open blocking finding (owner, 21 Nov and 3 Dec 2026);
-work lands by PR into `dev`, and agent-rules PRs add a clean `security-reviewer`
-line and a phone alert. The procedure, the file groups (agent-rules files merge
+work lands by PR into `dev`. Every PR also has a clean `security-reviewer`
+pass (owner, 11 Dec 2026), and agent-rules PRs carry it as a line in the body
+plus a phone alert. The procedure, the file groups (agent-rules files merge
 like any other PR on that line, enforcement files are owner-merge) and the
 review gate are in [workflow.md](workflow.md) → Merging into dev; staging
 promotion is automatic and production needs the owner's explicit authorization.
@@ -75,9 +76,9 @@ request → planner (spec, slices)
         → architect (only if schema, API contract or several layers change)
         → qa-engineer (failing tests from the acceptance criteria)
         → api-engineer / web-engineer (make them pass, API first)
-        → code-reviewer (+ security-reviewer for auth, access, CI, dependencies)
+        → code-reviewer + security-reviewer on every PR
         → /commit (gates) → PR → CI + fresh-context review
-        → agent merges into dev (owner merges enforcement files) → phone alert → promote-staging.yml cuts dev → staging daily (09:17, 17:17) → owner approves the nightly production release
+        → agent merges into dev (owner merges enforcement files) → phone alert → promote-staging.yml cuts dev → staging hourly on weekdays (08:17 to 17:17) → owner approves the nightly production release
 ```
 
 Use it for work that spans roles. A small fix needs one role or none. Name the
@@ -98,7 +99,7 @@ in [routines.md](routines.md) (`docs/agents/routing.json`).
 | Job | Tool | Why |
 | --- | --- | --- |
 | Plan, spec, orchestrate roles, feature implementation | Claude Code | Owns the branch and the role subagents |
-| Fresh-context review of Claude's diff | Codex, read-only | A different model is less likely to wave through its own family's mistakes |
+| Fresh-context review of Claude's diff | Claude `code-reviewer` and `security-reviewer` in a fresh session; Codex read-only as an extra, advisory opinion | The fresh-context review gates the merge; a different model's view is useful but never counts as it |
 | Fresh-context review of Codex's diff | Claude `code-reviewer` / `security-reviewer` | Same reason, reversed |
 | Unattended routines, every area an agent may take | Claude cloud scheduled tasks (planned, not connected) | The factory's intended home; Codex builds only when the owner assigns it a task ([routines.md](routines.md)) |
 | Needs Sentry, PostHog, Cloudflare or the owner's browser | Claude Code | Codex has none of these |
@@ -126,8 +127,8 @@ secret-shape checks. Those checks fail closed, so a finding that merely mentions
 a word like "token" in a `token: value` form is also held back; read it and post
 it by hand. It prints the findings; add `--post <pr>` to leave them as a PR
 comment, and `--dry-run` to see the command and prompt. It is opt-in per PR
-because it spends Codex tokens, and its comment counts as the fresh-context
-review only when it reports no blocking finding for the head SHA it names.
+because it spends Codex tokens, and its comment is advisory: it never counts as the
+fresh-context review and never gates a merge.
 Running it (with `--post`) is the relay the section below describes for that one
 review; other handoffs travel as a PR comment carrying the handoff block. There
 is no live link between the tools: the script runs one review and exits.
@@ -165,8 +166,8 @@ unresolved goes to the owner.
 
 1. **Roles.** Claude builds: it owns feature implementation and fixes on its
    branches, attended or in the unattended routines under
-   [routines.md](routines.md). Codex reviews first: it reviews Claude's PRs on
-   GitHub and audits code and apps, and builds only when the owner assigns it a
+   [routines.md](routines.md). Codex is an advisory second reviewer: it may review Claude's PRs
+   on GitHub (not connected today) and audit code and apps, and builds only when the owner assigns it a
    task. In the review role a tool is read-only: it reports
    findings, does not edit, commit, push, merge or deploy, and writes no files,
    including `SESSION_LOG.md`. The tools may swap author and reviewer per task when

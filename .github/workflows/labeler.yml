@@ -1,7 +1,9 @@
 name: Labeler
 
-# pull_request_target runs this file from the base branch with a write token,
-# so no job here may check out or run the pull request's code. The labeler
+# pull_request_target runs this file from the repository's default branch (main,
+# not the PR's base such as dev) with a write token, so a change to this file
+# takes effect only after a production release. No job here may check out or
+# run the pull request's code. The labeler
 # action reads only its base-branch configuration. The risk job checks out the
 # BASE commit's scripts/guardrails and gives risk-tier.mjs the PR's file list
 # from the REST API: the PR's content never reaches the runner.
@@ -34,8 +36,9 @@ jobs:
 
   risk:
     name: Apply risk tier
-    # Title and body edits do not change the files; a base change does.
-    if: github.event.action != 'edited' || github.event.changes.base
+    # Runs on every event, title and body edits included: a skipped run on
+    # the same head would otherwise be the newest "Apply risk tier" result and
+    # could shadow a failed one (#3449 review). The tier is cheap to redo.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     concurrency:
@@ -86,15 +89,24 @@ jobs:
             tier=high
           fi
           want="risk:$tier"
-          current=$(gh api "repos/$GH_REPO/issues/$PR_NUMBER/labels?per_page=100" --jq '.[].name')
-          for label in risk:low risk:standard risk:high; do
-            if [ "$label" != "$want" ] && printf '%s\n' "$current" | grep -qxF "$label"; then
-              gh api -X DELETE "repos/$GH_REPO/issues/$PR_NUMBER/labels/${label/:/%3A}" > /dev/null
-              echo "Removed $label"
+          # Fail closed (#3449): if the label read or write fails, the old label
+          # may be stale, so try once to mark the PR risk:high and fail the step.
+          apply_label() {
+            current=$(gh api "repos/$GH_REPO/issues/$PR_NUMBER/labels?per_page=100" --jq '.[].name') || return 1
+            for label in risk:low risk:standard risk:high; do
+              if [ "$label" != "$want" ] && printf '%s\n' "$current" | grep -qxF "$label"; then
+                gh api -X DELETE "repos/$GH_REPO/issues/$PR_NUMBER/labels/${label/:/%3A}" > /dev/null || return 1
+                echo "Removed $label"
+              fi
+            done
+            if ! printf '%s\n' "$current" | grep -qxF "$want"; then
+              gh api -X POST "repos/$GH_REPO/issues/$PR_NUMBER/labels" -f "labels[]=$want" > /dev/null || return 1
+              echo "Added $want"
             fi
-          done
-          if ! printf '%s\n' "$current" | grep -qxF "$want"; then
-            gh api -X POST "repos/$GH_REPO/issues/$PR_NUMBER/labels" -f "labels[]=$want" > /dev/null
-            echo "Added $want"
+          }
+          if ! apply_label; then
+            echo "::error::risk label could not be read or written; marking risk:high"
+            gh api -X POST "repos/$GH_REPO/issues/$PR_NUMBER/labels" -f "labels[]=risk:high" > /dev/null || true
+            exit 1
           fi
           echo "Risk tier: \`$want\`" >> "$GITHUB_STEP_SUMMARY"

@@ -50,16 +50,20 @@ src/app/
     page.tsx                     ← home: today + Bold sky sections
     weather/page.tsx             ← today at /weather
     weather/[year]/[month]/[day] ← a dated forecast day
+    [location]/, [location]/weather/ ← other places (see Locations)
   (pages)/                       ← standing pages, breadcrumbs + max-w-6xl
     alerts/ weather/ marine/ climate/ services/ explore/ about/
     help/ app-guide/ sitemap/ privacy/ accessibility/ disclaimer/
+    plan-your-week/ search/ preview/ (CMS draft preview, noindex)
   (planned)/planned/[...planned]/ ← placeholders for nav links marked `planned` (reached by rewrites)
-  (articles)/                    ← CMS items that 404 when missing: news, updates,
+  (articles)/explore/            ← CMS items that 404 when missing: news, updates,
                                    reports, quiz/[slug], explained/[slug]
                                    (outside (pages) on purpose: see 404s below)
   layout.tsx                     ← root layout: masthead, footer, tab bar
   robots.ts, sitemap.ts          ← crawlers: all pages allowed; sitemap from lib/sitemap-paths.ts
-  api/health/route.ts
+  api/                           ← health, search, data-request, satellite/[id],
+                                   alerts (subscribe, push, rss, geojson),
+                                   newsletter (subscribe, preferences)
 ```
 
 - **404s and streaming:** a `loading.tsx` streams its response
@@ -287,7 +291,7 @@ src/app/
 
 ## Cloudflare Workers (ADR-0073, #2653)
 
-Additive and off: `wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build a Worker (`pnpm run build:cf`, `preview:cf`) deployed by `.github/workflows/deploy-gms-workers.yml`; Docker `web-gms` stays the live service until the owner cuts the domain over. The Workers build turns image optimisation off (`BARRELS_WORKERS_BUILD=1`). Runbook: `docs/operations/gms-on-workers.md`. Detect Workers with `isCloudflareWorker()` (`src/lib/runtime.ts`); server code must not use Node APIs workerd lacks.
+Additive and off: `wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build a Worker (`pnpm run build:cf`, `preview:cf`) deployed by `.github/workflows/deploy-gms-workers.yml`; Docker `web-gms` stays the live service until the owner cuts the domain over. The Workers build turns image optimisation off (`BARRELS_WORKERS_BUILD=1`). Runbook: `docs/operations/gms-on-workers.md`. Detect Workers with `isCloudflareWorker()` (`src/lib/runtime.ts`; true on workerd's user agent or `BARRELS_RUNTIME=workers`); server code must not use Node APIs workerd lacks.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

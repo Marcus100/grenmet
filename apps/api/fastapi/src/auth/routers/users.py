@@ -25,11 +25,13 @@ from src.auth import (
     password_add,
     service,
     step_up,
+    terms,
+    totp_enrolment,
     usernames,
 )
 from src.auth import superuser_invitation as invitations
 from src.auth.account_security import require_recent_sign_in
-from src.auth.app_schemas import AppEmailCodeStart
+from src.auth.app_schemas import AccountEmailCodeStart
 from src.auth.confirm_identity_schemas import ConfirmIdentity, IdentityConfirmed
 from src.auth.constants import (
     ERROR_INSUFFICIENT_PRIVILEGES,
@@ -40,11 +42,15 @@ from src.auth.constants import (
     SUCCESS_USER_DELETED,
 )
 from src.auth.exceptions import SuperuserByInvitationError
-from src.auth.models import User
+from src.auth.models import AddressParish, User
+from src.auth.modern_schemas import TermsAccept, TermsStatus
+from src.auth.privileged_mfa import session_id_from_token
 from src.auth.schemas import (
     AccountProfilePublic,
     AccountProfileUpdate,
     AddPassword,
+    EmailChangeCodeRequest,
+    GrenadaAddress,
     UpdatePassword,
     UserCreate,
     UserDeleteMe,
@@ -56,9 +62,11 @@ from src.auth.schemas import (
     UserUpdateMe,
 )
 from src.dependencies import (
+    ConfirmIdentityUser,
     CurrentUser,
     OwnAccountAnyUser,
     OwnAccountUser,
+    RateLimitedConfirmIdentityUser,
     RateLimitedOwnAccountAnyUser,
     RateLimitedOwnAccountUser,
     SessionDep,
@@ -195,13 +203,21 @@ async def read_user_me(current_user: OwnAccountAnyUser) -> Any:
     "/me",
     response_model=UserPublic,
     summary="Update current user",
-    description="Update profile fields for the currently authenticated user.",
+    description=(
+        "Update profile fields for the currently authenticated user. Changing the "
+        'email needs a recent sign-in or "Confirm it\'s you" from the last 10 minutes '
+        "(403 `recent_sign_in_required`); this session stays signed in, every other "
+        "session ends, and the new address must be confirmed."
+    ),
     responses={
         status.HTTP_200_OK: {"description": "User updated"},
+        status.HTTP_403_FORBIDDEN: {
+            "model": ApiError,
+            "description": "Changing the email needs a sign-in or confirmation from the last 10 minutes (`code: recent_sign_in_required`)",
+        },
         status.HTTP_400_BAD_REQUEST: {
             "model": ApiError,
-            "description": "Changing the email needs the current password or emailed "
-            "code (detail starts email_change_proof_required), or the proof is wrong",
+            "description": "Changing the email needs the code sent to the new address (detail starts email_change_proof_required), or the code is wrong or expired",
         },
         status.HTTP_409_CONFLICT: {
             "model": ApiError,
@@ -214,10 +230,32 @@ async def read_user_me(current_user: OwnAccountAnyUser) -> Any:
     },
 )
 async def update_user_me(
-    *, session: SessionDep, user_in: UserUpdateMe, current_user: OwnAccountUser
+    *,
+    session: SessionDep,
+    user_in: UserUpdateMe,
+    current_user: OwnAccountUser,
+    token: TokenDep,
 ) -> Any:
+    changes_email = bool(user_in.email) and user_in.email != current_user.email
+    if changes_email:
+        # "Confirm it's you" or a recent sign-in (#3083); this session stays signed in.
+        await require_recent_sign_in(session, current_user, token)
     return await service.update_user_me(
-        session=session, current_user=current_user, user_in=user_in
+        session=session,
+        current_user=current_user,
+        user_in=user_in,
+        keep_session_id=session_id_from_token(token),
+    )
+
+
+def _own_address(user: User) -> GrenadaAddress | None:
+    if not (user.address_line_1 and user.address_town and user.address_parish):
+        return None
+    return GrenadaAddress(
+        line_1=user.address_line_1,
+        line_2=user.address_line_2,
+        town=user.address_town,
+        parish=AddressParish(user.address_parish),
     )
 
 
@@ -233,6 +271,9 @@ def _account_profile(user: User) -> AccountProfilePublic:
         date_of_birth=user.date_of_birth,
         kid_safe_defaults=dob.kid_safe_defaults(user),
         date_of_birth_ever_set=user.date_of_birth_ever_set,
+        address=_own_address(user),
+        preferred_name=user.preferred_name,
+        onboarding_skipped=user.onboarding_skipped_at is not None,
     )
 
 
@@ -260,14 +301,17 @@ async def read_my_profile(*, current_user: OwnAccountUser) -> Any:
     summary="Update my profile",
     description=(
         "Save the signed-in person's own title, first name, middle name, last name and "
-        "phone number and optional date of birth. A field left out is not changed. The title is one of the HR "
+        "phone number, optional date of birth and optional postal address in Grenada. A field left out is not changed. The title is one of the HR "
         "profile's honorifics (MR, MRS, MS, MISS, DR); the middle name is at most 100 "
         "characters. The phone number is a contact detail: it is "
         "normalised to E.164, nothing is sent, and it is not a sign-in factor; a "
         "blank or null phone removes it. The date of birth is optional: once set it "
         "can only be moved later or removed; an earlier date, or adding one again "
         "after removal, is refused with 403 (Barrels support can do both). Null "
-        "removes it. "
+        "removes it. The address (line 1, optional line 2, town or village, parish) "
+        "is saved as a whole; null removes it. The preferred name (at most 100 characters; "
+        "blank or null removes it) is what the account app greets the person by. "
+        "`onboarding_skipped` true records that the profile set-up was skipped, on every device. "
         "Accepts an account token or the account app's session."
     ),
     responses={
@@ -313,6 +357,83 @@ async def _username_status(session: SessionDep, user: User) -> UsernameStatus:
             await usernames.suggestions(session, user) if state.state == "first" else []
         ),
     )
+
+
+async def _terms_status(session: SessionDep, user: User) -> TermsStatus:
+    row = await terms.latest(session, user.id)
+    return TermsStatus(
+        terms_version=terms.CURRENT_TERMS_VERSION,
+        privacy_version=terms.CURRENT_PRIVACY_VERSION,
+        accepted_terms_version=row.terms_version if row else None,
+        accepted_privacy_version=row.privacy_version if row else None,
+        accepted_at=row.accepted_at if row else None,
+        needs_acceptance=terms.needs_acceptance(row),
+    )
+
+
+@router.get(
+    "/me/terms",
+    response_model=TermsStatus,
+    summary="Get the current Terms versions and whether I agreed to them",
+    description=(
+        "The current Terms and Privacy Notice versions and the versions the "
+        "signed-in person last agreed to. `needs_acceptance` is true when either "
+        "version is newer than the agreement (or there is none): the sign-in page "
+        'then shows one "Agree" screen (#3419). Needs an account sign-in; a '
+        "registration awaiting staff approval is fine."
+    ),
+    responses={
+        **AUTHENTICATED,
+        status.HTTP_200_OK: {"description": "Terms status returned"},
+    },
+)
+async def read_my_terms(*, session: SessionDep, current_user: OwnAccountAnyUser) -> Any:
+    return await _terms_status(session, current_user)
+
+
+@router.post(
+    "/me/terms",
+    response_model=TermsStatus,
+    summary="Agree to the current Terms and Privacy Notice",
+    description=(
+        "Record that the signed-in person agrees to the current Terms and Privacy "
+        "Notice. The body names the versions the screen showed; they must be the "
+        "current ones, otherwise 409 (the page changed while it was open: reload "
+        "and agree again). Agreeing again to the versions already agreed to "
+        "records nothing new. Needs an account sign-in; a registration awaiting staff approval is fine."
+    ),
+    responses={
+        **AUTHENTICATED,
+        status.HTTP_200_OK: {"description": "Agreement recorded"},
+        status.HTTP_409_CONFLICT: {
+            "model": ApiError,
+            "description": "The versions are not the current ones",
+        },
+        status.HTTP_429_TOO_MANY_REQUESTS: {
+            "model": RateLimitedBody,
+            "description": "Too many requests; try again later",
+        },
+    },
+)
+@limiter.limit("10/minute", key_func=account_address)
+async def accept_my_terms(
+    *,
+    request: Request,
+    session: SessionDep,
+    body: TermsAccept,
+    current_user: RateLimitedOwnAccountAnyUser,
+) -> Any:
+    _ = request  # the rate limiter reads it
+    if (body.terms_version, body.privacy_version) != (
+        terms.CURRENT_TERMS_VERSION,
+        terms.CURRENT_PRIVACY_VERSION,
+    ):
+        raise AppException(terms.STALE_DETAIL, 409)
+    await terms.record_if_needed(
+        session, current_user.id, source=terms.SOURCE_RE_ACCEPT
+    )
+    await session.commit()
+    return await _terms_status(session, current_user)
 
 
 @router.get(
@@ -389,14 +510,17 @@ async def choose_my_username(
     response_model=Message,
     summary="Send a code to change the email address",
     description=(
-        "For an account with no password: email a six-digit code to the current "
-        "address. Send it back as email_code with PATCH /auth/users/me."
+        "Email a six-digit code to the NEW address (`email`). Needs a recent sign-in or "
+        '"Confirm it\'s you" (403 `recent_sign_in_required`). Send the code back as '
+        "email_code with PATCH /auth/users/me; the address changes only then. The reply "
+        "is the same for an address another account uses or a mailbox that was just sent "
+        "a code (nothing is sent). Counts toward 10 email-change attempts an hour (429)."
     ),
     responses={
-        status.HTTP_200_OK: {"description": "Code sent to the current address"},
-        status.HTTP_400_BAD_REQUEST: {
+        status.HTTP_200_OK: {"description": "Code sent, if the address can be used"},
+        status.HTTP_403_FORBIDDEN: {
             "model": ApiError,
-            "description": "The account signs in with a password",
+            "description": "Sign-in or confirmation older than 10 minutes (`code: recent_sign_in_required`), or a privileged account without two-step",
         },
         status.HTTP_429_TOO_MANY_REQUESTS: {
             "model": ApiError,
@@ -405,9 +529,17 @@ async def choose_my_username(
     },
 )
 async def send_email_change_code(
-    *, session: SessionDep, current_user: OwnAccountUser
+    *,
+    session: SessionDep,
+    body: EmailChangeCodeRequest,
+    current_user: OwnAccountUser,
+    token: TokenDep,
 ) -> Any:
-    await email_change.start_code(session=session, user=current_user)
+    await require_recent_sign_in(session, current_user, token)
+    await totp_enrolment.ensure_email_change_allowed(session=session, user=current_user)
+    await email_change.start_code(
+        session=session, user=current_user, new_email=str(body.email)
+    )
     return Message(message=email_change.CODE_SENT_MESSAGE)
 
 
@@ -460,7 +592,7 @@ async def send_add_password_code(
     },
 )
 async def send_confirm_identity_code(
-    *, session: SessionDep, current_user: OwnAccountAnyUser
+    *, session: SessionDep, current_user: ConfirmIdentityUser
 ) -> Any:
     await confirm_identity.start_code(session=session, user=current_user)
     return Message(message=confirm_identity.CODE_SENT_MESSAGE)
@@ -496,7 +628,7 @@ async def confirm_identity_me(
     request: Request,
     session: SessionDep,
     body: ConfirmIdentity,
-    current_user: RateLimitedOwnAccountAnyUser,
+    current_user: RateLimitedConfirmIdentityUser,
     token: TokenDep,
 ) -> IdentityConfirmed:
     _ = request  # the rate limiter reads it
@@ -518,7 +650,7 @@ async def confirm_identity_me(
     description=(
         "Add a password to an account that has none (it signs in with emailed "
         "codes). No current password is needed, only fresh proof of the mailbox: the "
-        "session was opened by an emailed code or stepped up within "
+        "session was opened by an emailed code or the person confirmed their identity within "
         "AUTH_STEP_UP_MAX_AGE_MINUTES (default 10), or `email_code` is the 6-digit "
         "code from `/me/password/code`. An older session without a code gets 403 with "
         "`code: password_proof_required`. An account with an authenticator also needs "
@@ -573,9 +705,18 @@ async def add_password_me(
     "/me/password",
     response_model=Message,
     summary="Change current user password",
-    description="Change password for the currently authenticated user.",
+    description=(
+        "Change password for the currently authenticated user. Needs a recent sign-in "
+        'or "Confirm it\'s you" from the last 10 minutes (403 `recent_sign_in_required`). '
+        "This session stays signed in; every other session ends. A current_password "
+        "sent is still checked."
+    ),
     responses={
         status.HTTP_200_OK: {"description": "Password updated"},
+        status.HTTP_403_FORBIDDEN: {
+            "model": ApiError,
+            "description": "Sign-in or confirmation older than 10 minutes (`code: recent_sign_in_required`)",
+        },
         status.HTTP_400_BAD_REQUEST: {
             "model": ApiError,
             "description": "Current password incorrect or new password unchanged",
@@ -594,13 +735,16 @@ async def update_password_me(
     session: SessionDep,
     body: UpdatePassword,
     current_user: RateLimitedOwnAccountAnyUser,
+    token: TokenDep,
 ) -> Any:
     _ = request  # the rate limiter reads it
+    await require_recent_sign_in(session, current_user, token)
     await service.update_password(
         session=session,
         user=current_user,
         current_password=body.current_password,
         new_password=body.new_password,
+        keep_session_id=session_id_from_token(token),
     )
     return Message(message=SUCCESS_PASSWORD_UPDATED)
 
@@ -681,7 +825,9 @@ async def delete_user_me(
     description=(
         "Retired (#958). This never creates a password account. It answers as the "
         "emailed-code start does (the same reply for every address) and sends a "
-        "sign-in code, which creates the account on first use. Use "
+        "sign-in code. It sends no Terms version, so the code cannot create an "
+        "account (the agreement is the button, #3419); an existing account signs "
+        "in. Use "
         "/auth/email-code/start and /auth/email-code/verify. It cannot carry a "
         "Turnstile token, so while AUTH_TURNSTILE_SECRET_KEY is set it answers "
         '400 "Verification failed" and sends nothing.'
@@ -700,7 +846,7 @@ async def register_user(
     # The submitted password, names and username are discarded on purpose.
     return await app_service.account_email_code_start(
         session=session,
-        body=AppEmailCodeStart(email=user_in.email),
+        body=AccountEmailCodeStart(email=user_in.email),
         client_ip=mail_limit_address(request),
     )
 

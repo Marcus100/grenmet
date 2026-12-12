@@ -2,13 +2,16 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AccountPage } from "@/components/account-page";
+import { AddressForm } from "@/components/profile-checklist/address-form";
 import { DateOfBirthForm } from "@/components/profile-checklist/date-of-birth-form";
 import { NameForm } from "@/components/profile-checklist/name-form";
 import { PhoneForm } from "@/components/profile-checklist/phone-form";
+import { PreferredNameForm } from "@/components/profile-checklist/preferred-name-form";
 import { ProfilePhotoPanel } from "@/components/profile-photo/profile-photo-panel";
 import { getMyProfile } from "@/lib/account-profile-api";
 import { getMyUsernameStatus } from "@/lib/account-username-api";
 import {
+  addressValues,
   firstOpenStep,
   nextStep,
   ONBOARDING_STEPS,
@@ -53,6 +56,7 @@ async function readUsernameState(accessToken: string) {
 }
 
 function StepBody({
+  address,
   dateOfBirth,
   dobLocked,
   email,
@@ -60,10 +64,12 @@ function StepBody({
   name,
   phone,
   photo,
+  preferredName,
   profileFirst,
   profileLast,
   step,
 }: {
+  readonly address: ReturnType<typeof addressValues>;
   readonly dateOfBirth: string;
   readonly dobLocked: boolean;
   readonly email: string;
@@ -71,6 +77,7 @@ function StepBody({
   readonly name: string | null;
   readonly phone: string;
   readonly photo: Awaited<ReturnType<typeof readPhoto>>["photo"];
+  readonly preferredName: string;
   readonly profileFirst: string;
   readonly profileLast: string;
   readonly step: OnboardingStep;
@@ -84,7 +91,11 @@ function StepBody({
       />
     );
   }
+  if (step === "preferred") {
+    return <PreferredNameForm preferredName={preferredName} />;
+  }
   if (step === "phone") return <PhoneForm onboarding phone={phone} />;
+  if (step === "address") return <AddressForm address={address} onboarding />;
   if (step === "dob") {
     return (
       <DateOfBirthForm
@@ -143,6 +154,7 @@ export default async function WelcomePage({ searchParams }: WelcomePageProps) {
       </div>
 
       <StepBody
+        address={addressValues(profile)}
         dateOfBirth={profile.date_of_birth ?? ""}
         dobLocked={
           !profile.date_of_birth && profile.date_of_birth_ever_set === true
@@ -152,6 +164,7 @@ export default async function WelcomePage({ searchParams }: WelcomePageProps) {
         name={profile.name_is_placeholder ? null : fullName(profile)}
         phone={profile.phone ?? ""}
         photo={photo}
+        preferredName={profile.preferred_name ?? ""}
         profileFirst={profile.first_name}
         profileLast={profile.last_name}
         step={step}

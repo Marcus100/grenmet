@@ -14,7 +14,7 @@ import re
 import subprocess
 import sys
 
-TAG = re.compile(r"^v[0-9]+\.[0-9]+\.[0-9]+$")
+TAG = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+")
 
 
 def version_key(tag):
@@ -24,7 +24,7 @@ def version_key(tag):
 def newest_tag(ls_remote):
     """The highest plain release tag in ``git ls-remote --tags --refs`` output."""
     tags = [line.split("refs/tags/")[-1].strip() for line in ls_remote.splitlines()]
-    tags = [tag for tag in tags if TAG.match(tag)]
+    tags = [tag for tag in tags if TAG.fullmatch(tag)]
     return max(tags, key=version_key) if tags else ""
 
 
@@ -37,7 +37,7 @@ def deployed_tag(deployments, latest_state):
     """
     for deployment in deployments:
         ref = deployment.get("ref", "")
-        if TAG.match(ref) and latest_state(deployment["id"]) == "success":
+        if TAG.fullmatch(ref) and latest_state(deployment["id"]) == "success":
             return ref
     return ""
 
@@ -49,10 +49,28 @@ def gh_json(path):
     return json.loads(out.stdout)
 
 
+def resolve(fetch_deployed, fetch_listing):
+    """The tag to check and where it came from: ``(ref, source)``.
+
+    ``source`` is ``deployment``, ``tag fallback (no successful production
+    deployment)`` or ``tag fallback (deployments API failed: <error type>)``,
+    so the job summary says when the monitor is not following production.
+    """
+    try:
+        ref = fetch_deployed()
+        reason = "no successful production deployment"
+    except (subprocess.SubprocessError, OSError, ValueError, KeyError, TypeError) as error:
+        ref = ""
+        reason = f"deployments API failed: {type(error).__name__}"
+    if ref:
+        return ref, "deployment"
+    return newest_tag(fetch_listing()), f"tag fallback ({reason})"
+
+
 def main():
     repo = os.environ["GH_REPO"]
-    ref = ""
-    try:
+
+    def fetch_deployed():
         deployments = gh_json(
             f"repos/{repo}/deployments?environment=production&per_page=30"
         )
@@ -63,22 +81,22 @@ def main():
             )
             return statuses[0]["state"] if statuses else ""
 
-        ref = deployed_tag(deployments, latest_state)
-    except (subprocess.SubprocessError, OSError, ValueError, KeyError, TypeError):
-        ref = ""
-    if not ref:
-        print("No successful production deployment found; using the newest tag.", file=sys.stderr)
-        listing = subprocess.run(
+        return deployed_tag(deployments, latest_state)
+
+    def fetch_listing():
+        return subprocess.run(
             ["git", "ls-remote", "--tags", "--refs", "origin", "v*"],
             check=True,
             capture_output=True,
             text=True,
             timeout=60,
         ).stdout
-        ref = newest_tag(listing)
+
+    ref, source = resolve(fetch_deployed, fetch_listing)
     if not ref:
-        print("No release tag found.", file=sys.stderr)
+        print(f"No release tag found ({source}).", file=sys.stderr)
         return 1
+    print(f"Contract ref: {ref} (source: {source})", file=sys.stderr)
     print(ref)
     return 0
 

@@ -15,6 +15,7 @@ export type { AccountAppPublic } from "./AccountAppPublic.js";
 export type { AccountAppPublicPropertiesSourceAnyOfEnum } from "./AccountAppPublicPropertiesSourceAnyOfEnum.js";
 export { accountAppPublicPropertiesSourceAnyOfEnum } from "./AccountAppPublicPropertiesSourceAnyOfEnum.js";
 export type { AccountEmailCodeStart } from "./AccountEmailCodeStart.js";
+export type { AccountGoogleStart } from "./AccountGoogleStart.js";
 export type { AccountProfilePublic } from "./AccountProfilePublic.js";
 export type { AccountProfileUpdate } from "./AccountProfileUpdate.js";
 export type { AccountSecurityPublic } from "./AccountSecurityPublic.js";
@@ -29,6 +30,8 @@ export type { ActivityEntry } from "./ActivityEntry.js";
 export type { ActivityEntryPropertiesActorCapacityEnum } from "./ActivityEntryPropertiesActorCapacityEnum.js";
 export { activityEntryPropertiesActorCapacityEnum } from "./ActivityEntryPropertiesActorCapacityEnum.js";
 export type { AddPassword } from "./AddPassword.js";
+export type { AddressParish } from "./AddressParish.js";
+export { addressParish } from "./AddressParish.js";
 export type { AddressPublic } from "./AddressPublic.js";
 export type { AddressUpdate } from "./AddressUpdate.js";
 export type { AdjustmentCreate } from "./AdjustmentCreate.js";
@@ -163,6 +166,18 @@ export type {
   AuditListAdminAuditEntriesStatus403,
   AuditListAdminAuditEntriesStatus422,
 } from "./AuditListAdminAuditEntries.js";
+export type {
+  AuthAcceptMyTermsBody,
+  AuthAcceptMyTermsOptions,
+  AuthAcceptMyTermsResponse,
+  AuthAcceptMyTermsResponses,
+  AuthAcceptMyTermsStatus200,
+  AuthAcceptMyTermsStatus401,
+  AuthAcceptMyTermsStatus403,
+  AuthAcceptMyTermsStatus409,
+  AuthAcceptMyTermsStatus422,
+  AuthAcceptMyTermsStatus429,
+} from "./AuthAcceptMyTerms.js";
 export type {
   AuthAcceptSuperuserInvitationBody,
   AuthAcceptSuperuserInvitationOptions,
@@ -713,6 +728,14 @@ export type {
   AuthCreateUserStatus422,
 } from "./AuthCreateUser.js";
 export type {
+  AuthCurrentTermsOptions,
+  AuthCurrentTermsResponse,
+  AuthCurrentTermsResponses,
+  AuthCurrentTermsStatus200,
+  AuthCurrentTermsStatus422,
+  AuthCurrentTermsStatus429,
+} from "./AuthCurrentTerms.js";
+export type {
   AuthDeleteRoleOptions,
   AuthDeleteRolePath,
   AuthDeleteRoleResponse,
@@ -854,6 +877,15 @@ export type {
   AuthGetMyProfileStatus403,
   AuthGetMyProfileStatus422,
 } from "./AuthGetMyProfile.js";
+export type {
+  AuthGetMyTermsOptions,
+  AuthGetMyTermsResponse,
+  AuthGetMyTermsResponses,
+  AuthGetMyTermsStatus200,
+  AuthGetMyTermsStatus401,
+  AuthGetMyTermsStatus403,
+  AuthGetMyTermsStatus422,
+} from "./AuthGetMyTerms.js";
 export type {
   AuthGetMyUsernameOptions,
   AuthGetMyUsernameResponse,
@@ -1067,6 +1099,16 @@ export type {
   AuthListAccountAppsStatus401,
   AuthListAccountAppsStatus422,
 } from "./AuthListAccountApps.js";
+export type {
+  AuthListAssignableRolesOptions,
+  AuthListAssignableRolesQuery,
+  AuthListAssignableRolesResponse,
+  AuthListAssignableRolesResponses,
+  AuthListAssignableRolesStatus200,
+  AuthListAssignableRolesStatus401,
+  AuthListAssignableRolesStatus403,
+  AuthListAssignableRolesStatus422,
+} from "./AuthListAssignableRoles.js";
 export type {
   AuthListPasskeysOptions,
   AuthListPasskeysResponse,
@@ -1394,11 +1436,11 @@ export type {
   AuthSendConfirmIdentityCodeStatus429,
 } from "./AuthSendConfirmIdentityCode.js";
 export type {
+  AuthSendEmailChangeCodeBody,
   AuthSendEmailChangeCodeOptions,
   AuthSendEmailChangeCodeResponse,
   AuthSendEmailChangeCodeResponses,
   AuthSendEmailChangeCodeStatus200,
-  AuthSendEmailChangeCodeStatus400,
   AuthSendEmailChangeCodeStatus401,
   AuthSendEmailChangeCodeStatus403,
   AuthSendEmailChangeCodeStatus422,
@@ -4877,6 +4919,7 @@ export type { DocumentSensitivity } from "./DocumentSensitivity.js";
 export { documentSensitivity } from "./DocumentSensitivity.js";
 export type { EditionAsset } from "./EditionAsset.js";
 export type { EffectiveAccess } from "./EffectiveAccess.js";
+export type { EmailChangeCodeRequest } from "./EmailChangeCodeRequest.js";
 export type { EmailConfirm } from "./EmailConfirm.js";
 export type { EmailOutboxBacklog } from "./EmailOutboxBacklog.js";
 export type { EmailRequest } from "./EmailRequest.js";
@@ -6290,6 +6333,7 @@ export type { GrantCreate } from "./GrantCreate.js";
 export type { GrantInactiveReason } from "./GrantInactiveReason.js";
 export { grantInactiveReason } from "./GrantInactiveReason.js";
 export type { GrantRevokePublic } from "./GrantRevokePublic.js";
+export type { GrenadaAddress } from "./GrenadaAddress.js";
 export type { GroupDetail } from "./GroupDetail.js";
 export type { GroupDetailPropertiesCategoryEnum } from "./GroupDetailPropertiesCategoryEnum.js";
 export { groupDetailPropertiesCategoryEnum } from "./GroupDetailPropertiesCategoryEnum.js";
@@ -10345,6 +10389,18 @@ export type {
   OpslogUpdateLogStatus409,
   OpslogUpdateLogStatus422,
 } from "./OpslogUpdateLog.js";
+export type { OpsPicture } from "./OpsPicture.js";
+export type {
+  OpspictureGetPictureHeaders,
+  OpspictureGetPictureOptions,
+  OpspictureGetPictureResponse,
+  OpspictureGetPictureResponses,
+  OpspictureGetPictureStatus200,
+  OpspictureGetPictureStatus400,
+  OpspictureGetPictureStatus401,
+  OpspictureGetPictureStatus403,
+  OpspictureGetPictureStatus422,
+} from "./OpspictureGetPicture.js";
 export type { OrderCreate } from "./OrderCreate.js";
 export type { OrderItemInput } from "./OrderItemInput.js";
 export type { OrderPublic } from "./OrderPublic.js";
@@ -11285,6 +11341,8 @@ export { phenomenon } from "./Phenomenon.js";
 export type { PhotoAttach } from "./PhotoAttach.js";
 export type { PhotoLink } from "./PhotoLink.js";
 export type { PhotoUploadSetup } from "./PhotoUploadSetup.js";
+export type { PictureItemPublic } from "./PictureItemPublic.js";
+export type { PictureSection } from "./PictureSection.js";
 export type { PlansPublic } from "./PlansPublic.js";
 export type { PlatformMemberAdd } from "./PlatformMemberAdd.js";
 export type { PlatformMemberRemove } from "./PlatformMemberRemove.js";
@@ -12137,6 +12195,7 @@ export type { RoleConfiguration } from "./RoleConfiguration.js";
 export type { RoleCreate } from "./RoleCreate.js";
 export type { RolePermissionsInput } from "./RolePermissionsInput.js";
 export type { RolePublic } from "./RolePublic.js";
+export type { RolesPublic } from "./RolesPublic.js";
 export type { RoleUpdate } from "./RoleUpdate.js";
 export type { RosterAssignmentBulkCreate } from "./RosterAssignmentBulkCreate.js";
 export type { RosterAssignmentInput } from "./RosterAssignmentInput.js";
@@ -12823,6 +12882,9 @@ export type { TerminalReprocessRequest } from "./TerminalReprocessRequest.js";
 export type { TerminalUserCreate } from "./TerminalUserCreate.js";
 export type { TerminalUserPublic } from "./TerminalUserPublic.js";
 export type { TerminalUsersPublic } from "./TerminalUsersPublic.js";
+export type { TermsAccept } from "./TermsAccept.js";
+export type { TermsStatus } from "./TermsStatus.js";
+export type { TermsVersions } from "./TermsVersions.js";
 export type { ThreadCreate } from "./ThreadCreate.js";
 export type { ThreadDetail } from "./ThreadDetail.js";
 export type { ThreadDetailPropertiesKindEnum } from "./ThreadDetailPropertiesKindEnum.js";

@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-05
+**Last updated:** 2026-12-11
 
 This document is the human-readable reference for supported environment variables
 in the Grenmet monorepo: what each variable does, where it is supplied, and which
@@ -86,9 +86,10 @@ text are never sent.
   send nothing even with a key set.
 - Browsers with Do Not Track (`1` or `yes`) or Global Privacy Control send nothing.
 - The three settings are read at run time through `/runtime-env.js` like the
-  other public settings. Deployment wiring (passing them to the web containers
-  in `infra/docker/docker-compose.deploy.yml` and the GitHub environment) is a
-  separate change; until it lands they are unset and nothing is sent.
+  other public settings. `infra/docker/docker-compose.deploy.yml` does not pass
+  the `FUNNEL_ANALYTICS` names; deployed apps get the key and host through the
+  `NEXT_PUBLIC_POSTHOG_*` names above (`deploy.yml` reads the secret
+  `NEXT_PUBLIC_POSTHOG_KEY` and the variable `NEXT_PUBLIC_POSTHOG_HOST`).
 - GA4 and the consent-gated PostHog provider on public sites are separate. The
   provider reads `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST` at run
   time and starts only after a visitor accepts, on production hosts (#2637). Set the key only in production. Staging and previews must stay
@@ -118,6 +119,12 @@ cp apps/web/signal/.env.local.example       apps/web/signal/.env.local
 cp apps/web/account/.env.local.example      apps/web/account/.env.local
 cp apps/web/admin/.env.local.example        apps/web/admin/.env.local
 cp apps/web/gmsdash/.env.local.example      apps/web/gmsdash/.env.local
+cp apps/web/bookings/.env.local.example     apps/web/bookings/.env.local
+cp apps/web/cap/.env.local.example          apps/web/cap/.env.local
+cp apps/web/commit/.env.local.example       apps/web/commit/.env.local
+cp apps/web/events/.env.local.example       apps/web/events/.env.local
+cp apps/web/hr/.env.local.example           apps/web/hr/.env.local
+cp apps/web/mbia/.env.local.example         apps/web/mbia/.env.local
 
 # 4. Printix scanner PWA (Vite; the API address is baked in at build time)
 cp apps/pwa/printix/.env.local.example      apps/pwa/printix/.env.local
@@ -130,9 +137,8 @@ Then fill in real secret values where the examples say `changethis` or leave a
 value empty. Values in the examples are placeholders; never commit a populated
 copy (every real `.env.local` is git-ignored).
 
-The other web apps (bookings, cap, events, mbia, elections, babydoll, barrels,
-commit) have no committed example because every setting has a working local
-default; each one's section below lists the optional overrides, for example the
+The other web apps (elections, babydoll, barrels) have no committed example
+because every setting has a working local default; each app's section below lists the optional overrides, for example the
 `*_SSO_CLIENT_SECRET` that turns its sign-in on. Empty values in a FastAPI
 `.env.local` count as unset (`env_ignore_empty`), so a blank placeholder is safe.
 
@@ -251,7 +257,7 @@ the API image and the local source mount contain the same migration assets.
 | `DB_RLS_TENANT_CONTEXT_ENABLED` | Row-level security pilot (ADR-0071, #2194): `true` sets the tenant (`app.organisation_id`) or the logged bypass on each Bookings transaction (`src/rls.py`). Default `false` (the listener stays registered but is a no-op that issues no query). Not forwarded by the deploy Compose file yet: the policies on `bookings.customer` and `bookings.customer_note_version` are not switched on in any environment, and enabling them is an owner step. Once a table has row-level security on, turning this off hides every row of it; roll back with `ALTER TABLE ... DISABLE ROW LEVEL SECURITY` instead. |
 | `MIGRATION_LOCK_RETRY_ATTEMPTS` / `MIGRATION_LOCK_RETRY_PAUSE_SECONDS` | Read by `scripts/production/core.sh` on the deploy runner, not by containers. A migration service that fails only with a lock timeout is run again, up to this many attempts (default `3`), pausing this many seconds between attempts (default `30`). The window is about 90 seconds, shorter than the 300-second idle limit, so a leaked idle session may need the manual steps in the release runbook. |
 | `WEB_CONCURRENCY` | Uvicorn worker processes for the API container (read by uvicorn; default `1`). Rate limits and request metrics live in Redis, so more workers are safe; each worker opens its own pools. |
-| `WXPRODUCTS_DATABASE_URL` | PostgreSQL URL for the separate existing weather-products database; required to serve the public product feed. Use a hostname reachable from FastAPI (`grenmet-postgres` in local Compose, `host.docker.internal` from the devcontainer). The API role needs read/write access to authored products, revisions and their identity sequence; the migration runner needs schema ownership. Weather migrations are owned by FastAPI. Missing configuration returns 503, not an empty feed. |
+| `WXPRODUCTS_DATABASE_URL` | PostgreSQL URL for the separate existing weather-products database; required to serve the public product feed. Use a hostname reachable from FastAPI (`grenmet-postgres` in local Compose, `host.docker.internal` from the devcontainer). The API role needs read/write access to authored products, revisions and their identity sequence; the migration runner needs schema ownership. In deployment the API receives `WXPRODUCTS_RUNTIME_DB_URL` (the non-owner `FASTAPI_DB_USER` login) as this value and prestart keeps the owner `WXPRODUCTS_DB_URL` ([runbook](operations/wxproducts-runtime-role-runbook.md)). Weather migrations are owned by FastAPI. Missing configuration returns 503, not an empty feed. |
 | `EVENTS_ORDER_HOLD_MINUTES` | How long an unpaid paid-tier order holds its tickets before the `expire_unpaid_event_orders` job cancels it and releases the stock (default `30`). The Stripe rail is test mode only (`PAYMENTS_STRIPE_*`). |
 | `EVENTS_REFUND_CUTOFF_HOURS` | Refund policy for an organiser cancelling one paid order with `refund: follow_policy`: refunded when the event starts at least this many hours away, kept inside the window (default `48`). An event the organiser cancels is refunded in full. |
 | `EVENTS_APP_URL` | Public URL of the Barrels Events web app (app-scoped sign-in, ADR-0016; also where Stripe Checkout returns an Events buyer, `/me/orders/<order id>`). Default `http://localhost:3009`. |
@@ -266,7 +272,8 @@ the API image and the local source mount contain the same migration assets.
 | `TICKETING_APP_URL` | Public URL of the Barrels Events Scanner (formerly Printix; `scan.barrels.gd`, ADR-0061, ADR-0076; browser-only app with no client secret, sign-in by emailed code). Read first. Default `https://scan.barrels.gd`, or the value of `PRINTIX_APP_URL` when this is blank (#2851). |
 | `PRINTIX_APP_URL` | Retired name, read only while `TICKETING_APP_URL` is blank: public URL of the Printix scanner and organiser app (#2851) (`scan.barrels.gd`, ADR-0061; browser-only app with no client secret, sign-in by emailed code). Default `https://scan.barrels.gd`; `docker-compose.deploy.yml` sets `https://scan.${BASE_DOMAIN}` (so `https://scan.staging.barrels.gd` on staging). Its origin must also be on `BACKEND_CORS_ORIGINS`. |
 | `SHOPKEEPER_APP_URL` | Public URL of the Shop Keeper till app (`shopkeeper.barrels.gd`, ADR-0063; browser-only, sign-in by emailed code, 12-hour session cap, no client secret). Default `https://shopkeeper.barrels.gd`; `docker-compose.deploy.yml` sets `https://shopkeeper.${BASE_DOMAIN}` (so `https://shopkeeper.staging.barrels.gd` on staging). Its origin must also be on `BACKEND_CORS_ORIGINS` and in `AUTH_ALLOWED_RETURN_HOSTS`. |
-| `SALESBUS_APP_URL` | Public URL of the Salesbus van-sales app (`salesbus.barrels.gd`, ADR-0063, #2670; browser-only, sign-in by emailed code, 12-hour session cap, no client secret). Default `https://salesbus.barrels.gd`; `docker-compose.deploy.yml` sets `https://salesbus.${BASE_DOMAIN}`. Its origin must also be on `BACKEND_CORS_ORIGINS` and in `AUTH_ALLOWED_RETURN_HOSTS`. |
+| `SALESBUS_APP_URL` | Public URL of the Salesbus van-sales app (`salesbus.barrels.gd`, ADR-0063, #2670; browser-only, signs in at auth.barrels.gd as a public PKCE client, 30-day session, no client secret, ADR-0086; its return address is this URL plus `/`, so on staging set it to the staging Salesbus address). Default `https://salesbus.barrels.gd`; `docker-compose.deploy.yml` sets `https://salesbus.${BASE_DOMAIN}`. Its origin must also be on `BACKEND_CORS_ORIGINS` and in `AUTH_ALLOWED_RETURN_HOSTS`. |
+| `NEXT_PUBLIC_AUTH_URL` | Salesbus build setting (`apps/pwa/salesbus`, ADR-0086): the sign-in site the app sends people to. `https://auth.barrels.gd` when unset; set `https://auth.staging.barrels.gd` on the staging Pages project. Only https, or http on localhost. |
 | `JANITOR_APP_URL` | Public URL of the Janitor cleaners' app (`janitor.barrels.gd`, ADR-0079, #2891; browser-only, sign-in by emailed code, 12-hour session cap, no client secret, role `janitor-member`). Default `https://janitor.barrels.gd`; `docker-compose.deploy.yml` sets `https://janitor.${BASE_DOMAIN}`. Its origin must also be on `BACKEND_CORS_ORIGINS` and in `AUTH_ALLOWED_RETURN_HOSTS`. The gaa-admin variable of the same name (area QR labels, below) is the same origin. |
 | `ACCOUNT_SSO_CLIENT_SECRET` | Secret the account web server presents to redeem single sign-on codes (ADR-0017); at least 32 characters. Empty (the default) keeps sign-in off. Set the same value for the API and `apps/web/account`. |
 | `MODELS_GUIDANCE_ENABLED` | Worker fetch of ECMWF IFS/AIFS and NOAA GFS point guidance (`src/models_guidance`). Default `false`; a run downloads hundreds of MB, so enable deliberately. |
@@ -325,11 +332,12 @@ the API image and the local source mount contain the same migration assets.
 | `NEWSLETTER_POSTS_FEED_URL` | JSON feed of CMS posts ticked "Include in newsletter" (unset: the digest has no posts). Deployed: fixed to the CMS's internal `http://web-cms:3006/api/public/newsletter` for the API (test send) and the worker |
 | `NEWSLETTER_BATCH_SIZE`, `NEWSLETTER_BATCH_INTERVAL_SECONDS` | Digest pacing: at most this many mails due per interval (50 per 60 seconds); defaults are used in deployment |
 | `APP_OPEN_BATCH_SIZE`, `APP_OPEN_SEND_SPACING_SECONDS` | "Now open" mail (#2495): rows claimed per worker step (25) and the gap between mails (0.5 seconds, about two a second) |
-| `BILLING_STRIPE_SECRET_KEY` | Stripe secret API key; use an `sk_test_...` key locally |
+| `BILLING_STRIPE_SECRET_KEY` | Stripe secret API key; use an `sk_test_...` key locally; the api and the worker (which runs the seat sync) both get it |
 | `BILLING_STRIPE_WEBHOOK_SECRET` | Stripe endpoint signing secret; locally use the `whsec_...` value printed by `stripe listen` |
 | `BILLING_STRIPE_PRICE_ID` | Recurring Stripe Price used by subscription Checkout Sessions |
-| `BILLING_STRIPE_PRICES` | JSON object of app subscription prices (ADR-0065): `{"bookings-monthly:XCD": "price_..."}`. A plan with no entry answers 503 at checkout. Test-mode price ids only until the owner approves live mode |
-| `BILLING_STRIPE_LIVE_ENABLED` | Owner switch for live money (ADR-0065, "Going live"). Default `false`: test keys only, live-mode webhook events refused. `true`: live keys only (`sk_live_`), live-mode events only; a test key or test event is refused with 503. Set it only after the live steps in ADR-0065 are done. Deployed: set the production GitHub environment **variable** of the same name; `deploy.yml` and `docker-compose.deploy.yml` pass it to the `api` service only (unset is `false`). `render-env.py` accepts only `true` or `false`, refuses `true` on staging or without an `sk_live_` key. A production live key with the switch `false` deploys with a warning ("live key present but live switch off"): billing refuses the key and checkout answers 503. To roll back, set the variable to `false` **and redeploy**; changing the variable alone never changes the running API |
+| `BILLING_STRIPE_PRICES` | JSON object of app subscription prices (ADR-0065): `{"bookings-monthly:XCD": "price_..."}`. A plan with no entry answers 503 at checkout. Production holds the live price ids (ADR-0065, 11 Dec 2026 amendment); staging and local use test-mode ids |
+| `BILLING_SEAT_SYNC_ENABLED` | Owner switch for the Bookings seat sync worker job (#2898). Default `false`: the job does nothing and logs that it is switched off. Set `true` only after every Bookings subscription has been moved to the new pricing (runbook step 4, after the 14-day notice); the job still never writes to a subscription that lacks the new base price item. The worker (the only service besides the api that gets the Stripe key, prices and live switch, because the seat sync job calls Stripe; `render-env.test.mjs` pins exactly these variables) reads it from the compose environment (`docker-compose.deploy.yml`); `render-env.py` and `deploy.yml` do not render it yet, so it stays `false` until the owner wires it |
+| `BILLING_STRIPE_LIVE_ENABLED` | Owner switch for live money (ADR-0065, "Going live"). Default `false`: test keys only, live-mode webhook events refused. `true`: live keys only (`sk_live_`), live-mode events only; a test key or test event is refused with 503. Set it only after the live steps in ADR-0065 are done. Deployed: set the production GitHub environment **variable** of the same name; `deploy.yml` and `docker-compose.deploy.yml` pass it to the `api` and `worker` services (unset is `false`). `render-env.py` accepts only `true` or `false`, refuses `true` on staging or without an `sk_live_` key. A production live key with the switch `false` deploys with a warning ("live key present but live switch off"): billing refuses the key and checkout answers 503. To roll back, set the variable to `false` **and redeploy**; changing the variable alone never changes the running API |
 | `BILLING_CHECKOUT_SUCCESS_URL` | Stripe-hosted Checkout success redirect; may contain the literal `{CHECKOUT_SESSION_ID}` placeholder |
 | `BILLING_CHECKOUT_CANCEL_URL` | Stripe-hosted Checkout cancellation redirect |
 | `BILLING_INVOICE_LEGAL_ENTITY_NAME` | **Provisional.** Name printed on invoices and snapshotted onto each invoice when it is issued (default `Barrels Grenada`) |
@@ -476,14 +484,15 @@ For staging/production, replace with the actual subdomain hosts (no port needed)
 **Production** (exact hosts; list every app that sends users back to auth):
 
 ```text
-AUTH_ALLOWED_RETURN_HOSTS=auth.barrels.gd,account.barrels.gd,admin.barrels.gd,gms.barrels.gd,bookings.barrels.gd,cap.barrels.gd,cms.barrels.gd,events.barrels.gd,docs.barrels.gd,weather.barrels.gd,signal.barrels.gd,mbia.barrels.gd,gmsdash.barrels.gd,babydoll.barrels.gd
+AUTH_ALLOWED_RETURN_HOSTS=https://account.barrels.gd,https://admin.barrels.gd,https://bookings.barrels.gd,https://cap.barrels.gd,https://cms.barrels.gd,https://gmsdash.barrels.gd,https://scan.barrels.gd,https://shopkeeper.barrels.gd,https://salesbus.barrels.gd,https://janitor.barrels.gd
 ```
 
 Staging uses the same labels under `staging.barrels.gd`. The shared Compose file
 gives the `web-auth` service the app-URL variables the code honours as they are
-(auth, gms, docs, weather, signal, mbia, events) and one exact `https://` entry in
-`AUTH_ALLOWED_RETURN_HOSTS` for each other app that signs in through it (admin,
-bookings, cap, cms, gmsdash), all built from `${BASE_DOMAIN}`. A leading-dot
+(auth, gms portal, admin, docs, weather, signal, mbia, events, account) and one exact
+`https://` entry in `AUTH_ALLOWED_RETURN_HOSTS` for each other app that signs in
+through it (account, admin, bookings, cap, cms, gmsdash, and the phone apps scan,
+shopkeeper, salesbus and janitor), all built from `${BASE_DOMAIN}`. A leading-dot
 entry such as `.${BASE_DOMAIN}` is ignored by the code and reaches no app.
 `EXTRA_RETURN_HOSTS`, if set, is appended as it is and must start with a comma.
 `scripts/production/auth-return-origins.test.mjs` fails when an app in the API
@@ -770,7 +779,7 @@ The active deployment uses three layers:
 | Required runtime inputs from GitHub environments | `SECRET_KEY`, Postgres and module database passwords, `FIRST_SUPERUSER`, `FIRST_SUPERUSER_PASSWORD`, `RESEND_API_KEY`, `GAA_ADMIN_SSO_CLIENT_SECRET`, `CMS_SSO_CLIENT_SECRET` |
 | Proxy and TLS inputs | `CLOUDFLARE_PROXY_ENABLED` (GitHub environment variable; `true` or `false`, unset is off; [Cloudflare proxy runbook](operations/cloudflare-proxy.md)), `CLOUDFLARE_ORIGIN_SECRET` (GitHub environment secret, required when the switch is on: 32 to 128 letters, digits, `-` or `_`, different from every other deployment secret; the header Cloudflare adds and Traefik's origin gate requires) and the optional `CLOUDFLARE_ORIGIN_SECRET_PREVIOUS` (also accepted during a rotation), `EMAIL`, `USERNAME`, `HASHED_PASSWORD` (Traefik dashboard, SSH tunnel only); staging only: `STAGING_BASIC_AUTH_USERS`, `ADMINER_BASIC_AUTH_USERS` (htpasswd bcrypt lines, validated by `render-env.py`), `STAGING_PROBE_CREDENTIALS` (`user:password` for the deploy smoke and probe) |
 | Optional deployment integrations | `SENTRY_DSN` and `STORAGE_*` |
-| Derived at deployment time | `TAG`, `WEB_TAG`, `WXWATCH_DB_URL`, `WXPRODUCTS_DB_URL`, `JANITORIAL_DB_URL`, `TRANSPORT_DB_URL`; from `CLOUDFLARE_PROXY_ENABLED`: `VISITOR_IP_PROXY_HOPS` (1 or 2), `TRAEFIK_FORWARDED_HEADERS` (`insecure=false` or `trustedIPs=` the ranges in `infra/cloudflare/ip-ranges.txt`), `TRAEFIK_CLIENT_IP_DEPTH` (0 or 1), `TRAEFIK_ACME_CHALLENGE` (TLS or HTTP challenge), `TRAEFIK_ORIGIN_GATE_RULE` (off: matches nothing; on: Cloudflare ranges without the origin secret header get 403) |
+| Derived at deployment time | `TAG`, `WEB_TAG`, `WXWATCH_DB_URL`, `WXPRODUCTS_DB_URL`, `WXPRODUCTS_RUNTIME_DB_URL`, `JANITORIAL_DB_URL`, `TRANSPORT_DB_URL`; from `CLOUDFLARE_PROXY_ENABLED`: `VISITOR_IP_PROXY_HOPS` (1 or 2), `TRAEFIK_FORWARDED_HEADERS` (`insecure=false` or `trustedIPs=` the ranges in `infra/cloudflare/ip-ranges.txt`), `TRAEFIK_CLIENT_IP_DEPTH` (0 or 1), `TRAEFIK_ACME_CHALLENGE` (TLS or HTTP challenge), `TRAEFIK_ORIGIN_GATE_RULE` (off: matches nothing; on: Cloudflare ranges without the origin secret header get 403) |
 
 `infra/docker/.env.staging.example` and `.env.prod.example` are retired: they
 feed only the retired prototype compose files (`docker-compose.staging.yml` and
@@ -803,18 +812,20 @@ example files.
 
 Turbo hashes env var **values** (not just names) when deciding whether to use a cached build. Only variables declared in `turbo.json` participate in this hash.
 
-Current `turbo.json` declares only global env values:
+The root `turbo.json` declares global env values and one pass-through for `build`:
 
 ```json
-"globalEnv": ["NODE_ENV", "NEXT_PUBLIC_*"]
+"globalEnv": ["NODE_ENV", "NEXT_PUBLIC_*", "SENTRY_PROJECT"],
+"build": { "passThroughEnv": ["SENTRY_AUTH_TOKEN"] }
 ```
 
-Server-side env vars such as `AUTH_API_URL`, `AUTH_APP_URL`,
-the per-app session cookie names, `AUTH_ALLOWED_RETURN_HOSTS`,
-`RESEND_API_KEY`, and the module-specific database URLs are validated by each
-app's typed env module, but they are not currently listed as Turbo task env
-inputs. If a build-time server variable starts affecting a Next.js build
-artifact, add it to `turbo.json` before relying on cached builds across
+Seven apps add their own build inputs in a package `turbo.json` (`extends: ["//"]`):
+`auth`, `cms`, `gaa-admin` and `gms` list server variables such as `AUTH_API_URL`,
+`AUTH_API_V1_STR`, the session cookie names and (auth, gms)
+`AUTH_ALLOWED_RETURN_HOSTS`; `docs`, `mbia` and `signal` list `CF_PAGES_BRANCH`,
+`SKIP_ENV_VALIDATION` and `SENTRY_PROJECT`. Other apps rely on `globalEnv` only.
+If a build-time server variable starts affecting a Next.js build artifact, add it
+to that app's `turbo.json` `build.env` before relying on cached builds across
 environments.
 
 ---
@@ -890,17 +901,15 @@ configuration, not provider-side connectivity or successful delivery.
 
 `NEXT_PUBLIC_*` variables are public: Next.js compiles most of them into browser
 bundles, so configure them in the build's GitHub environment and rebuild the image
-after changes. The exception is the eight settings listed in "Public settings at
+after changes. The exception is the settings listed in "Public settings at
 run time": the container supplies those, and a redeploy is
 enough. The PostHog key and host are among them (#2637). Never put Stripe secret keys, webhook secrets,
 Sentry upload tokens, or storage credentials in public variables.
 
-The September 2026 release audit found Sentry and Resend secret names in both
-GitHub environments, but no PostHog, Stripe, Google OAuth, CAP signing, Resend
-webhook or email-render credentials. Production also lacked the new CMS and
-FastAPI runtime database credentials and core infrastructure variables. Supply
-these through GitHub environment settings before claiming those integrations
-are connected. There is no APM agent: ddtrace was removed on 2026-10-20.
+Which secrets and variables are set in each GitHub environment is not visible
+in the repository; check the environment settings (the daily
+`environment-settings-drift.yml` compares names) before claiming an integration
+is connected. There is no APM agent: ddtrace was removed on 2026-10-20.
 
 GMS reads forecasts, observations and published products from FastAPI via
 `AUTH_API_URL`; it never calls gaa-admin. Publication authorization is configured through the
@@ -1073,11 +1082,13 @@ but they are not all deployment prerequisites:
   `EMAIL_RENDER_SECRET`, `EMAIL_RENDER_URL`.
 - CAP XML signing: `CAP_SIGNING_CERT`, `CAP_SIGNING_KEY`,
   `CAP_SIGNING_KEY_REF`.
-- CAP MQTT, outbound webhooks, WIS2Box, static maps, and social-image
-  publication consumers; these are currently dormant and have no required
-  runtime credentials.
-- Republic ePay for Events payments; the provider contract, webhook protocol,
-  and environment variables have not yet been selected.
+- CAP MQTT and WIS2 publishing: not queued (`NOT_CONFIGURED_CHANNELS` in
+  `src/cap`); MQTT is not planned and WIS2 waits for the local wis2box. The CAP
+  PDF, static map, social image and webhook publishers run in the worker and need
+  no extra credentials beyond storage. Organisation webhooks (`src/webhooks_out`)
+  use `ORG_SECRET_ENCRYPTION_KEYS`.
+- Card payments use the Stripe and WiPay providers (`src/payments/providers`);
+  Republic ePay has no provider in the code.
 - External uptime uses Better Stack (ADR-0037, `scripts/monitoring/betterstack.json`). Alerts go by email and the Better Stack phone app (`docs/operations/analytics-monitoring.md`); no on-call paging service is set up.
 
 Do not invent credentials for dormant or unselected integrations. Add their
@@ -1221,7 +1232,7 @@ The payments core (`src/payments`, ADR-0027) is built. Its Stripe adapter runs i
 | `PAYMENTS_REFUND_RECONCILE_BUDGET_SECONDS`, `PAYMENTS_REFUND_RECONCILE_PAGE_MARGIN_SECONDS` | The run stops cleanly after this long (default 240, under the worker's 300-second job limit); a payment's listing stops paging once less than the margin (default 20) of the budget is left. |
 | `PAYMENTS_STRIPE_CONNECT_WEBHOOK_SECRET` | Signing secret of the Stripe Connect webhook endpoint (`POST /api/v1/payments/public/webhooks/stripe-connect`, events from connected accounts). Separate from `PAYMENTS_STRIPE_WEBHOOK_SECRET`; 503 when unset. Test mode only (`whsec_`). |
 | `PAYMENTS_WIPAY_RESPONSE_URL` | HTTPS address WiPay sends the customer back to: `https://<api host>/api/v1/payments/public/returns/wipay`. The deploy compose file sets it on the API to `https://api.${BASE_DOMAIN}/api/v1/payments/public/returns/wipay`, so staging and production never leave it unset and a checkout cannot answer 503 for want of it. Elsewhere, unset: WiPay checkouts answer 503 and the rail is not ready. Any other scheme or a host-less value stops the app at start. Go-live (#2124): a payment made under an older merchant configuration (the environment or a credential changed since) answers 409 and is never checked with the new secrets; reconcile it by hand. |
-| `PAYMENTS_WIPAY_FEE_STRUCTURE` | Who pays WiPay's fee: `merchant_absorb` (default), `customer_pay` or `split`. Deployed: API only, from the compose default until the deploy wiring passes the GitHub variable of the same name. |
+| `PAYMENTS_WIPAY_FEE_STRUCTURE` | Who pays WiPay's fee: `merchant_absorb` (default), `customer_pay` or `split`. Deployed: API only; `deploy.yml` passes the GitHub variable of the same name and an unset one takes the compose default. |
 | `PAYMENTS_WIPAY_METHOD` | WiPay checkout page: `credit_card_co` (default, full page) or `3co_simple`. Deployed: as `PAYMENTS_WIPAY_FEE_STRUCTURE`. |
 | `PAYMENTS_WIPAY_COUNTRY_CODE`, `PAYMENTS_WIPAY_ORIGIN` | WiPay platform country (`GD`) and the `origin` label sent (`BarrelsBookings`). Deployed: as `PAYMENTS_WIPAY_FEE_STRUCTURE`. |
 | `PAYMENTS_GRENADA_PLATFORM_FEE_ENABLED` | Barrels' platform fee on Grenada payments. Must stay `false` (default): the app refuses to start when it is true, until the legal reading of the Payment System and Services Act 2025 is done. |
@@ -1261,7 +1272,7 @@ Where a setting lives:
 | `POSTGIS_RESTORE_VERIFIED` | variable | `true` records that a PostGIS image was restored into an isolated database first; a `postgis/` image is refused without it | Required with a PostGIS image | staging, production |
 | `ROLLING_DEPLOY` | variable | `1` or `true` replaces routed services without a gap; `0`, `false` or unset keeps the previous behaviour; anything else fails the deploy | Optional, default off | tried on staging first |
 | `AUTO_ROLLBACK_ENABLED` | repository variable | `true` lets `pipeline-prod.yml` redeploy the previous release when a release fails external acceptance, once and only without a contract migration ([release runbook](operations/release-runbook.md#automatic-rollback)). Anything else leaves a failed release for a person | Optional, default off; set to `true` since 2 Dec 2026 | production |
-| `PROMOTE_STAGING_ENABLED` | repository variable | `true` lets `promote-staging.yml` open and merge the `dev` to `staging` PR at the daily cuts, 09:17 and 17:17 Grenada ([staging promotion automation](operations/staging-promotion-automation.md)). Anything else skips the cut | Optional, default off; set to `true` since 2 Dec 2026 | staging |
+| `PROMOTE_STAGING_ENABLED` | repository variable | `true` lets `promote-staging.yml` open and merge the `dev` to `staging` PR at the hourly weekday cuts, 08:17 to 17:17 Grenada ([staging promotion automation](operations/staging-promotion-automation.md)). Anything else skips the cut | Optional, default off; set to `true` since 2 Dec 2026 | staging |
 | `PROMOTE_STAGING_HOLD` | repository variable | `true` pauses the automatic staging cuts without turning them off (`staging-smoke.yml` tells the owner to set it after a failed smoke test); delete it to resume | Optional, default unset | staging |
 | `ROLLOUT_PARALLEL` | variable | Routed services roll out in batches of this size, 1 to 99 (1 is one at a time) | Optional; default 4 on staging, 2 on production | staging, production |
 | `PULL_PARALLEL` | variable | Image pulls at a time, 1 to 99 | Optional, default 4 | staging, production |
@@ -1283,6 +1294,7 @@ Where a setting lives:
 | `STAGING_PROBE_CREDENTIALS` | secret | `user:password` of one `STAGING_BASIC_AUTH_USERS` entry, so the smoke check and probes pass the staging gate | Staging only; never exported on production | staging |
 | `CONTRACT_MEMBER_EMAIL`, `CONTRACT_MEMBER_PASSWORD` | secrets | The synthetic member account the probe runner signs in as for the live API contract subset; `deploy.yml` passes them to `scripts/monitoring/install.sh` ([live contract checks](operations/live-contract-checks.md)) | Optional; unset leaves the signed-in checks off | staging, production |
 | `PROBE_ACCESS_CLIENT_ID`, `PROBE_ACCESS_CLIENT_SECRET` | secrets | Cloudflare Access service token for the probe runner (#2162). Sent only to hosts listed in `ACCESS_PROTECTED` in `scripts/monitoring/probe.py` (admin.barrels.gd); `deploy.yml` passes them to `scripts/monitoring/install.sh`. Create it in Zero Trust (Access controls, Service credentials) and add a Service Auth policy for it on the "Barrels admin" application | Optional; unset records admin as `access-gated` (not checked, not down) | production |
+| `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET` | secrets | Cloudflare Access service token (#3429) with a Service Auth policy on `events.staging.barrels.gd`. `scripts/production/smoke.mjs` sends it as `CF-Access-Client-Id` and `CF-Access-Client-Secret` only on requests to the origin `https://events.<domain>` (never the API or other hosts), with redirects disabled so a 3xx fails the check instead of forwarding the token; `deploy.yml` and `postgres-major-upgrade.yml` pass them to the smoke step | Optional; unset sends nothing | staging |
 | `STAGING_CONTRACT_{MEMBER,STAFF,ADMIN}_{EMAIL,PASSWORD}`, `STAGING_CONTRACT_STAFF_ORGANISATION` | repository secrets (the organisation is a variable) | Role accounts for the nightly staging contract sweep (`live-contract.yml`) | Optional; a role without both values is skipped | repository |
 | `WORKER_HEARTBEAT_URL` | secret | Better Stack heartbeat the worker pings; deployment passes it to the API container's `TELEMETRY_WORKER_HEARTBEAT_URL` after checking it is a Better Stack heartbeat address | Optional | staging, production |
 | `BACKUP_HEARTBEAT_URL` | secret | Heartbeat pinged by a verified core backup (`backup-database.yml`, `production-backup`) and by staging maintenance (`monitoring-maintenance.yml`, `staging-backup`). Not read by `deploy.yml` | Required for scheduled backups and staging maintenance | those environments |
@@ -1351,9 +1363,9 @@ when the value is empty.
 | `ORG_SECRET_ENCRYPTION_KEYS` | secret | API, prestart, worker and nhc-worker |
 | `PAYMENTS_STRIPE_SECRET_KEY`, `PAYMENTS_STRIPE_WEBHOOK_SECRET` | secrets | API and worker |
 | `PAYMENTS_STRIPE_SUCCESS_URL`, `PAYMENTS_STRIPE_CANCEL_URL` | variables | API and worker |
-| `BILLING_STRIPE_SECRET_KEY`, `BILLING_STRIPE_WEBHOOK_SECRET` | secrets | API |
-| `BILLING_STRIPE_PRICES`, `BILLING_STRIPE_PRICE_ID`, `BILLING_CHECKOUT_SUCCESS_URL`, `BILLING_CHECKOUT_CANCEL_URL` | secret first, then variable | API |
-| `BILLING_STRIPE_LIVE_ENABLED` | variable (`true`/`false`, empty is `false`; production only) | API only |
+| `BILLING_STRIPE_SECRET_KEY`, `BILLING_STRIPE_WEBHOOK_SECRET` | secrets | API and worker (the seat sync job; the webhook secret is API only) |
+| `BILLING_STRIPE_PRICES`, `BILLING_STRIPE_PRICE_ID`, `BILLING_CHECKOUT_SUCCESS_URL`, `BILLING_CHECKOUT_CANCEL_URL` | secret first, then variable | API (all); the worker gets the prices (not the price id or URLs) |
+| `BILLING_STRIPE_LIVE_ENABLED` | variable (`true`/`false`, empty is `false`; production only) | API and worker |
 | `META_PAGE_ID`, `META_INSTAGRAM_ACCOUNT_ID` | variables | worker only |
 | `META_PAGE_ACCESS_TOKEN` | secret | worker only |
 | `SOCIAL_LINK_HOSTS`, `SOCIAL_IMAGE_HOSTS` | variables | API only |

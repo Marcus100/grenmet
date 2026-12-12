@@ -182,7 +182,21 @@ test("the release gate fails closed on empty staging secrets", () => {
   assert.match(contract, STAGING_ROLES_FLAG);
   assert.match(contract, PRODUCTION_ROLES_FLAG);
   assert.ok(contract.includes("deployments: read"));
-  assert.ok(contract.includes("--author app/github-actions"));
+  const lookups = contract.match(/gh issue list/gu)?.length ?? 0;
+  assert.ok(lookups >= 1, "the workflow looks up its issue");
+  assert.equal(
+    contract.match(/gh issue list[^\n]*--author app\/github-actions/gu)?.length,
+    lookups,
+    "every issue lookup filters by author on the same line"
+  );
+  const refStep = contract.slice(contract.indexOf("contract_ref.py"));
+  const printed = refStep.indexOf('cat "$RUNNER_TEMP/contract-ref.txt" >>');
+  const exited = refStep.indexOf('exit "$rc"');
+  assert.ok(refStep.includes("|| rc=$?"), "the ref failure is captured");
+  assert.ok(
+    printed > 0 && exited > printed,
+    "the ref source prints before any exit"
+  );
   assert.ok(contract.includes("scripts/monitoring/contract_ref.py"));
   const spec = readFileSync(
     new URL("../../tests/staging/signed-in.spec.ts", import.meta.url),
