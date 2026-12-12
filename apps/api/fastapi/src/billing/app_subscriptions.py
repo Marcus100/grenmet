@@ -130,6 +130,7 @@ def _view(subscription: AppSubscription, amount_minor: int) -> AppSubscriptionPu
         cancel_at_period_end=subscription.cancel_at_period_end,
         trial_end=subscription.trial_end,
         premium=subscription.premium,
+        bought_logins=subscription.bought_logins,
         created_at=subscription.created_at,
     )
 
@@ -506,6 +507,9 @@ async def start_checkout(
         status=_INCOMPLETE.value,
         checkout_session_id=checkout.id,
         cancel_at_period_end=False,
+        bought_logins=(
+            extra_logins + 1 if plan.key == bookings_pricing.PLAN_KEY else None
+        ),
     )
     session.add(subscription)
     try:
@@ -642,8 +646,10 @@ def _past_retry_window(event: WebhookEventResult) -> bool:
     return datetime.now(UTC).replace(tzinfo=None) - created > _RETRY_WINDOW
 
 
-def _move(subscription: AppSubscription, target: AppSubscriptionStatus) -> None:
-    """Apply a status report; a refused move is logged, never raised to Stripe."""
+def _move(subscription: AppSubscription, target: AppSubscriptionStatus) -> bool:
+    """Apply a status report; a refused move is logged, never raised to Stripe.
+
+    Returns whether the move applied."""
     try:
         move_app_subscription(subscription, target)
     except AppSubscriptionStateError:
@@ -654,6 +660,8 @@ def _move(subscription: AppSubscription, target: AppSubscriptionStatus) -> None:
                 "target_id": str(subscription.id),
             },
         )
+        return False
+    return True
 
 
 async def _tell_app(session: AsyncSession, subscription: AppSubscription) -> None:
@@ -780,8 +788,9 @@ async def _subscription_event(
     if subscription.stripe_subscription_id is None and stripe_subscription_id:
         subscription.stripe_subscription_id = stripe_subscription_id
 
+    moved = True
     if deleted:
-        _move(subscription, _CANCELED)
+        moved = _move(subscription, _CANCELED)
     else:
         target = STRIPE_STATUS.get(_text(obj.get("status")) or "")
         if target is None:
@@ -790,13 +799,16 @@ async def _subscription_event(
                 extra={"target_id": str(subscription.id)},
             )
         else:
-            _move(subscription, target)
+            moved = _move(subscription, target)
     period_end = _optional_time(_period_end(obj))
     if period_end is not None:
         subscription.current_period_end = period_end
     subscription.cancel_at_period_end = bool(obj.get("cancel_at_period_end"))
     subscription.trial_end = _optional_time(obj.get("trial_end"))
-    subscription.premium = _premium_after(subscription, obj, event_time)
+    premium = _premium_after(subscription, obj, event_time)
+    # A refused status move (a late active event on a canceled row) can still clear
+    # Premium but never grants it: only an applied status can turn the flag on.
+    subscription.premium = premium if moved else premium and subscription.premium
     subscription.last_event_at = event_time
     await _tell_app(session, subscription)
     return "applied"

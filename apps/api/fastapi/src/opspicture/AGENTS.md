@@ -22,7 +22,8 @@ Ops picture: a per-organisation read model kept up to date by integration events
 - A section whose product the organisation has not switched on is returned empty with
   `enabled: false`. Rows hold titles and times only, no personal details.
 - Incidents section (#2887 slice 2): `incidents.incident_opened`/`incident_closed` feed it through `on_incident` (an opening never reopens a closed item; a reopening publishes nothing yet; exercises publish nothing).
-- Not yet: ops log section, pruning of old rows, catch-up replay (#2887 slices 3 and 4).
+- The ops log section (#2887 slice 3): `opslog.entry_posted` (published for non-private entries only, key = entry id) becomes one item titled with the entry text cut to 200 characters. A section that shows another module's free text needs that module's read key too (`READ_KEYS` in `service.py`: `opslog.entries.read`); without it the section is returned `enabled: false` and empty.
+- Not yet: pruning of old rows, catch-up replay (#2887 slice 4).
 
 ## Tests
 

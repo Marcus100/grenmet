@@ -326,8 +326,91 @@ async def test_a_confirmation_still_opens_account_deletion_but_not_passkey_chang
     await db_async.commit()
 
     await account_security.require_recent_sign_in(db_async, user, token)
-    with pytest.raises(Exception) as refused:
+    with pytest.raises(
+        Exception, match="confirm it's you before deleting your account"
+    ) as refused:
         await account_security.require_recent_sign_in(
             db_async, user, token, accept_confirmation=False
         )
     assert getattr(refused.value, "extra", {}).get("code") == "recent_sign_in_required"
+
+
+async def _audit_actions(db: AsyncSession, user: User) -> list[str]:
+    from sqlalchemy import select
+
+    from src.audit.models import AuditEntry
+
+    result = await db.execute(
+        select(AuditEntry.action).where(
+            AuditEntry.record_type == "account_security",
+            AuditEntry.record_id == str(user.id),
+        )
+    )
+    return list(result.scalars().all())
+
+
+async def test_a_wrong_proof_is_audited_as_identity_confirm_failed(
+    async_client, db_async
+):
+    """#3159: step-up writes ``step_up_failed``; a failed confirmation does too."""
+    user = await make_user(db_async)
+    _, headers = await _old_session(db_async, user)
+
+    response = await async_client.post(
+        CONFIRM, json={"password": "not-the-password"}, headers=headers
+    )
+    assert response.status_code == 400
+    actions = await _audit_actions(db_async, user)
+    assert "identity_conf_failed" in actions
+    assert "identity_confirmed" not in actions
+
+
+async def test_a_wrong_authenticator_code_is_audited_as_identity_confirm_failed(
+    async_client, db_async
+):
+    user = await _with_two_step(db_async)
+    _, headers = await _old_session(db_async, user)
+
+    response = await async_client.post(
+        CONFIRM, json={"password": PASSWORD, "code": "000000"}, headers=headers
+    )
+    assert response.status_code == 400
+    assert "identity_conf_failed" in await _audit_actions(db_async, user)
+
+
+async def test_a_refresh_keeps_the_confirmation_without_two_step(db_async):
+    """#3192: a session with no two-step check keeps its confirmation across a refresh,
+    with the same time, so the window does not restart; the step-up stamp stays off."""
+    user = await make_user(db_async)
+    old, _ = await service.create_session(
+        session=db_async,
+        user=user,
+        client_type="web",
+        app_name="account",
+        enforce_approval=False,
+    )
+    stamp = datetime.now(UTC) - timedelta(minutes=2)
+    old.identity_confirmed_at = stamp
+    old.step_up_verified_at = stamp
+    db_async.add(old)
+    await db_async.commit()
+
+    new, _ = await service.rotate_session(session=db_async, db_session=old, user=user)
+    await db_async.refresh(new)
+    assert new.identity_confirmed_at == stamp
+    # The step-up stamp stands on a factor check; none was made, so it is not carried.
+    assert new.step_up_verified_at is None
+    assert new.mfa_verified_at is None
+
+
+async def test_a_refresh_does_not_invent_a_confirmation(db_async):
+    user = await make_user(db_async)
+    old, _ = await service.create_session(
+        session=db_async,
+        user=user,
+        client_type="web",
+        app_name="account",
+        enforce_approval=False,
+    )
+    new, _ = await service.rotate_session(session=db_async, db_session=old, user=user)
+    assert new.identity_confirmed_at is None

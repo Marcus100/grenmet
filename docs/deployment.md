@@ -791,6 +791,13 @@ How a build gets its environment:
 
 - **API address.** Next.js writes `NEXT_PUBLIC_API_URL` into the bundle (`src/env.ts`).
   Unset, the app opens as "not connected" and calls nothing.
+- **Sign-in address (Salesbus, ADR-0086).** Salesbus signs in at auth.barrels.gd and
+  returns to its own address. Owner steps for the switch: set `NEXT_PUBLIC_AUTH_URL` =
+  `https://auth.staging.barrels.gd` in `barrels-salesbus-staging` (unset, a build signs in
+  at `https://auth.barrels.gd`), and make sure the API's `SALESBUS_APP_URL` names the same
+  environment's Salesbus address (`https://salesbus.staging.barrels.gd` on staging): the
+  API registers that address plus `/` as the only return address. Real-phone check on an
+  iPhone and an Android home-screen install before production.
 - **Content-Security-Policy.** `public/_headers` allows the production API in `connect-src`
   and nothing else. The last build step, `pwa-kit-pages-headers`
   (`packages/pwa-kit/scripts/pages-headers.mjs`), rewrites that one origin in `out/_headers`
@@ -1089,7 +1096,10 @@ issue #1657) a second Cloudflare Single Redirect rule in the `barrels.gd` zone,
 `*.barrels.gd` and `*.staging.barrels.gd` name that is not a live host to
 `https://barrels.gd/` with a **302** (temporary, so a host can leave the rule
 when its app ships). It runs at the edge, so these names never reach Traefik.
-Like the `www` rule above, it is not in the repository; this is its record.
+Since #2941 it is written by `scripts/production/cloudflare-redirect-rules.py`, with its
+allowlist generated from `cloudflare_rulesets.py` and `cloudflare-hosts.json`; until the
+owner's first `--apply` this is the record of the dashboard rule. Add a launching host to
+those files (the test pins the list), then re-run the script.
 
 - **Matches:** `ends_with(http.host, ".barrels.gd")` (the apex `barrels.gd`
   does not match), except paths under `/.well-known/`, which still reach the
